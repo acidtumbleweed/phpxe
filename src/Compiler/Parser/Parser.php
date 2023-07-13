@@ -191,13 +191,9 @@ final class Parser implements IParser
     function TextUntil(bool $fromCurrent, string $escape): string|false
     {
         if ($fromCurrent)
-        {
             $string = $this->Current();
-        }
         else
-        {
             $string = $this->Next();
-        }
 
         if ($string === false) return false;
         if (strstr($string, $escape)) return '';
@@ -232,9 +228,7 @@ final class Parser implements IParser
         if ($first === false) return false;
 
         if (strcmp($this->Current(), '/') == 0)
-        {
             $type = ParsedElementType::End;
-        }
 
         // First read the name
         $name = $this->NextWord($type != ParsedElementType::End, "/>");

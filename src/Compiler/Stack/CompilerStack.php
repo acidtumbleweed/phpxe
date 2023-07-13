@@ -56,13 +56,10 @@ final class CompilerStack implements IStackMap
         $entryId = $entry->id;
 
         if (is_int($id) && is_int($entryId))
-        {
             return $id == $entryId;
-        }
+
         elseif (is_string($id) && is_string($entryId))
-        {
             return strcmp($id, $entryId) == 0;
-        }
 
         return false;
     }
@@ -75,11 +72,28 @@ final class CompilerStack implements IStackMap
         $collection = &$this->_map[$key];
 
         if (count($collection) == 0)
-        {
             return false;
-        }
 
         return end($collection)[1];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function PeekLevel(int|string $key, int $level): CompilerStackEntry|false
+    {
+        if ($level < 0)
+            return false;
+
+        elseif ($level == 0)
+            return $this->Peek($key);
+
+        $collection = &$this->_map[$key];
+
+        if ($level >= count($collection))
+            return false;
+
+        return $collection[count($collection)-(1+$level)];
     }
 
     /**
@@ -99,7 +113,5 @@ final class CompilerStack implements IStackMap
     private function _InitializeMap(): void
     {
         $this->_map[CompilerStacks::Array->value] = [];
-        $this->_map[CompilerStacks::Context->value] = [];
-        $this->_map[CompilerStacks::Pattern->value] = [];
     }
 }

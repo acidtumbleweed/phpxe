@@ -18,6 +18,18 @@ final class Compiler
     private array $_patterns = [];
 
     /**
+     * Keeps a handle on all appended compiler task states
+     * @var array
+     */
+    private array $_jobStates = [];
+
+    /**
+     * For each compiler task state, represents the file in which it should be exported
+     * @var array
+     */
+    private array $_jobExports = [];
+
+    /**
      * The primary constructor for Compiler objects that spins up the Module & Component Services.
      */
     public function __construct()
@@ -39,6 +51,44 @@ final class Compiler
             return $task->State()->Assembly();
 
         return false;
+    }
+
+    public function PushJob(string $src, string $file): Compiler
+    {
+        array_unshift($this->_jobStates , new CompilerTask($src, $this->_patterns));
+        array_unshift($this->_jobExports , $file);
+        return $this;
+    }
+
+    public function ParseJobs(): void
+    {
+        $last = count($this->_jobStates);
+
+        for ($i=$last; $i>0; --$i)
+        {
+            $task = $this->_jobStates[$i];
+            $file = $this->_jobExports[$i];
+
+            if ($task instanceof CompilerTask)
+            {
+                $result = $task->Run(false);
+
+                if ($result != InstructionResult::Pending)
+                {
+                    $task->State()->
+                            Assembly()->
+                                ExportPhp($file);
+
+                    array_pop($this->_jobStates);
+                    array_pop($this->_jobExports);
+                }
+            }
+            else
+            {
+                array_pop($this->_jobStates);
+                array_pop($this->_jobExports);
+            }
+        }
     }
 
     /**

@@ -4,7 +4,6 @@ namespace Acidtumbleweed\Jetson\Compiler\Parser;
 
 use Acidtumbleweed\Jetson\Assembly\IInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
-use Acidtumbleweed\Jetson\Compiler\Stack\IStackMap;
 
 /**
  * The core interface for all compiler patterns, which defines custom
@@ -17,31 +16,29 @@ interface IPattern
      * It is the responsibility of this pattern to relinquish control of the parser when met
      * with its end.
      * @param ParsedElement $element
-     * @param ICompilerContext $context
-     * @param IParser $parser
-     * @param IStackMap $stack
+     * @param ICompilerContext $com
      * @return IInstruction|false
      */
-    function OnBeginParse(ParsedElement $element, ICompilerContext $context, IParser $parser, IStackMap $stack): IInstruction|false;
+    function OnBeginParse(ParsedElement $element, ICompilerContext $com): IInstruction|false;
 
     /**
      * @param ParsedElement $element
-     * @param IStackMap $stack
+     * @param ICompilerContext $com
      * @return void
      */
-    function OnBeginChildElement(ParsedElement $element, IStackMap $stack): void;
+    function OnBeginChildElement(ParsedElement $element, ICompilerContext $com): void;
 
     /**
      * @param ParsedElement $element
-     * @param IStackMap $stack
+     * @param ICompilerContext $com
      * @return void
      */
-    function OnEndChildElement(ParsedElement $element, IStackMap $stack): void;
+    function OnEndChildElement(ParsedElement $element, ICompilerContext $com): void;
 
     /**
      * @param ParsedElement $element
-     * @param IStackMap $stack
+     * @param ICompilerContext $com
      * @return void
      */
-    function OnEndParse(ParsedElement $element, IStackMap $stack): void;
+    function OnEndParse(ParsedElement $element, ICompilerContext $com): void;
 }

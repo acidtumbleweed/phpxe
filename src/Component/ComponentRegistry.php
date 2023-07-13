@@ -28,7 +28,7 @@ class ComponentRegistry implements IComponentRegistry
 
     public static function __set_state($arr)
     {
-        $inst = new ComponentRegistry();;
+        $inst = new ComponentRegistry();
         $inst->_components = $arr['_components'];
         $inst->_componentMap = $arr['_componentMap'];
         return $inst;
@@ -49,18 +49,14 @@ class ComponentRegistry implements IComponentRegistry
     {
         // If this component is already registered, just return its index
         if ($this->HasComponent($name))
-        {
             return $this->ComponentIndex($name);
-        }
 
         // Request the component's type from the component service
         $type = $componentService->GetType($name);
 
         // If this component doesn't exist in the component service, something bad has happened
         if ($type === false)
-        {
             return false;
-        }
 
         // Since it doesn't exist already, attempt to find and create an instance
         $potential = $this->_InstantiateComponent($type);
@@ -70,9 +66,7 @@ class ComponentRegistry implements IComponentRegistry
         {
             // Create our array first if needed
             if ($this->_components == null)
-            {
                 $this->_components = [];
-            }
 
             // cache off the index since it will always be at the old end
             $index = count($this->_components);
@@ -94,16 +88,12 @@ class ComponentRegistry implements IComponentRegistry
     function ComponentIndex(string $name): int|false
     {
         if ($this->_components == null || !array_key_exists($name, $this->_componentMap))
-        {
             return false;
-        }
 
         $index = $this->_componentMap[$name];
 
         if (!is_int($index) || $index >= count($this->_components))
-        {
             return false;
-        }
 
         return $index;
     }
@@ -114,9 +104,7 @@ class ComponentRegistry implements IComponentRegistry
     function ComponentAtIndex(int $index): IComponent|false
     {
         if ($index >= count($this->_components))
-        {
             return false;
-        }
 
         return $this->_components[$index];
     }
@@ -134,18 +122,14 @@ class ComponentRegistry implements IComponentRegistry
             $class = new ReflectionClass($type);
 
             if (!$class->implementsInterface(IComponent::class))
-            {
                 return false;
-            }
 
             $instance = $class->newInstance();
 
             unset($class);
 
             if ($instance instanceof IComponent)
-            {
                 return $instance;
-            }
 
             unset($instance);
         }

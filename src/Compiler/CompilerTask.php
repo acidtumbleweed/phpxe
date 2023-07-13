@@ -3,15 +3,18 @@
 namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\InstructionResult;
+use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
 use Acidtumbleweed\Jetson\Compiler\Parser\Parser;
 use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStack;
+use Acidtumbleweed\Jetson\Compiler\Stack\IStackMap;
 use Acidtumbleweed\Jetson\Component\ComponentService;
+use Acidtumbleweed\Jetson\Component\IComponentService;
 
 /**
  * Represents a task to compile a specific set of markup which could
  * be for a component, view or any other module.
  */
-final class CompilerTask implements ICompilerContext
+final class CompilerTask implements ICompilerTask, ICompilerContext
 {
     /**
      * The parser instance being used to manage this compiler task.
@@ -84,15 +87,20 @@ final class CompilerTask implements ICompilerContext
      */
     function Tick(): InstructionResult
     {
-        return $this->state->Tick($this, $this->parser, $this->stack, ComponentService::Instance());
+        return $this->state->Tick($this);
     }
 
     /**
-     * Runs a tick on the state until it completes. Could be set up for eventual fiber support.
+     * Runs a tick on the state until it completes. If async is true, it will process the entire task and return,
+     * otherwise it will tick once.
+     * @param bool $async
      * @return InstructionResult
      */
-    public function Run(): InstructionResult
+    public function Run(bool $async = true): InstructionResult
     {
+        if (!$async)
+            return $this->Tick();
+
         do
         {
             $result = $this->Tick();
@@ -100,5 +108,37 @@ final class CompilerTask implements ICompilerContext
         while($result == InstructionResult::Pending);
 
         return $result;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function Task(): ICompilerTask
+    {
+        return $this;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function Parser(): IParser
+    {
+        return $this->parser;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function Stack(): IStackMap
+    {
+        return $this->stack;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function Components(): IComponentService
+    {
+        return ComponentService::Instance();
     }
 }

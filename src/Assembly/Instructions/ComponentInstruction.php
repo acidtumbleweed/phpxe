@@ -6,9 +6,8 @@ use Acidtumbleweed\Jetson\Assembly\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\IInstructionArray;
 use Acidtumbleweed\Jetson\Assembly\InstructionProcessor;
 use Acidtumbleweed\Jetson\Assembly\InstructionResult;
-use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStack;
+use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Component\IComponent;
-use Acidtumbleweed\Jetson\Component\IComponentRegistry;
 
 /**
  * A ComponentInstruction uses an index mapping to the component registry so that
@@ -39,7 +38,7 @@ final class ComponentInstruction implements IInstructionArray
 
     public static function __set_state($arr)
     {
-        $inst = new ComponentInstruction($arr['_component']);;
+        $inst = new ComponentInstruction($arr['_component']);
         $inst->_instructions = $arr['_instructions'];
         return $inst;
     }
@@ -47,18 +46,16 @@ final class ComponentInstruction implements IInstructionArray
     /**
      * @inheritDoc
      */
-    function Process(CompilerStack $stack, IComponentRegistry $components): InstructionResult
+    function Process(IAssemblyContext $asm): InstructionResult
     {
         // TODO: Grab the component from our global instance list
         //  and then process its assembly using the data stored here.
         //  Its children will be processed once a <elements level="1" /> tag is processed.
 
-        $component = $components->ComponentAtIndex($this->_component);
+        $component = $asm->ComponentRegistry()->ComponentAtIndex($this->_component);
 
         if ($component instanceof IComponent)
-        {
             return $component->Process($this) ? InstructionResult::Pass : InstructionResult::Fail;
-        }
 
         return InstructionResult::Fail;
     }
@@ -66,9 +63,9 @@ final class ComponentInstruction implements IInstructionArray
     /**
      * @inheritDoc
      */
-    function ProcessChildren(CompilerStack $stack, IComponentRegistry $components): InstructionResult
+    function ProcessChildren(IAssemblyContext $asm): InstructionResult
     {
-        return InstructionProcessor::Execute($stack, $components, $this->_instructions);
+        return InstructionProcessor::Execute($this->_instructions, $asm);
     }
 
     /**

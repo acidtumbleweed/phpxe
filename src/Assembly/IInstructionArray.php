@@ -2,9 +2,6 @@
 
 namespace Acidtumbleweed\Jetson\Assembly;
 
-use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStack;
-use Acidtumbleweed\Jetson\Component\IComponentRegistry;
-
 /**
  * A special type of instruction that acts like a parent to a
  * list of child instructions.
@@ -15,11 +12,10 @@ interface IInstructionArray extends IInstruction
      * Processes all the children contained as a child to this instruction.
      * Returns the result of processing all the children, where they must all pass
      * to be considered a successful execution.
-     * @param CompilerStack $stack
-     * @param IComponentRegistry $components
+     * @param IAssemblyContext $asm
      * @return InstructionResult
      */
-    function ProcessChildren(CompilerStack $stack, IComponentRegistry $components): InstructionResult;
+    function ProcessChildren(IAssemblyContext $asm): InstructionResult;
 
     /**
      * Returns the number of instructions contained by this instruction array.

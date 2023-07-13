@@ -2,45 +2,37 @@
 
 namespace Acidtumbleweed\Jetson\Compiler;
 
-use Acidtumbleweed\Jetson\Assembly\InstructionResult;
+use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
+use Acidtumbleweed\Jetson\Compiler\Stack\IStackMap;
+use Acidtumbleweed\Jetson\Component\IComponentService;
 
 /**
- * The core interface for all compiler contexts, which provide
- * information about the current compiler's capability and source.
+ * Provides a handle to critical compiler modules to its current tasks are
+ * processed.
  */
 interface ICompilerContext
 {
     /**
-     * Returns the source being compiled by this compiler or null if it doesn't exist.
-     * @return string|null
+     * A handle to the task being processed
+     * @return ICompilerTask
      */
-    function Source(): string|null;
+    function Task(): ICompilerTask;
 
     /**
-     * Returns the compiler state for this task context, it contains current information
-     * about the state of the task.
-     * @return ICompilerState
+     * A handle to the parser being used to process the current task
+     * @return IParser
      */
-    function State(): ICompilerState;
+    function Parser(): IParser;
 
     /**
-     * Checks to see if this compiler contains a pattern with the specified key.
-     * @param string $key
-     * @return bool
+     * A handle to the stack used to facilitate the execution of an assembly
+     * @return IStackMap
      */
-    function HasPattern(string $key): bool;
+    function Stack(): IStackMap;
 
     /**
-     * Returns the pattern given the specified key or null if it doesn't exist
-     * or an error occurred.
-     * @param string $key
-     * @return object
+     * A handle to the component service used to retrieve available components
+     * @return IComponentService
      */
-    function GetPattern(string $key): object;
-
-    /**
-     * Processes the next compiler iteration and captures its state.
-     * @return InstructionResult
-     */
-    function Tick(): InstructionResult;
+    function Components(): IComponentService;
 }

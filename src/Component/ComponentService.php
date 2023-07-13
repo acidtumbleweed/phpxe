@@ -3,6 +3,7 @@
 namespace Acidtumbleweed\Jetson\Component;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
+use Exception;
 
 /**
  * A singleton Component Service that provides component availability to the user.
@@ -27,9 +28,7 @@ final class ComponentService implements IComponentService
     public static function Initialize(): bool
     {
         if (self::$_Instance != null)
-        {
             return true;
-        }
 
         self::$_Instance = new ComponentService();
 
@@ -83,7 +82,7 @@ final class ComponentService implements IComponentService
 
     /**
      * @inheritDoc
-     * @throws \Exception
+     * @throws Exception
      */
     function GetAssembly(string $name): Assembly
     {
@@ -91,7 +90,7 @@ final class ComponentService implements IComponentService
         $potential = $this->_GetAssemblySafe($name);
 
         if ($potential === false)
-            throw new \Exception("Acidtumbleweed\\Jetson\\Component\\ComponentService::GetAssembly(): Failed to retrieve the specified assembly - $name");
+            throw new Exception("Acidtumbleweed\\Jetson\\Component\\ComponentService::GetAssembly(): Failed to retrieve the specified assembly - $name");
 
         return $potential;
     }

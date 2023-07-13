@@ -4,10 +4,9 @@ namespace Acidtumbleweed\Jetson\Assembly\Instructions;
 
 use Acidtumbleweed\Jetson\Assembly\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElementType;
-use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStack;
-use Acidtumbleweed\Jetson\Component\IComponentRegistry;
 
 /**
  * The HtmlInstruction is very similar to an EchoInstruction but at compile time,
@@ -24,7 +23,7 @@ final class HtmlInstruction implements IInstruction
 
     public static function __set_state($arr)
     {
-        $inst = new HtmlInstruction();;
+        $inst = new HtmlInstruction();
         $inst->_html = $arr['_html'];
         return $inst;
     }
@@ -32,7 +31,7 @@ final class HtmlInstruction implements IInstruction
     /**
      * @inheritDoc
      */
-    function Process(CompilerStack $stack, IComponentRegistry $components): InstructionResult
+    function Process(IAssemblyContext $asm): InstructionResult
     {
         echo $this->_html;
 
@@ -59,31 +58,21 @@ final class HtmlInstruction implements IInstruction
         $string = '<';
 
         if ($element->Type() == ParsedElementType::End)
-        {
             $string .= '/';
-        }
 
         $string .= $element->Name();
 
         foreach ($element->Attributes() as $name => $value)
         {
             if ($value === true)
-            {
                 $string .= " $name";
-            }
             else
-            {
                 $string .= " $name=\"$value\"";
-            }
         }
 
         if ($element->Type() == ParsedElementType::Singular)
-        {
             $string .= " /";
-        }
 
-        $string .= '>';
-
-        $this->_html .= $string;
+        $this->_html .= $string . '>';
     }
 }

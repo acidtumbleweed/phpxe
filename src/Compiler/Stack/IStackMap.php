@@ -43,6 +43,15 @@ interface IStackMap
     function Peek(string|int $key): CompilerStackEntry|false;
 
     /**
+     * From the top of the stack, peek at the element at the specified level. The default level
+     * is 0, or the top of the stack.
+     * @param string|int $key
+     * @param int $level
+     * @return CompilerStackEntry|false
+     */
+    function PeekLevel(string|int $key, int $level): CompilerStackEntry|false;
+
+    /**
      * Returns the number of objects in the bucket of the specified key.
      * @param string|int $key
      * @return int
