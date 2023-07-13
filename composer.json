@@ -1,0 +1,22 @@
+{
+    "name": "acidtumbleweed/jetson",
+    "description": "Jetson is a web framework that compiles your markup written in HTML to a custom assembly format that can later be executed on the server to provide a response to the client.",
+    "type": "library",
+    "license": "MIT",
+    "autoload": {
+        "psr-4": {
+            "Acidtumbleweed\\Jetson\\": "src/"
+        }
+    },
+    "authors": [
+        {
+            "name": "acidtumbleweed",
+            "email": "54566296+acidtumbleweed@users.noreply.github.com"
+        }
+    ],
+    "minimum-stability": "dev",
+    "require": {
+        "monolog/monolog": "3.x-dev",
+      "ext-ctype": "*"
+    }
+}
