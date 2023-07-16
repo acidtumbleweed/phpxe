@@ -1,0 +1,45 @@
+<?php
+
+namespace Acidtumbleweed\Jetson\Assembly\Instructions;
+
+use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
+use Acidtumbleweed\Jetson\Assembly\InstructionResult;
+
+/**
+ * An instruction that facilitates processing its children only if a condition
+ * evaluates to its desired state.
+ */
+final class IfInstruction extends InstructionArray
+{
+    /**
+     * @param string|false $condition The name of the condition that will be checked when processed.
+     * @param bool $not Whether the desired result should be false instead of true.
+     */
+    public function __construct(
+        private readonly string|false $condition = false,
+        private readonly bool $not = false
+    ) {}
+
+    public static function __set_state($arr)
+    {
+        return new IfInstruction($arr['condition'], $arr['not']);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function Process(IAssemblyContext $asm): InstructionResult
+    {
+        // If a condition was never set this is invalid
+        if ($this->condition === false)
+            return InstructionResult::Fail;
+
+        // If a condition doesn't evaluate to true, that isn't an error
+        // However, this instruction only processes its children if it does.
+        // If 'not' is true, it means, we want the condition to evaluate to false.
+        if ($asm->Conditions()->Evaluate($this->condition) != $this->not)
+            return $this->ProcessChildren($asm);
+
+        return InstructionResult::Pass;
+    }
+}

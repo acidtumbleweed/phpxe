@@ -11,6 +11,7 @@ use Acidtumbleweed\Jetson\Assembly\Instructions\HtmlInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instructions\PopInstruction;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElementType;
+use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStackEntry;
 use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStacks;
 use Acidtumbleweed\Jetson\Component\ComponentRegistry;
 use Acidtumbleweed\Jetson\Component\IComponentService;
@@ -121,6 +122,7 @@ final class CompilerState implements ICompilerState
                             return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::Tick(): Failed to parse end element - {$element->Name()} with type {$element->Type()}");
                     }
                     break;
+
                 case ParsedElementType::End:
                     {
                         $result = $this->_OnEndElement($element, $com);
@@ -192,41 +194,56 @@ final class CompilerState implements ICompilerState
      */
     private function _OnNewElement(ParsedElement $element, ICompilerContext $com): InstructionResult
     {
+        // If a pattern is currently on the stack, it should process this as a child
+        if (!$this->_AttemptPatternOnBeginChildElement($element, $com))
+            return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewElement(): _AttemptPatternOnBeginChildElement failed for instruction at element - {$element->Name()}");
+
         // First, attempt to retrieve an instruction that represents this element
         $instruction = $this->_ProcessElementInstruction($element, $com);
 
         if ($instruction === false)
             return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewElement(): Failed to process element instruction - {$element->Name()}");
 
+        // Validate the instruction type
         if ($instruction instanceof IInstruction)
         {
-            // Only need to add non-Html instructions since those ae managed already
+            // Only need to add non-Html instructions since those are managed already
             // But we should still account for their types so pushing & popping can be ignored
             if ($instruction instanceof HtmlInstruction)
             {
-                // Only Html elements will be stored as true, so we can differentiate
+                // Only Html elements will be stored as true, so we can differentiate easily
                 if (!array_key_exists($element->Name(), $this->instructionTypeMap))
                     $this->instructionTypeMap[$element->Name()] = true;
             }
             else
             {
+                // Add the new instruction for this element
                 $this->_AddInstruction($instruction, $com);
 
-                // Only need to push onto the stack if this element has no closure
-                if ($element->Type() == ParsedElementType::Begin)
+                // If this instruction can contain children, we need to update the stack
+                if ($instruction instanceof IInstructionArray)
                 {
-                    if ($instruction instanceof IInstructionArray)
+                    // Register this element's type in case we haven't yet, this way we can easily reference it later
+                    if (!array_key_exists($element->Name(), $this->instructionTypeMap))
+                        $this->instructionTypeMap[$element->Name()] = CompilerStacks::Array->value;
+
+                    // If this is a beginning element, we need to push it onto the stack
+                    if ($element->Type() == ParsedElementType::Begin)
                     {
                         if (!$com->Stack()->Push(CompilerStacks::Array->value, $element->Name(), $instruction))
                             return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewElement(): Failed to push instruction onto the stack (Array) - {$element->Name()}");
-
-                        if (!array_key_exists($element->Name(), $this->instructionTypeMap))
-                            $this->instructionTypeMap[$element->Name()] = CompilerStacks::Array->value;
                     }
                     else
                     {
-                        return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewElement(): Element must be an instruction Array for the ability to have child elements - {$element->Name()}");
+                        // Otherwise, add a pop instruction for the compiler for singular elements, since we don't need them on the stack
+                        $this->_AddInstruction(new PopInstruction(CompilerStacks::Array), $com);
                     }
+                }
+                else
+                {
+                    // Only permit begin elements on types that permit having children
+                    if ($element->Type() == ParsedElementType::Begin)
+                        return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewElement(): Element must be an instruction Array for the ability to have child elements - {$element->Name()}");
                 }
             }
         }
@@ -246,8 +263,21 @@ final class CompilerState implements ICompilerState
      */
     private function _OnEndElement(ParsedElement $element, ICompilerContext $com): InstructionResult
     {
+        // If this element represents a pattern, handle ending and popping it
+        if ($com->Task()->HasPattern($element->Name()))
+        {
+            if ($this->_AttemptPatternEnd($element, $com) === false)
+                return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnEndElement(): Failed to pop the pattern - {$element->Name()}");
+
+            return InstructionResult::Pass;
+        }
+
         if (!array_key_exists($element->Name(), $this->instructionTypeMap))
             return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnEndElement(): Popping an element that hasn't been pushed - {$element->Name()}");
+
+        // If a pattern is currently on the stack, it may need to know its child is done processing
+        if (!$this->_AttemptPatternOnEndChildElement($element, $com))
+            return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnEndElement(): _AttemptPatternOnEndChildElement failed for instruction at element - {$element->Name()}");
 
         $compilerStack = $this->instructionTypeMap[$element->Name()];
 
@@ -269,7 +299,7 @@ final class CompilerState implements ICompilerState
                 return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnEndElement(): Popping mismatched elements - Element: {$element->Name()} Stack: {$entry->id}");
 
             // Add a pop instruction for the compiler
-            $this->_AddInstruction(new PopInstruction([$compilerStack]), $com);
+            $this->_AddInstruction(new PopInstruction($compilerStack), $com);
 
             return InstructionResult::Pass;
         }
@@ -355,7 +385,13 @@ final class CompilerState implements ICompilerState
         $pattern = $com->Task()->GetPattern($element->Name());
 
         if ($pattern instanceof IPattern)
+        {
+            // Push the current pattern onto the stack
+            if (!$com->Stack()->Push(CompilerStacks::Pattern->value, $element->Name(), $pattern))
+                return false;
+
             return $pattern->OnBeginParse($element, $com);
+        }
 
         return false;
     }
@@ -428,6 +464,85 @@ final class CompilerState implements ICompilerState
             return false;
 
         return new ComponentInstruction($index);
+    }
+
+    /**
+     * Attempts to retrieve the current pattern on the stack or false if one doesn't exist.
+     * @param ICompilerContext $com
+     * @param bool $isLastType If true, will only return the last stack if it exists and is the last type pushed.
+     * @return IPattern|false
+     */
+    function _GetCurrentPattern(ICompilerContext $com, bool $isLastType = false): IPattern|false
+    {
+        if ($isLastType && $com->Stack()->LastStack() != CompilerStacks::Pattern)
+            return false;
+
+        $entry = $com->Stack()->Peek(CompilerStacks::Pattern->value);
+
+        if ($entry instanceof CompilerStackEntry)
+            if ($entry->value instanceof IPattern)
+                return $entry->value;
+
+        return false;
+    }
+
+    /**
+     * If a pattern is pushed onto the stack, it will invoke its child element begin callback.
+     * @param ParsedElement $element
+     * @param ICompilerContext $com
+     * @return bool
+     */
+    private function _AttemptPatternOnBeginChildElement(ParsedElement $element, ICompilerContext $com): bool
+    {
+        $pattern = $this->_GetCurrentPattern($com, true);
+
+        // It's okay if there's no pattern at this point
+        if ($pattern === false)
+            return true;
+
+        ;if (!$pattern->OnBeginChildElement($element, $com))
+            return false;
+
+        return true;
+    }
+
+    /**
+     * if a pattern is pushed onto the stack, it will invoke its child element end callback.
+     * @param ParsedElement $element
+     * @param ICompilerContext $com
+     * @return bool
+     */
+    private function _AttemptPatternOnEndChildElement(ParsedElement $element, ICompilerContext $com): bool
+    {
+        $pattern = $this->_GetCurrentPattern($com, true);
+
+        if ($pattern === false)
+            return true;
+
+        if (!$pattern->OnEndChildElement($element, $com))
+            return false;
+
+        return true;
+    }
+
+    /**
+     * Attempts to invoke the pattern end parse callback when detected in the markup.
+     * @param ParsedElement $element
+     * @param ICompilerContext $com
+     * @return bool
+     */
+    private function _AttemptPatternEnd(ParsedElement $element, ICompilerContext $com): bool
+    {
+        $pattern = $this->_GetCurrentPattern($com);
+
+        // TODO: Fail here & log it, if we should be attempting to pop a pattern that hasn't been pushed
+        if ($pattern === false)
+            return false;
+
+        if (!$pattern->OnEndParse($element, $com))
+            return false;
+
+        return true;
     }
 
     /**

@@ -15,28 +15,24 @@ use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStacks;
 final class PopInstruction implements IInstruction
 {
     /**
-     * @param CompilerStacks[] $stacks
+     * @param CompilerStacks $stack
      */
     public function __construct(
-        private readonly array $stacks
+        private readonly CompilerStacks $stack
     ) {}
+
+    public static function __set_state($arr)
+    {
+        return new PopInstruction($arr['stack']);
+    }
 
     /**
      * @inheritDoc
      */
     function Process(IAssemblyContext $asm): InstructionResult
     {
-        if (count($this->stacks) > 0)
-        {
-            foreach ($this->stacks as $toPop)
-            {
-                if (!is_string($toPop) && !is_int($toPop))
-                    return InstructionResult::Fail;
-
-                if ($asm->Stack()->Pop($toPop) === false)
-                    return InstructionResult::Fail;
-            }
-        }
+        if ($asm->Stack()->Pop($this->stack->value) === false)
+            return InstructionResult::Fail;
 
         return InstructionResult::Pass;
     }

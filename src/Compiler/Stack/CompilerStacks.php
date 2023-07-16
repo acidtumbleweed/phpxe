@@ -12,4 +12,9 @@ enum CompilerStacks: int
      * IInstructionArray
      */
     case Array = 0;
+
+    /**
+     * IPattern
+     */
+    case Pattern = 1;
 }

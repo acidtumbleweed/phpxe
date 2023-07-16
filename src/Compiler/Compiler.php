@@ -4,6 +4,8 @@ namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
 use Acidtumbleweed\Jetson\Assembly\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Patterns\ChildrenPattern;
+use Acidtumbleweed\Jetson\Assembly\Patterns\IfPattern;
 
 /**
  * The Compiler is the main object used to compile Jetson markup into an assembly that
@@ -53,6 +55,13 @@ final class Compiler
         return false;
     }
 
+    /**
+     * Appends a job to parse source into an assembly. Once ParseJobs is invoked, all the appended jobs
+     * will process until they are completed.
+     * @param string $src
+     * @param string $file
+     * @return $this
+     */
     public function PushJob(string $src, string $file): Compiler
     {
         array_unshift($this->_jobStates , new CompilerTask($src, $this->_patterns));
@@ -60,6 +69,10 @@ final class Compiler
         return $this;
     }
 
+    /**
+     * Processes all the pushed jobs and stores a report on the results.
+     * @return void
+     */
     public function ParseJobs(): void
     {
         $last = count($this->_jobStates);
@@ -97,6 +110,7 @@ final class Compiler
      */
     private function _RegisterCorePatterns(): void
     {
-        // $this->_patterns["if"] = new IfPattern();
+        $this->_patterns['if'] = new IfPattern();
+        $this->_patterns['children'] = new ChildrenPattern();
     }
 }

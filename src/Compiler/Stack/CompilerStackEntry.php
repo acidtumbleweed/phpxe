@@ -10,6 +10,7 @@ final readonly class CompilerStackEntry
     public function __construct(
         public string|int $id,
         public CompilerStacks $stack,
-        public object $value
+        public object $value,
+        public bool $pattern
     ){}
 }

@@ -14,10 +14,16 @@ use Acidtumbleweed\Jetson\Component\IComponentRegistry;
 final class Assembly implements IAssemblyContext
 {
     /**
-     * The stack for this assembly instance if it is being executed without a parent
+     * The stack for this assembly instance if it is being executed without a parent.
      * @var CompilerStack|null
      */
     private ?CompilerStack $stack = null;
+
+    /**
+     * Manages all the request-time variables & conditions.
+     * @var AssemblyHeap
+     */
+    private AssemblyHeap $heap;
 
     /**
      * The primary constructor for the Assembly class requiring and array of instructions
@@ -29,7 +35,10 @@ final class Assembly implements IAssemblyContext
     public function __construct(
         private readonly array $instructions,
         private readonly ComponentRegistry $components
-    ) {}
+    )
+    {
+        $this->heap = new AssemblyHeap();
+    }
 
     public static function __set_state($arr)
     {
@@ -53,7 +62,7 @@ final class Assembly implements IAssemblyContext
      * @param string $filename
      * @return bool
      */
-    public final function ToFile(string $filename): bool
+    public final function ExportSerialized(string $filename): bool
     {
         $potential = serialize($this);
 
@@ -61,6 +70,25 @@ final class Assembly implements IAssemblyContext
             return true;
 
         echo "<p>Failed to write file $filename</p>";
+
+        return false;
+    }
+
+    /**
+     * Public static helper method for loading an assembly from a file on the server that has been serialized.
+     * Returns an Assembly object or false if the file wasn't found or an error occurred.
+     * @param string $file
+     * @return Assembly|false
+     */
+    public static function ImportSerialized(string $file): Assembly|false
+    {
+        if (!file_exists($file))
+            return false;
+
+        $potential = unserialize(file_get_contents($file));
+
+        if ($potential instanceof Assembly)
+            return $potential;
 
         return false;
     }
@@ -80,6 +108,11 @@ final class Assembly implements IAssemblyContext
         return file_put_contents($filename, '<?php return ' . $potential . '; ?>') !== false;
     }
 
+    /**
+     * Imports an assembly object from exported php file on the server.
+     * @param string $file
+     * @return Assembly|false
+     */
     public static function ImportPhp(string $file): Assembly|false
     {
         if (!file_exists($file))
@@ -96,31 +129,26 @@ final class Assembly implements IAssemblyContext
     }
 
     /**
-     * Public static helper method for loading an assembly from a file on the server.
-     * Returns an Assembly object or false if the file wasn't found or an error occurred.
-     * @param string $file
-     * @return Assembly|false
+     * @inheritDoc
      */
-    public static function FromFile(string $file): Assembly|false
-    {
-        if (!file_exists($file))
-            return false;
-
-        $potential = unserialize(file_get_contents($file));
-
-        if ($potential instanceof Assembly)
-            return $potential;
-
-        return false;
-    }
-
     function Stack(): IStackMap
     {
         return $this->stack;
     }
 
-    function ComponentRegistry(): IComponentRegistry
+    /**
+     * @inheritDoc
+     */
+    function Components(): IComponentRegistry
     {
         return $this->components;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function Conditions(): IConditionHost
+    {
+        return $this->heap;
     }
 }

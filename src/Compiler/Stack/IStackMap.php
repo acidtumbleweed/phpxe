@@ -12,6 +12,17 @@ namespace Acidtumbleweed\Jetson\Compiler\Stack;
 interface IStackMap
 {
     /**
+     * Checks the last stack type that was pushed to.
+     * @return CompilerStacks|false
+     */
+    function LastStack(): CompilerStacks|false;
+    /**
+     * Checks the last type that was popped from this stack.
+     * @return CompilerStacks|false
+     */
+    function LastPoppedStack(): CompilerStacks|false;
+
+    /**
      * Checks to see if the id in a given bucket is the current end.
      * @param string|int $key
      * @param string|int $id

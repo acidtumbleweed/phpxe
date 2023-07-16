@@ -2,6 +2,8 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Stack;
 
+use Acidtumbleweed\Jetson\Compiler\Compiler;
+
 /**
  * A stack that holds onto primarily instructions so that
  * the compiler/runtime can process them.
@@ -13,6 +15,18 @@ final class CompilerStack implements IStackMap
      * @var array
      */
     private array $_map = [];
+
+    /**
+     * Keeps track of the last stack that was pushed to.
+     * @var CompilerStacks[]
+     */
+    private array $_typeStack = [];
+
+    /**
+     * Keeps track of the last type that was popped in the prior tick.
+     * @var CompilerStacks|false
+     */
+    private CompilerStacks|false $_lastPoppedType = false;
 
     /**
      * The primary constructor for the CompilerStack, which initializes its map.
@@ -29,7 +43,9 @@ final class CompilerStack implements IStackMap
     {
         $arr = &$this->_map[(int)$key];
         if ($this->IsEnd($key, $id)) return false;
-        $arr []= new CompilerStackEntry($id, CompilerStacks::from($key), $entry);
+        $stack = CompilerStacks::from($key);
+        $arr []= new CompilerStackEntry($id, $stack, $entry);
+        $this->_typeStack []= $stack;
         return true;
     }
 
@@ -40,6 +56,7 @@ final class CompilerStack implements IStackMap
     {
         $arr = &$this->_map[(int)$key];
         if (empty($arr)) return false;
+        $this->_lastPoppedType = array_pop($this->_typeStack);
         return array_pop($arr);
     }
 
@@ -113,5 +130,29 @@ final class CompilerStack implements IStackMap
     private function _InitializeMap(): void
     {
         $this->_map[CompilerStacks::Array->value] = [];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function LastStack(): CompilerStacks|false
+    {
+        if (count($this->_typeStack) == 0)
+            return false;
+
+        $last = array_key_last($this->_typeStack);
+
+        if ($last == null)
+            return false;
+
+        return $this->_typeStack[$last];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function LastPoppedStack(): CompilerStacks|false
+    {
+        return $this->_lastPoppedType;
     }
 }

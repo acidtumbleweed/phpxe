@@ -5,9 +5,27 @@ namespace Acidtumbleweed\Jetson\Assembly;
 use Acidtumbleweed\Jetson\Compiler\Stack\IStackMap;
 use Acidtumbleweed\Jetson\Component\IComponentRegistry;
 
+/**
+ * The primary interface the assembly context, which provides information to its
+ * instructions and process' so that they can function.
+ */
 interface IAssemblyContext
 {
+    /**
+     * Returns a handle to this assembly's stack.
+     * @return IStackMap
+     */
     function Stack(): IStackMap;
 
-    function ComponentRegistry(): IComponentRegistry;
+    /**
+     * Returns a handle to this assembly's component registry.
+     * @return IComponentRegistry
+     */
+    function Components(): IComponentRegistry;
+
+    /**
+     * Returns a handle to this assembly's condition host.
+     * @return IConditionHost
+     */
+    function Conditions(): IConditionHost;
 }

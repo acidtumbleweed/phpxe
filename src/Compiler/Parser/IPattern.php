@@ -24,21 +24,21 @@ interface IPattern
     /**
      * @param ParsedElement $element
      * @param ICompilerContext $com
-     * @return void
+     * @return bool
      */
-    function OnBeginChildElement(ParsedElement $element, ICompilerContext $com): void;
+    function OnBeginChildElement(ParsedElement $element, ICompilerContext $com): bool;
 
     /**
      * @param ParsedElement $element
      * @param ICompilerContext $com
-     * @return void
+     * @return bool
      */
-    function OnEndChildElement(ParsedElement $element, ICompilerContext $com): void;
+    function OnEndChildElement(ParsedElement $element, ICompilerContext $com): bool;
 
     /**
      * @param ParsedElement $element
      * @param ICompilerContext $com
-     * @return void
+     * @return bool
      */
-    function OnEndParse(ParsedElement $element, ICompilerContext $com): void;
+    function OnEndParse(ParsedElement $element, ICompilerContext $com): bool;
 }

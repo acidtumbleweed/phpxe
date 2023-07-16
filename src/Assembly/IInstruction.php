@@ -13,6 +13,5 @@ interface IInstruction
      * @param IAssemblyContext $asm
      * @return InstructionResult
      */
-    function
-    Process(IAssemblyContext $asm): InstructionResult;
+    function Process(IAssemblyContext $asm): InstructionResult;
 }
