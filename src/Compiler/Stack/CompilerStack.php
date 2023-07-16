@@ -2,8 +2,6 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Stack;
 
-use Acidtumbleweed\Jetson\Compiler\Compiler;
-
 /**
  * A stack that holds onto primarily instructions so that
  * the compiler/runtime can process them.

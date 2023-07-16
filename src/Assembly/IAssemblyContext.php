@@ -2,6 +2,8 @@
 
 namespace Acidtumbleweed\Jetson\Assembly;
 
+use Acidtumbleweed\Jetson\Assembly\Condition\IConditionHost;
+use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
 use Acidtumbleweed\Jetson\Compiler\Stack\IStackMap;
 use Acidtumbleweed\Jetson\Component\IComponentRegistry;
 
@@ -28,4 +30,10 @@ interface IAssemblyContext
      * @return IConditionHost
      */
     function Conditions(): IConditionHost;
+
+    /**
+     * Returns a handle to this assembly's root variable group.
+     * @return IVariableGroup
+     */
+    function Variables(): IVariableGroup;
 }

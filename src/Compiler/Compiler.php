@@ -3,9 +3,11 @@
 namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
-use Acidtumbleweed\Jetson\Assembly\InstructionResult;
-use Acidtumbleweed\Jetson\Assembly\Patterns\ChildrenPattern;
-use Acidtumbleweed\Jetson\Assembly\Patterns\IfPattern;
+use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\ChildrenPattern;
+use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\IfPattern;
+use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\VariableGroupPattern;
+use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\VariablePattern;
 
 /**
  * The Compiler is the main object used to compile Jetson markup into an assembly that
@@ -112,5 +114,7 @@ final class Compiler
     {
         $this->_patterns['if'] = new IfPattern();
         $this->_patterns['children'] = new ChildrenPattern();
+        $this->_patterns['var'] = new VariablePattern();
+        $this->_patterns['var_group'] = new VariableGroupPattern();
     }
 }

@@ -1,11 +1,11 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Assembly\Instructions;
+namespace Acidtumbleweed\Jetson\Assembly\Instruction\Instructions;
 
-use Acidtumbleweed\Jetson\Assembly\IInstruction;
-use Acidtumbleweed\Jetson\Assembly\IInstructionArray;
-use Acidtumbleweed\Jetson\Assembly\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
+use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
+use Acidtumbleweed\Jetson\Assembly\Instruction\IInstructionArray;
+use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStacks;
 
 /**

@@ -2,8 +2,8 @@
 
 namespace Acidtumbleweed\Jetson\Component;
 
-use Acidtumbleweed\Jetson\Assembly\IInstruction;
-use Acidtumbleweed\Jetson\Compiler\Parser\IPattern;
+use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
+use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
 
 /**
  * The core interface for all components. A component can do

@@ -1,13 +1,13 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Assembly\Patterns;
+namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns;
 
-use Acidtumbleweed\Jetson\Assembly\IInstruction;
-use Acidtumbleweed\Jetson\Assembly\Instructions\ChildrenInstruction;
+use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
+use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\ChildrenInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
-use Acidtumbleweed\Jetson\Compiler\Parser\IPattern;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElementType;
+use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
 
 /**
  * The Children Pattern allows component markup to process its children elements.

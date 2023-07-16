@@ -17,20 +17,20 @@ class ComponentRegistry implements IComponentRegistry
      * Maintains our registry of component instances.
      * @var array|null
      */
-    private ?array $_components = null;
+    private ?array $components = null;
 
     /**
      * Maintains a name=>index association so that we can convert
      * between either.
      * @var array
      */
-    private array $_componentMap = [];
+    private array $componentMap = [];
 
     public static function __set_state($arr)
     {
         $inst = new ComponentRegistry();
-        $inst->_components = $arr['_components'];
-        $inst->_componentMap = $arr['_componentMap'];
+        $inst->components = $arr['components'];
+        $inst->componentMap = $arr['_componentMap'];
         return $inst;
     }
 
@@ -39,7 +39,7 @@ class ComponentRegistry implements IComponentRegistry
      */
     function HasComponent(string $name): bool
     {
-        return array_key_exists($name, $this->_componentMap);
+        return array_key_exists($name, $this->componentMap);
     }
 
     /**
@@ -65,15 +65,15 @@ class ComponentRegistry implements IComponentRegistry
         if ($potential instanceof IComponent)
         {
             // Create our array first if needed
-            if ($this->_components == null)
-                $this->_components = [];
+            if ($this->components == null)
+                $this->components = [];
 
             // cache off the index since it will always be at the old end
-            $index = count($this->_components);
+            $index = count($this->components);
 
             // Update the array and mapping
-            $this->_components []= $potential;
-            $this->_componentMap[$name] = $index;
+            $this->components []= $potential;
+            $this->componentMap[$name] = $index;
 
             return $index;
         }
@@ -87,12 +87,12 @@ class ComponentRegistry implements IComponentRegistry
      */
     function ComponentIndex(string $name): int|false
     {
-        if ($this->_components == null || !array_key_exists($name, $this->_componentMap))
+        if ($this->components == null || !array_key_exists($name, $this->componentMap))
             return false;
 
-        $index = $this->_componentMap[$name];
+        $index = $this->componentMap[$name];
 
-        if (!is_int($index) || $index >= count($this->_components))
+        if (!is_int($index) || $index >= count($this->components))
             return false;
 
         return $index;
@@ -103,10 +103,10 @@ class ComponentRegistry implements IComponentRegistry
      */
     function ComponentAtIndex(int $index): IComponent|false
     {
-        if ($index >= count($this->_components))
+        if ($index >= count($this->components))
             return false;
 
-        return $this->_components[$index];
+        return $this->components[$index];
     }
 
     /**

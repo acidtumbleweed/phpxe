@@ -13,25 +13,25 @@ use Acidtumbleweed\Jetson\Component\IComponentService;
 interface ICompilerContext
 {
     /**
-     * A handle to the task being processed
+     * A handle to the task being processed.
      * @return ICompilerTask
      */
     function Task(): ICompilerTask;
 
     /**
-     * A handle to the parser being used to process the current task
+     * A handle to the parser being used to process the current task.
      * @return IParser
      */
     function Parser(): IParser;
 
     /**
-     * A handle to the stack used to facilitate the execution of an assembly
+     * A handle to the stack used to facilitate the execution of an assembly.
      * @return IStackMap
      */
     function Stack(): IStackMap;
 
     /**
-     * A handle to the component service used to retrieve available components
+     * A handle to the component service used to retrieve available components.
      * @return IComponentService
      */
     function Components(): IComponentService;

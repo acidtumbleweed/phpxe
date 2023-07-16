@@ -2,7 +2,7 @@
 
 namespace Acidtumbleweed\Jetson\Compiler;
 
-use Acidtumbleweed\Jetson\Assembly\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
 use Acidtumbleweed\Jetson\Compiler\Parser\Parser;
 use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStack;

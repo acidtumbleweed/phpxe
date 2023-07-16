@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Assembly;
+namespace Acidtumbleweed\Jetson\Assembly\Instruction;
 
 /**
  * The various result types that performing an instruction can yield.

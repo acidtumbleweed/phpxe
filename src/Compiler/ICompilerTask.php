@@ -2,7 +2,7 @@
 
 namespace Acidtumbleweed\Jetson\Compiler;
 
-use Acidtumbleweed\Jetson\Assembly\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 
 /**
  * The core interface for all compiler contexts, which provide

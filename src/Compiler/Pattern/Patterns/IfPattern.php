@@ -1,13 +1,13 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Assembly\Patterns;
+namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns;
 
-use Acidtumbleweed\Jetson\Assembly\IInstruction;
-use Acidtumbleweed\Jetson\Assembly\Instructions\IfInstruction;
+use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
+use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\IfInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
-use Acidtumbleweed\Jetson\Compiler\Parser\IPattern;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElementType;
+use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
 
 /**
  * The If pattern is a simple pattern that requires the attribute "cond" which

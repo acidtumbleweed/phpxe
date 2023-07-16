@@ -1,6 +1,8 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Assembly;
+namespace Acidtumbleweed\Jetson\Assembly\Instruction;
+
+use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 
 /**
  * The core interface for all instructions. An instruction is a step in the process

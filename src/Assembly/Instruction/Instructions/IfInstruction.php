@@ -1,9 +1,10 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Assembly\Instructions;
+namespace Acidtumbleweed\Jetson\Assembly\Instruction\Instructions;
 
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
-use Acidtumbleweed\Jetson\Assembly\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionArray;
+use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 
 /**
  * An instruction that facilitates processing its children only if a condition

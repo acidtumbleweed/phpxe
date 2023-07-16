@@ -1,12 +1,8 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Assembly\Instructions;
+namespace Acidtumbleweed\Jetson\Assembly\Instruction;
 
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
-use Acidtumbleweed\Jetson\Assembly\IInstruction;
-use Acidtumbleweed\Jetson\Assembly\IInstructionArray;
-use Acidtumbleweed\Jetson\Assembly\InstructionProcessor;
-use Acidtumbleweed\Jetson\Assembly\InstructionResult;
 
 /**
  * An abstract base class to help facilitate the implementation of

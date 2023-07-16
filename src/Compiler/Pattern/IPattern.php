@@ -1,9 +1,10 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Parser;
+namespace Acidtumbleweed\Jetson\Compiler\Pattern;
 
-use Acidtumbleweed\Jetson\Assembly\IInstruction;
+use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
+use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
 
 /**
  * The core interface for all compiler patterns, which defines custom

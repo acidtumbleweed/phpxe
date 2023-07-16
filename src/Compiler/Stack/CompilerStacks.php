@@ -17,4 +17,9 @@ enum CompilerStacks: int
      * IPattern
      */
     case Pattern = 1;
+
+    /**
+     * IVariableGroup
+     */
+    case VariableGroup = 2;
 }

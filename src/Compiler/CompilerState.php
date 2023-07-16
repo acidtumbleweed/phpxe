@@ -3,19 +3,20 @@
 namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
-use Acidtumbleweed\Jetson\Assembly\IInstruction;
-use Acidtumbleweed\Jetson\Assembly\IInstructionArray;
-use Acidtumbleweed\Jetson\Assembly\InstructionResult;
-use Acidtumbleweed\Jetson\Assembly\Instructions\ComponentInstruction;
-use Acidtumbleweed\Jetson\Assembly\Instructions\HtmlInstruction;
-use Acidtumbleweed\Jetson\Assembly\Instructions\PopInstruction;
+use Acidtumbleweed\Jetson\Assembly\AssemblyHeap;
+use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
+use Acidtumbleweed\Jetson\Assembly\Instruction\IInstructionArray;
+use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\ComponentInstruction;
+use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\HtmlInstruction;
+use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\PopInstruction;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElementType;
+use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
 use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStackEntry;
 use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStacks;
 use Acidtumbleweed\Jetson\Component\ComponentRegistry;
 use Acidtumbleweed\Jetson\Component\IComponentService;
-use Acidtumbleweed\Jetson\Compiler\Parser\IPattern;
 
 /**
  * A CompilerState represents a CompilerTask's current state and its data. This allows
@@ -46,6 +47,12 @@ final class CompilerState implements ICompilerState
      * @var ComponentRegistry
      */
     private ComponentRegistry $components;
+
+    /**
+     * Manages variables and conditions for this assembly.
+     * @var AssemblyHeap
+     */
+    private AssemblyHeap $heap;
 
     /**
      * The final product of the compiler task. Built once the task is complete.
@@ -144,7 +151,7 @@ final class CompilerState implements ICompilerState
             return $result;
 
         // Create and cache the assembly now that everything is packaged up
-        $this->assembly = new Assembly($this->instructions, $this->components);
+        $this->assembly = new Assembly($this->instructions, $this->components, $this->heap);
 
         return $result;
     }

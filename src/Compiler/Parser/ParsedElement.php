@@ -10,6 +10,8 @@ namespace Acidtumbleweed\Jetson\Compiler\Parser;
  */
 final class ParsedElement
 {
+    private int $attributeCount = 0;
+
     /**
      * The primary constructor for ParsedElements, requiring their
      * data up front because these serve more as a readonly container
@@ -26,7 +28,10 @@ final class ParsedElement
         private readonly array             $attributes,
         private readonly int               $start,
         private readonly int               $end
-    ){}
+    )
+    {
+        $this->attributeCount = count(array_keys($this->attributes));
+    }
 
     /**
      * Returns the name of this element.
@@ -80,5 +85,24 @@ final class ParsedElement
         if (!$this->HasAttribute($name)) return null;
 
         return $this->attributes[$name];
+    }
+
+    /**
+     * Get the current number of attributes in this element.
+     * @return int
+     */
+    public function GetAttributeCount(): int
+    {
+        return $this->attributeCount;
+    }
+
+    /**
+     * Get the name of an attribute at the specified index.
+     * @param int $index
+     * @return string|false
+     */
+    public function GetAttributeNameAtIndex(int $index): string|false
+    {
+        return array_keys($this->attributes)[$index];
     }
 }

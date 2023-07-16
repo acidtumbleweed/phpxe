@@ -1,7 +1,8 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Assembly;
+namespace Acidtumbleweed\Jetson\Assembly\Instruction;
 
+use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStacks;
 
 /**

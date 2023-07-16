@@ -1,10 +1,10 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Assembly\Instructions;
+namespace Acidtumbleweed\Jetson\Assembly\Instruction\Instructions;
 
-use Acidtumbleweed\Jetson\Assembly\IInstruction;
-use Acidtumbleweed\Jetson\Assembly\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
+use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
+use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStacks;
 
 /**
@@ -31,9 +31,6 @@ final class PopInstruction implements IInstruction
      */
     function Process(IAssemblyContext $asm): InstructionResult
     {
-        if ($asm->Stack()->Pop($this->stack->value) === false)
-            return InstructionResult::Fail;
-
-        return InstructionResult::Pass;
+        return $asm->Stack()->Pop($this->stack->value) !== false ? InstructionResult::Pass : InstructionResult::Fail;
     }
 }

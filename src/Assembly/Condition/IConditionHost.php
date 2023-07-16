@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Assembly;
+namespace Acidtumbleweed\Jetson\Assembly\Condition;
 
 /**
  * The primary interface for a condition host, an object that allows an assembly to check

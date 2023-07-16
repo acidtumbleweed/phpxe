@@ -2,6 +2,10 @@
 
 namespace Acidtumbleweed\Jetson\Assembly;
 
+use Acidtumbleweed\Jetson\Assembly\Condition\IConditionHost;
+use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionProcessor;
+use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
 use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStack;
 use Acidtumbleweed\Jetson\Compiler\Stack\IStackMap;
 use Acidtumbleweed\Jetson\Component\ComponentRegistry;
@@ -20,29 +24,26 @@ final class Assembly implements IAssemblyContext
     private ?CompilerStack $stack = null;
 
     /**
-     * Manages all the request-time variables & conditions.
-     * @var AssemblyHeap
-     */
-    private AssemblyHeap $heap;
-
-    /**
      * The primary constructor for the Assembly class requiring and array of instructions
      * and a component registry. Use the static load methods to create assemblies from a file
      * or from the cache.
      * @param array $instructions
      * @param ComponentRegistry $components
+     * @param AssemblyHeap $heap
      */
     public function __construct(
         private readonly array $instructions,
-        private readonly ComponentRegistry $components
-    )
-    {
-        $this->heap = new AssemblyHeap();
-    }
+        private readonly ComponentRegistry $components,
+        private readonly AssemblyHeap $heap
+    ) {}
 
     public static function __set_state($arr)
     {
-        return new Assembly($arr['instructions'], $arr['components']);
+        return new Assembly(
+            $arr['instructions'],
+            $arr['components'],
+            $arr['heap']
+        );
     }
 
     /**
@@ -148,6 +149,14 @@ final class Assembly implements IAssemblyContext
      * @inheritDoc
      */
     function Conditions(): IConditionHost
+    {
+        return $this->heap;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function Variables(): IVariableGroup
     {
         return $this->heap;
     }

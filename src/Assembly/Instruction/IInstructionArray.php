@@ -1,6 +1,8 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Assembly;
+namespace Acidtumbleweed\Jetson\Assembly\Instruction;
+
+use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 
 /**
  * A special type of instruction that acts like a parent to a
