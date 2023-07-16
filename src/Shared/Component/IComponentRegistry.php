@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Component;
+namespace Acidtumbleweed\Jetson\Shared\Component;
 
 /**
  * The core interface for any component registry. A component registry

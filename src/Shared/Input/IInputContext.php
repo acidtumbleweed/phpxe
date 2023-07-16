@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Input;
+namespace Acidtumbleweed\Jetson\Shared\Input;
 
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
 

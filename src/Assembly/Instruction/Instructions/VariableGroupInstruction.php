@@ -6,7 +6,7 @@ use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
-use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStacks;
+use Acidtumbleweed\Jetson\Shared\Stack\ProcessStacks;
 
 /**
  * The variable group instruction pushes the specified group onto the stack
@@ -47,7 +47,7 @@ final class VariableGroupInstruction implements IInstruction
         $count = count($this->tokens);
 
         // First grab the variable group on the stack
-        $entry = $asm->Stack()->Peek(CompilerStacks::VariableGroup->value);
+        $entry = $asm->Stack()->Peek(ProcessStacks::VariableGroup->value);
 
         // If there is no group on the stack, grab the root
         if ($entry === false)
@@ -78,7 +78,7 @@ final class VariableGroupInstruction implements IInstruction
         }
 
         // Once we have our selected group, push it onto the stack
-        if ($asm->Stack()->Push(CompilerStacks::VariableGroup->value, $this->tokens[$count-1], $selected) === false)
+        if ($asm->Stack()->Push(ProcessStacks::VariableGroup->value, $this->tokens[$count-1], $selected) === false)
             return InstructionResult::Fail;
 
         return InstructionResult::Pass;

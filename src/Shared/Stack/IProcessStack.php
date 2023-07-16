@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Stack;
+namespace Acidtumbleweed\Jetson\Shared\Stack;
 
 /**
  * The core interface Stack Map classes that can push
@@ -9,18 +9,18 @@ namespace Acidtumbleweed\Jetson\Compiler\Stack;
  * stacks which perform operations and keep track of various
  * states and layers.
  */
-interface IStackMap
+interface IProcessStack
 {
     /**
      * Checks the last stack type that was pushed to.
-     * @return CompilerStacks|false
+     * @return ProcessStacks|false
      */
-    function LastStack(): CompilerStacks|false;
+    function LastStack(): ProcessStacks|false;
     /**
      * Checks the last type that was popped from this stack.
-     * @return CompilerStacks|false
+     * @return ProcessStacks|false
      */
-    function LastPoppedStack(): CompilerStacks|false;
+    function LastPoppedStack(): ProcessStacks|false;
 
     /**
      * Checks to see if the id in a given bucket is the current end.
@@ -42,25 +42,25 @@ interface IStackMap
     /**
      * Pops the ending object from the bucket of the specified key and returns its value.
      * @param string|int $key
-     * @return CompilerStackEntry|false
+     * @return ProcessStackEntry|false
      */
-    function Pop(string|int $key): CompilerStackEntry|false;
+    function Pop(string|int $key): ProcessStackEntry|false;
 
     /**
      * Returns a reference to the ending object in the bucket of the specified key.
      * @param string|int $key
-     * @return CompilerStackEntry|false
+     * @return ProcessStackEntry|false
      */
-    function Peek(string|int $key): CompilerStackEntry|false;
+    function Peek(string|int $key): ProcessStackEntry|false;
 
     /**
      * From the top of the stack, peek at the element at the specified level. The default level
      * is 0, or the top of the stack.
      * @param string|int $key
      * @param int $level
-     * @return CompilerStackEntry|false
+     * @return ProcessStackEntry|false
      */
-    function PeekLevel(string|int $key, int $level): CompilerStackEntry|false;
+    function PeekLevel(string|int $key, int $level): ProcessStackEntry|false;
 
     /**
      * Returns the number of objects in the bucket of the specified key.

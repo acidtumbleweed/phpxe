@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Component;
+namespace Acidtumbleweed\Jetson\Shared\Component;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
 use Exception;

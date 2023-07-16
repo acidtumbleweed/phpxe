@@ -6,7 +6,7 @@ use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
-use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElementType;
+use Acidtumbleweed\Jetson\Compiler\Parser\ElementClosure;
 
 /**
  * The HtmlInstruction is very similar to an EchoInstruction but at compile time,
@@ -57,7 +57,7 @@ final class HtmlInstruction implements IInstruction
     {
         $string = '<';
 
-        if ($element->Type() == ParsedElementType::End)
+        if ($element->Closure() == ElementClosure::End)
             $string .= '/';
 
         $string .= $element->Name();
@@ -70,7 +70,7 @@ final class HtmlInstruction implements IInstruction
                 $string .= " $name=\"$value\"";
         }
 
-        if ($element->Type() == ParsedElementType::Singular)
+        if ($element->Closure() == ElementClosure::Single)
             $string .= " /";
 
         $this->_html .= $string . '>';

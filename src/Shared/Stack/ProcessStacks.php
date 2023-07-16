@@ -1,12 +1,12 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Stack;
+namespace Acidtumbleweed\Jetson\Shared\Stack;
 
 /**
  * Represents the unique stacks that can be used
  * within the CompilerStack.
  */
-enum CompilerStacks: int
+enum ProcessStacks: int
 {
     /**
      * IInstructionArray

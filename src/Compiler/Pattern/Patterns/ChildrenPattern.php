@@ -6,7 +6,7 @@ use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\ChildrenInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
-use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElementType;
+use Acidtumbleweed\Jetson\Compiler\Parser\ElementClosure;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
 
 /**
@@ -43,7 +43,7 @@ final class ChildrenPattern implements IPattern
     function OnBeginParse(ParsedElement $element, ICompilerContext $com): IInstruction|false
     {
         // Enforce that all children elements are singular
-        if ($element->Type() != ParsedElementType::Singular)
+        if ($element->Closure() != ElementClosure::Single)
             return false;
 
         $level = 0;

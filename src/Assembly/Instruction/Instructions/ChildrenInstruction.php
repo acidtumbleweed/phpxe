@@ -6,7 +6,7 @@ use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstructionArray;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
-use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStacks;
+use Acidtumbleweed\Jetson\Shared\Stack\ProcessStacks;
 
 /**
  * Processes its parent's children elements, assuming its parent has any.
@@ -30,7 +30,7 @@ final class ChildrenInstruction implements IInstruction
      */
     function Process(IAssemblyContext $asm): InstructionResult
     {
-        $array = $asm->Stack()->PeekLevel(CompilerStacks::Array->value, $this->level);
+        $array = $asm->Stack()->PeekLevel(ProcessStacks::Array->value, $this->level);
 
         if ($array instanceof IInstructionArray)
             return $array->ProcessChildren($asm);

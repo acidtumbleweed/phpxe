@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Input;
+namespace Acidtumbleweed\Jetson\Shared\Input;
 
 /**
  * Text input is the most basic and common type, a simple static string.

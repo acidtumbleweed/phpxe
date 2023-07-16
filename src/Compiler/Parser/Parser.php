@@ -220,7 +220,7 @@ final class Parser implements IParser
         $end = $start;
 
         // Keep track of the parsed type
-        $type = ParsedElementType::Begin;
+        $type = ElementClosure::Open;
 
         // Check to see if this is an end element
         $first = $this->ToNextNonWhitespace(false);
@@ -228,10 +228,10 @@ final class Parser implements IParser
         if ($first === false) return false;
 
         if (strcmp($this->Current(), '/') == 0)
-            $type = ParsedElementType::End;
+            $type = ElementClosure::End;
 
         // First read the name
-        $name = $this->NextWord($type != ParsedElementType::End, "/>");
+        $name = $this->NextWord($type != ElementClosure::End, "/>");
 
         if ($name === false) return false;
 
@@ -311,7 +311,7 @@ final class Parser implements IParser
                     // This attribute has no value and has ended the tag as singular
                     case '/':
                         {
-                            $type = ParsedElementType::Singular;
+                            $type = ElementClosure::Single;
                             $elementEnd = $this->ToNext('>', false);
                             if ($elementEnd === false) return false;
                             $attributes[$attribute] = true;

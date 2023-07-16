@@ -4,7 +4,7 @@ namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
-use Acidtumbleweed\Jetson\Component\ComponentRegistry;
+use Acidtumbleweed\Jetson\Shared\Component\ComponentRegistry;
 
 /**
  * The interface for compiler states that are intended to be used for accessing its data.

@@ -5,7 +5,7 @@ namespace Acidtumbleweed\Jetson\Assembly\Instruction\Instructions;
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionArray;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
-use Acidtumbleweed\Jetson\Component\IComponent;
+use Acidtumbleweed\Jetson\Shared\Component\IComponent;
 
 /**
  * A ComponentInstruction uses an index mapping to the component registry so that

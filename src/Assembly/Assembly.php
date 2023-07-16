@@ -6,10 +6,10 @@ use Acidtumbleweed\Jetson\Assembly\Condition\IConditionHost;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionProcessor;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
-use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStack;
-use Acidtumbleweed\Jetson\Compiler\Stack\IStackMap;
-use Acidtumbleweed\Jetson\Component\ComponentRegistry;
-use Acidtumbleweed\Jetson\Component\IComponentRegistry;
+use Acidtumbleweed\Jetson\Shared\Component\ComponentRegistry;
+use Acidtumbleweed\Jetson\Shared\Component\IComponentRegistry;
+use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
+use Acidtumbleweed\Jetson\Shared\Stack\ProcessStack;
 
 /**
  * A package of instructions and component registry data that when packaged, can be executed
@@ -19,9 +19,15 @@ final class Assembly implements IAssemblyContext
 {
     /**
      * The stack for this assembly instance if it is being executed without a parent.
-     * @var CompilerStack|null
+     * @var ProcessStack|null
      */
-    private ?CompilerStack $stack = null;
+    private ?ProcessStack $stack = null;
+
+    /**
+     * The heap for this assembly instance if it is being executed without a parent.
+     * @var AssemblyHeap|null
+     */
+    private ?AssemblyHeap $heap = null;
 
     /**
      * The primary constructor for the Assembly class requiring and array of instructions
@@ -29,20 +35,17 @@ final class Assembly implements IAssemblyContext
      * or from the cache.
      * @param array $instructions
      * @param ComponentRegistry $components
-     * @param AssemblyHeap $heap
      */
     public function __construct(
         private readonly array $instructions,
-        private readonly ComponentRegistry $components,
-        private readonly AssemblyHeap $heap
+        private readonly ComponentRegistry $components
     ) {}
 
     public static function __set_state($arr)
     {
         return new Assembly(
             $arr['instructions'],
-            $arr['components'],
-            $arr['heap']
+            $arr['components']
         );
     }
 
@@ -132,7 +135,7 @@ final class Assembly implements IAssemblyContext
     /**
      * @inheritDoc
      */
-    function Stack(): IStackMap
+    function Stack(): IProcessStack
     {
         return $this->stack;
     }

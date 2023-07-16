@@ -1,12 +1,12 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Stack;
+namespace Acidtumbleweed\Jetson\Shared\Stack;
 
 /**
  * A stack that holds onto primarily instructions so that
  * the compiler/runtime can process them.
  */
-final class CompilerStack implements IStackMap
+final class ProcessStack implements IProcessStack
 {
     /**
      * Used to manage the state of each stack.
@@ -16,15 +16,15 @@ final class CompilerStack implements IStackMap
 
     /**
      * Keeps track of the last stack that was pushed to.
-     * @var CompilerStacks[]
+     * @var ProcessStacks[]
      */
     private array $_typeStack = [];
 
     /**
      * Keeps track of the last type that was popped in the prior tick.
-     * @var CompilerStacks|false
+     * @var ProcessStacks|false
      */
-    private CompilerStacks|false $_lastPoppedType = false;
+    private ProcessStacks|false $_lastPoppedType = false;
 
     /**
      * The primary constructor for the CompilerStack, which initializes its map.
@@ -41,8 +41,8 @@ final class CompilerStack implements IStackMap
     {
         $arr = &$this->_map[(int)$key];
         if ($this->IsEnd($key, $id)) return false;
-        $stack = CompilerStacks::from($key);
-        $arr []= new CompilerStackEntry($id, $stack, $entry);
+        $stack = ProcessStacks::from($key);
+        $arr []= new ProcessStackEntry($id, $stack, $entry);
         $this->_typeStack []= $stack;
         return true;
     }
@@ -50,7 +50,7 @@ final class CompilerStack implements IStackMap
     /**
      * @inheritDoc
      */
-    public function Pop(string|int $key): CompilerStackEntry|false
+    public function Pop(string|int $key): ProcessStackEntry|false
     {
         $arr = &$this->_map[(int)$key];
         if (empty($arr)) return false;
@@ -82,7 +82,7 @@ final class CompilerStack implements IStackMap
     /**
      * @inheritDoc
      */
-    function Peek(string|int $key): CompilerStackEntry|false
+    function Peek(string|int $key): ProcessStackEntry|false
     {
         $collection = &$this->_map[$key];
 
@@ -95,7 +95,7 @@ final class CompilerStack implements IStackMap
     /**
      * @inheritDoc
      */
-    function PeekLevel(int|string $key, int $level): CompilerStackEntry|false
+    function PeekLevel(int|string $key, int $level): ProcessStackEntry|false
     {
         if ($level < 0)
             return false;
@@ -127,13 +127,13 @@ final class CompilerStack implements IStackMap
      */
     private function _InitializeMap(): void
     {
-        $this->_map[CompilerStacks::Array->value] = [];
+        $this->_map[ProcessStacks::Array->value] = [];
     }
 
     /**
      * @inheritDoc
      */
-    function LastStack(): CompilerStacks|false
+    function LastStack(): ProcessStacks|false
     {
         if (count($this->_typeStack) == 0)
             return false;
@@ -149,7 +149,7 @@ final class CompilerStack implements IStackMap
     /**
      * @inheritDoc
      */
-    function LastPoppedStack(): CompilerStacks|false
+    function LastPoppedStack(): ProcessStacks|false
     {
         return $this->_lastPoppedType;
     }

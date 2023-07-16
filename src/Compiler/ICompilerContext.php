@@ -3,8 +3,8 @@
 namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
-use Acidtumbleweed\Jetson\Compiler\Stack\IStackMap;
-use Acidtumbleweed\Jetson\Component\IComponentService;
+use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
+use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
 
 /**
  * Provides a handle to critical compiler modules to its current tasks are
@@ -26,9 +26,9 @@ interface ICompilerContext
 
     /**
      * A handle to the stack used to facilitate the execution of an assembly.
-     * @return IStackMap
+     * @return IProcessStack
      */
-    function Stack(): IStackMap;
+    function Stack(): IProcessStack;
 
     /**
      * A handle to the component service used to retrieve available components.

@@ -6,7 +6,7 @@ use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\VariableGroupInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
-use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElementType;
+use Acidtumbleweed\Jetson\Compiler\Parser\ElementClosure;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
 
 /**
@@ -41,7 +41,7 @@ final class VariableGroupPattern implements IPattern
     function OnBeginParse(ParsedElement $element, ICompilerContext $com): IInstruction|false
     {
         // Enforce begin elements only
-        if ($element->Type() != ParsedElementType::Begin)
+        if ($element->Closure() != ElementClosure::Open)
             return false;
 
         // Require that the variable name is provided

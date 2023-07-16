@@ -5,7 +5,7 @@ namespace Acidtumbleweed\Jetson\Assembly\Instruction\Instructions;
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
-use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStacks;
+use Acidtumbleweed\Jetson\Shared\Stack\ProcessStacks;
 
 /**
  * A PopInstruction is used to update the stack for an assembly's execution.
@@ -15,10 +15,10 @@ use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStacks;
 final class PopInstruction implements IInstruction
 {
     /**
-     * @param CompilerStacks $stack
+     * @param ProcessStacks $stack
      */
     public function __construct(
-        private readonly CompilerStacks $stack
+        private readonly ProcessStacks $stack
     ) {}
 
     public static function __set_state($arr)

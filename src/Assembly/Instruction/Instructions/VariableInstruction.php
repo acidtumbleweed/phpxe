@@ -7,8 +7,8 @@ use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
-use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStackEntry;
-use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStacks;
+use Acidtumbleweed\Jetson\Shared\Stack\ProcessStackEntry;
+use Acidtumbleweed\Jetson\Shared\Stack\ProcessStacks;
 
 /**
  * The variable instruction allows the user to display a variable's value.
@@ -51,9 +51,9 @@ final class VariableInstruction implements IInstruction
      */
     private function _GetVariableGroup(IAssemblyContext $asm): IVariableGroup|false
     {
-        $vars = $asm->Stack()->Peek(CompilerStacks::VariableGroup->value);
+        $vars = $asm->Stack()->Peek(ProcessStacks::VariableGroup->value);
 
-        if ($vars instanceof CompilerStackEntry)
+        if ($vars instanceof ProcessStackEntry)
         {
             if ($vars->value instanceof IVariableGroup)
                 return $vars->value;

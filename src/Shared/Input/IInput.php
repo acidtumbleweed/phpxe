@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Input;
+namespace Acidtumbleweed\Jetson\Shared\Input;
 
 /**
  * An input represents various methods to get a string that represent an object.

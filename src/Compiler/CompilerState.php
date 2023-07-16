@@ -11,12 +11,12 @@ use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\ComponentInstruction
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\HtmlInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\PopInstruction;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
-use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElementType;
+use Acidtumbleweed\Jetson\Compiler\Parser\ElementClosure;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
-use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStackEntry;
-use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStacks;
-use Acidtumbleweed\Jetson\Component\ComponentRegistry;
-use Acidtumbleweed\Jetson\Component\IComponentService;
+use Acidtumbleweed\Jetson\Shared\Component\ComponentRegistry;
+use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
+use Acidtumbleweed\Jetson\Shared\Stack\ProcessStackEntry;
+use Acidtumbleweed\Jetson\Shared\Stack\ProcessStacks;
 
 /**
  * A CompilerState represents a CompilerTask's current state and its data. This allows
@@ -118,19 +118,19 @@ final class CompilerState implements ICompilerState
         if ($element !== false)
         {
             // Event handlers depending on the type of closure on the element
-            switch($element->Type())
+            switch($element->Closure())
             {
-                case ParsedElementType::Begin:
-                case ParsedElementType::Singular:
+                case ElementClosure::Open:
+                case ElementClosure::Single:
                     {
                         $result = $this->_OnNewElement($element, $com);
 
                         if ($result == InstructionResult::Fail || $result == InstructionResult::Exception)
-                            return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::Tick(): Failed to parse end element - {$element->Name()} with type {$element->Type()}");
+                            return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::Tick(): Failed to parse end element - {$element->Name()} with type {$element->Closure()}");
                     }
                     break;
 
-                case ParsedElementType::End:
+                case ElementClosure::End:
                     {
                         $result = $this->_OnEndElement($element, $com);
 
@@ -151,7 +151,7 @@ final class CompilerState implements ICompilerState
             return $result;
 
         // Create and cache the assembly now that everything is packaged up
-        $this->assembly = new Assembly($this->instructions, $this->components, $this->heap);
+        $this->assembly = new Assembly($this->instructions, $this->components);
 
         return $result;
     }
@@ -232,24 +232,24 @@ final class CompilerState implements ICompilerState
                 {
                     // Register this element's type in case we haven't yet, this way we can easily reference it later
                     if (!array_key_exists($element->Name(), $this->instructionTypeMap))
-                        $this->instructionTypeMap[$element->Name()] = CompilerStacks::Array->value;
+                        $this->instructionTypeMap[$element->Name()] = ProcessStacks::Array->value;
 
                     // If this is a beginning element, we need to push it onto the stack
-                    if ($element->Type() == ParsedElementType::Begin)
+                    if ($element->Closure() == ElementClosure::Open)
                     {
-                        if (!$com->Stack()->Push(CompilerStacks::Array->value, $element->Name(), $instruction))
+                        if (!$com->Stack()->Push(ProcessStacks::Array->value, $element->Name(), $instruction))
                             return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewElement(): Failed to push instruction onto the stack (Array) - {$element->Name()}");
                     }
                     else
                     {
                         // Otherwise, add a pop instruction for the compiler for singular elements, since we don't need them on the stack
-                        $this->_AddInstruction(new PopInstruction(CompilerStacks::Array), $com);
+                        $this->_AddInstruction(new PopInstruction(ProcessStacks::Array), $com);
                     }
                 }
                 else
                 {
                     // Only permit begin elements on types that permit having children
-                    if ($element->Type() == ParsedElementType::Begin)
+                    if ($element->Closure() == ElementClosure::Open)
                         return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewElement(): Element must be an instruction Array for the ability to have child elements - {$element->Name()}");
                 }
             }
@@ -295,7 +295,7 @@ final class CompilerState implements ICompilerState
 
             return InstructionResult::Pass;
         }
-        elseif ($compilerStack instanceof CompilerStacks)
+        elseif ($compilerStack instanceof ProcessStacks)
         {
             $entry = $com->Stack()->Pop($compilerStack->value);
 
@@ -394,7 +394,7 @@ final class CompilerState implements ICompilerState
         if ($pattern instanceof IPattern)
         {
             // Push the current pattern onto the stack
-            if (!$com->Stack()->Push(CompilerStacks::Pattern->value, $element->Name(), $pattern))
+            if (!$com->Stack()->Push(ProcessStacks::Pattern->value, $element->Name(), $pattern))
                 return false;
 
             return $pattern->OnBeginParse($element, $com);
@@ -431,13 +431,13 @@ final class CompilerState implements ICompilerState
             $this->_EndHtml();
 
         // There is no array instruction on the stack, append to the root instruction array
-        if ($com->Stack()->Count(CompilerStacks::Array->value) == 0)
+        if ($com->Stack()->Count(ProcessStacks::Array->value) == 0)
             $this->instructions []= $instruction;
 
         // Otherwise, get the current array on the stack and append the instruction to it instead
         else
         {
-            $top = $com->Stack()->Peek(CompilerStacks::Array->value);
+            $top = $com->Stack()->Peek(ProcessStacks::Array->value);
 
             if ($top instanceof IInstructionArray)
                 $top->AppendInstruction($instruction);
@@ -481,12 +481,12 @@ final class CompilerState implements ICompilerState
      */
     function _GetCurrentPattern(ICompilerContext $com, bool $isLastType = false): IPattern|false
     {
-        if ($isLastType && $com->Stack()->LastStack() != CompilerStacks::Pattern)
+        if ($isLastType && $com->Stack()->LastStack() != ProcessStacks::Pattern)
             return false;
 
-        $entry = $com->Stack()->Peek(CompilerStacks::Pattern->value);
+        $entry = $com->Stack()->Peek(ProcessStacks::Pattern->value);
 
-        if ($entry instanceof CompilerStackEntry)
+        if ($entry instanceof ProcessStackEntry)
             if ($entry->value instanceof IPattern)
                 return $entry->value;
 

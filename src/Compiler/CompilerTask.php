@@ -5,10 +5,10 @@ namespace Acidtumbleweed\Jetson\Compiler;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
 use Acidtumbleweed\Jetson\Compiler\Parser\Parser;
-use Acidtumbleweed\Jetson\Compiler\Stack\CompilerStack;
-use Acidtumbleweed\Jetson\Compiler\Stack\IStackMap;
-use Acidtumbleweed\Jetson\Component\ComponentService;
-use Acidtumbleweed\Jetson\Component\IComponentService;
+use Acidtumbleweed\Jetson\Shared\Component\ComponentService;
+use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
+use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
+use Acidtumbleweed\Jetson\Shared\Stack\ProcessStack;
 
 /**
  * Represents a task to compile a specific set of markup which could
@@ -24,9 +24,9 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
 
     /**
      * The stack for this compiler task instance.
-     * @var CompilerStack
+     * @var ProcessStack
      */
-    private CompilerStack $stack;
+    private ProcessStack $stack;
 
     /**
      * The unique state for this compiler task instance.
@@ -46,7 +46,7 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     )
     {
         $this->parser = new Parser($source);
-        $this->stack = new CompilerStack();
+        $this->stack = new ProcessStack();
         $this->state = new CompilerState();
     }
 
@@ -129,7 +129,7 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     /**
      * @inheritDoc
      */
-    function Stack(): IStackMap
+    function Stack(): IProcessStack
     {
         return $this->stack;
     }

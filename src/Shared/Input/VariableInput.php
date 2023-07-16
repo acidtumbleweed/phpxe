@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Input;
+namespace Acidtumbleweed\Jetson\Shared\Input;
 
 /**
  * A variable input retrieves the value of a variable as its own.

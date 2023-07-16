@@ -6,7 +6,7 @@ use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\IfInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
 use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
-use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElementType;
+use Acidtumbleweed\Jetson\Compiler\Parser\ElementClosure;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
 
 /**
@@ -42,7 +42,7 @@ final class IfPattern implements IPattern
     function OnBeginParse(ParsedElement $element, ICompilerContext $com): IInstruction|false
     {
         // Enforce that all children elements are open-ended
-        if ($element->Type() != ParsedElementType::Begin)
+        if ($element->Closure() != ElementClosure::Open)
             return false;
 
         // Ensure that there is an authored condition for this if statement

@@ -17,17 +17,17 @@ final class ParsedElement
      * data up front because these serve more as a readonly container
      * of data that can be used externally by other systems.
      * @param string $name
-     * @param ParsedElementType $type
+     * @param ElementClosure $closure
      * @param array $attributes
      * @param int $start
      * @param int $end
      */
     public function __construct(
-        private readonly string            $name,
-        private readonly ParsedElementType $type,
-        private readonly array             $attributes,
-        private readonly int               $start,
-        private readonly int               $end
+        private readonly string         $name,
+        private readonly ElementClosure $closure,
+        private readonly array          $attributes,
+        private readonly int            $start,
+        private readonly int            $end
     )
     {
         $this->attributeCount = count(array_keys($this->attributes));
@@ -41,9 +41,9 @@ final class ParsedElement
 
     /**
      * Returns the element type (Singular, Begin, End)
-     * @return ParsedElementType
+     * @return ElementClosure
      */
-    public function Type(): ParsedElementType { return $this->type; }
+    public function Closure(): ElementClosure { return $this->closure; }
 
     /**
      * Returns the starting index this element was parsed at.
