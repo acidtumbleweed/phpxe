@@ -2,12 +2,13 @@
 
 namespace Acidtumbleweed\Jetson\Assembly;
 
-use Acidtumbleweed\Jetson\Assembly\Condition\IConditionHost;
+use Acidtumbleweed\Jetson\Assembly\Condition\IConditionMap;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionProcessor;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
 use Acidtumbleweed\Jetson\Shared\Component\ComponentRegistry;
 use Acidtumbleweed\Jetson\Shared\Component\IComponentRegistry;
+use Acidtumbleweed\Jetson\Shared\Input\IInputContext;
 use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
 use Acidtumbleweed\Jetson\Shared\Stack\ProcessStack;
 
@@ -151,7 +152,7 @@ final class Assembly implements IAssemblyContext
     /**
      * @inheritDoc
      */
-    function Conditions(): IConditionHost
+    function Conditions(): IConditionMap
     {
         return $this->heap;
     }
@@ -162,5 +163,13 @@ final class Assembly implements IAssemblyContext
     function Variables(): IVariableGroup
     {
         return $this->heap;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function InputContext(): IInputContext
+    {
+        // TODO: Implement InputContext() method.
     }
 }

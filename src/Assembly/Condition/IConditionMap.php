@@ -6,7 +6,7 @@ namespace Acidtumbleweed\Jetson\Assembly\Condition;
  * The primary interface for a condition host, an object that allows an assembly to check
  * the state of conditions set by views and components.
  */
-interface IConditionHost
+interface IConditionMap
 {
     /**
      * Sets the condition with the specified key. When set, the condition will evaluate to true.

@@ -2,6 +2,13 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Parser;
 
+use Acidtumbleweed\Jetson\Compiler\Parser\Attributes\DynamicElementAttribute;
+use Acidtumbleweed\Jetson\Compiler\Parser\Attributes\ElementAttribute;
+use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ElementClosure;
+use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
+use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use Acidtumbleweed\Jetson\Shared\Input\Inputs\TextInput;
+
 /**
  * The primary implementation of the IParser interface
  * and defines the functionality for parsing text & html.
@@ -242,7 +249,8 @@ final class Parser implements IParser
             case '/':
                 $ignoreAttributes = true;
                 $elementEnd = $this->ToNext('>', false);
-                if ($elementEnd === false) return false;
+                if ($elementEnd === false)
+                    return false;
                 $end = $this->Head();
                 break;
 
@@ -253,6 +261,7 @@ final class Parser implements IParser
         }
 
         $attributes = [];
+        $attributesDynamic = [];
 
         $firstAttribute = false;
 
@@ -269,12 +278,14 @@ final class Parser implements IParser
                 }
                 else
                 {
-                    if ($this->Next() === false) return false;
+                    if ($this->Next() === false)
+                        return false;
 
                     switch ($this->Current())
                     {
                         case '/':
-                            if ($this->ToNext('>', false) === false) return false;
+                            if ($this->ToNext('>', false) === false)
+                                return false;
                             $end = $this->Head();
                             break 2;
 
@@ -288,7 +299,8 @@ final class Parser implements IParser
                     $attribute = $this->NextWord(true, "=/>");
                 }
 
-                if ($attribute === false) return false;
+                if ($attribute === false)
+                    return false;
 
                 switch ($this->Current())
                 {
@@ -297,14 +309,19 @@ final class Parser implements IParser
                         {
                             // First, find the beginning of the value
                             $valStart = $this->ToNext('"', false);
-                            if ($valStart === false) return false;
+
+                            if ($valStart === false)
+                                return false;
 
                             // Then read in the content
                             $valContent = $this->TextUntil(false, '"');
-                            if ($valContent === false) return false;
+
+                            if ($valContent === false)
+                                return false;
 
                             // Store the value for the attribute
-                            $attributes[$attribute] = $valContent;
+                            if (!$this->_AddAttribute($attributes, $attributesDynamic, $attribute, $valContent))
+                                return false;
                         }
                         break;
 
@@ -313,15 +330,18 @@ final class Parser implements IParser
                         {
                             $type = ElementClosure::Single;
                             $elementEnd = $this->ToNext('>', false);
-                            if ($elementEnd === false) return false;
-                            $attributes[$attribute] = true;
+                            if ($elementEnd === false)
+                                return false;
+                            if (!$this->_AddAttribute($attributes, $attributesDynamic, $attribute, true))
+                                return false;
                             $end = $this->Head();
                         }
                         break 2;
 
                     // We reached the end of the tag
                     case '>':
-                        $attributes[$attribute] = true;
+                        if (!$this->_AddAttribute($attributes, $attributesDynamic, $attribute, true))
+                            return false;
                         $end = $this->Head();
                         break 2;
 
@@ -334,6 +354,51 @@ final class Parser implements IParser
             while(true);
         }
 
-        return new ParsedElement($name, $type, $attributes, $start, $end);
+        $nameInput = $this->GetInputFromString($name);
+
+        if (!($nameInput instanceof IInput))
+            return false;
+
+        return new ParsedElement($nameInput, $type, $attributes, $attributesDynamic, $start, $end);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function GetInputFromString(string $source): IInput|false
+    {
+        return new TextInput($source);
+    }
+
+    /**
+     * Private utility function that assists with addition of attributes for elements.
+     * Element attributes may be represented by an input.
+     * @param array $arrStatic
+     * @param array $arrDynamic
+     * @param string $name
+     * @param string|true $value
+     * @return bool
+     */
+    private function _AddAttribute(array& $arrStatic, array& $arrDynamic, string $name, string|true $value): bool
+    {
+        $nameInput = $this->GetInputFromString($name);
+
+        if ($nameInput === false)
+            return false;
+        elseif ($value === true)
+            $valueInput = true;
+        else
+            $valueInput = $this->GetInputFromString($value);
+
+        $attr = new ElementAttribute($valueInput);
+
+        // If static, we will never need to process the element input
+        if ($nameInput instanceof TextInput)
+            $arrStatic[$name] = $attr;
+        // Otherwise, we will need to fetch the name/value inputs at request-time
+        else
+            $arrDynamic []= new DynamicElementAttribute($nameInput, $attr);
+
+        return true;
     }
 }

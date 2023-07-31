@@ -3,7 +3,7 @@
 namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
-use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
+use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 use Acidtumbleweed\Jetson\Shared\Component\ComponentRegistry;
 
 /**

@@ -16,7 +16,7 @@
     ],
     "minimum-stability": "dev",
     "require": {
-        "monolog/monolog": "3.x-dev",
+        "monolog/monolog": "^3.0@dev",
       "ext-ctype": "*"
     }
 }

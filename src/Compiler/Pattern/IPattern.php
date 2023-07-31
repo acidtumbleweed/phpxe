@@ -4,7 +4,7 @@ namespace Acidtumbleweed\Jetson\Compiler\Pattern;
 
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
-use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
+use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 
 /**
  * The core interface for all compiler patterns, which defines custom

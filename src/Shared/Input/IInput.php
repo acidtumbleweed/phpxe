@@ -16,11 +16,4 @@ interface IInput
      * @return bool
      */
     function IsValid(): bool;
-
-    /**
-     * Returns the value for this input or false if an error occurs.
-     * @param IInputContext $con
-     * @return string|false
-     */
-    function GetValue(IInputContext $con): string|false;
 }

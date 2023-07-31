@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Parser;
+namespace Acidtumbleweed\Jetson\Compiler\Parser\Elements;
 
 /**
  * A parsed element can have various types depending on how

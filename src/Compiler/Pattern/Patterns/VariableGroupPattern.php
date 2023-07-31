@@ -5,9 +5,11 @@ namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\VariableGroupInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
-use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
-use Acidtumbleweed\Jetson\Compiler\Parser\ElementClosure;
+use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ElementClosure;
+use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
+use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use Monolog\Level;
 
 /**
  * The variable pattern allows users to easily display variables in their markup.
@@ -40,15 +42,29 @@ final class VariableGroupPattern implements IPattern
      */
     function OnBeginParse(ParsedElement $element, ICompilerContext $com): IInstruction|false
     {
-        // Enforce begin elements only
-        if ($element->Closure() != ElementClosure::Open)
-            return false;
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\IfPattern::OnBeginParse()");
+        {
+            // Enforce begin elements only
+            if ($element->Closure() != ElementClosure::Open)
+                return $com->Log()->LeaveMessage(Level::Error, "", false);
 
-        // Require that the variable name is provided
-        if (!$element->HasAttribute('path'))
-            return false;
+            // Require that the variable name is provided
+            if (!$element->HasAttribute('path'))
+                return $com->Log()->LeaveMessage(Level::Error, "", false);
 
-        return new VariableGroupInstruction($element->GetAttribute('path'));
+            $attr = $element->GetAttribute('path');
+
+            if ($attr === false)
+                return $com->Log()->LeaveMessage(Level::Error, "", false);
+
+            $path = $attr->Value();
+
+            if (!($path instanceof IInput))
+                return $com->Log()->LeaveMessage(Level::Error, "", false);
+        }
+        return $com->Log()->Leave(
+            new VariableGroupInstruction($path)
+        );
     }
 
     /**
@@ -66,6 +82,8 @@ final class VariableGroupPattern implements IPattern
      */
     function OnEndParse(ParsedElement $element, ICompilerContext $com): bool
     {
-        return strcmp($element->Name(), 'var_group') == 0;
+        return true;
+
+        //return strcmp($element->Name(), 'var_group') == 0;
     }
 }

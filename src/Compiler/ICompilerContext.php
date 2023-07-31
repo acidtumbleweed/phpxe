@@ -2,8 +2,10 @@
 
 namespace Acidtumbleweed\Jetson\Compiler;
 
+use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
 use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
 use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
+use Acidtumbleweed\Jetson\Shared\Input\IInputContext;
 use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
 
 /**
@@ -35,4 +37,16 @@ interface ICompilerContext
      * @return IComponentService
      */
     function Components(): IComponentService;
+
+    /**
+     * A handle to the input context for this compiler task.
+     * @return IInputContext
+     */
+    function InputContext(): IInputContext;
+
+    /**
+     * A handle to this compiler's logging interface.
+     * @return CompileLog
+     */
+    function Log(): CompileLog;
 }

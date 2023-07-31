@@ -5,9 +5,13 @@ namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\IfInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
-use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
-use Acidtumbleweed\Jetson\Compiler\Parser\ElementClosure;
+use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ElementClosure;
+use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
+use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use Acidtumbleweed\Jetson\Shared\Input\InputFetcher;
+use Exception;
+use Monolog\Level;
 
 /**
  * The If pattern is a simple pattern that requires the attribute "cond" which
@@ -38,24 +42,31 @@ final class IfPattern implements IPattern
 {
     /**
      * @inheritDoc
+     * @throws Exception
      */
     function OnBeginParse(ParsedElement $element, ICompilerContext $com): IInstruction|false
     {
-        // Enforce that all children elements are open-ended
-        if ($element->Closure() != ElementClosure::Open)
-            return false;
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\IfPattern::OnBeginParse()");
+        {
+            // Enforce that all children elements are open-ended
+            if ($element->Closure() == ElementClosure::Single)
+                return $com->Log()->LeaveMessage(Level::Error, "All if elements must be closed or open", false);
 
-        // Ensure that there is an authored condition for this if statement
-        if (!$element->HasAttribute('cond'))
-            return false;
+            // Ensure that there is an authored condition for this if statement
+            if (!$element->HasAttribute('cond'))
+                return $com->Log()->LeaveMessage(Level::Error, "All if elements must have a condition defined, please use the attribute 'cond'", false);
 
-        $condition = $element->GetAttribute('cond');
+            $attr = $element->GetAttribute('cond');
 
-        // Confirm that the value is an actual string and not just defined
-        if (!is_string($condition))
-            return false;
+            if ($attr === false)
+                return $com->Log()->LeaveMessage(Level::Error, "Failed to retrieve the 'cond' attribute for this element - {$element->Name()}", false);
 
-        return new IfInstruction($condition, $element->HasAttribute('not'));
+            if (!($attr->Value() instanceof IInput))
+                return $com->Log()->LeaveMessage(Level::Error, "Failed to find a valid IInput for the 'cond' attribute but failed ({$attr->Value()}) for element - {$element->Name()}", false);
+        }
+        return $com->Log()->Leave(
+            new IfInstruction($attr->Value(), $element->HasAttribute('not'))
+        );
     }
 
     /**
@@ -73,6 +84,8 @@ final class IfPattern implements IPattern
      */
     function OnEndParse(ParsedElement $element, ICompilerContext $com): bool
     {
-        return strcmp($element->Name(), 'if') == 0;
+        return true;
+
+        //return strcmp($element->Name(), 'if') == 0;
     }
 }

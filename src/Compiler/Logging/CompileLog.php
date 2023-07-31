@@ -1,0 +1,106 @@
+<?php
+
+namespace Acidtumbleweed\Jetson\Compiler\Logging;
+
+use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Monolog\Handler\StreamHandler;
+use Monolog\Level;
+use Monolog\Logger;
+
+/**
+ * This is a utility class that the compiler uses to log its actions and errors.
+ */
+final class CompileLog
+{
+    /**
+     * @var Logger The Monolog logger object
+     */
+    private Logger $logger;
+
+    /**
+     * @var StreamHandler The stream for the logger
+     */
+    private StreamHandler $stream;
+
+    /**
+     * @var string[] A stack representing the current function/state on the stack.
+     */
+    private array $entryStack = [];
+
+    /**
+     * The primary constructor for the CompileLog which instantiates a Monolog logger & stream, pointing
+     * to the specified file.
+     * @param string $file The file which the logs should be written to.
+     */
+    public function __construct(string $file)
+    {
+        $this->logger = new Logger('Jetson Compiler Logs');
+        $this->logger->pushHandler($this->stream = new StreamHandler($file));
+    }
+
+    /**
+     * Logs a message to the specified level.
+     * @param Level $level
+     * @param string $message
+     * @return void
+     */
+    public function Log(Level $level, string $message): void
+    {
+        $date = date('m/d/Y h:i:s a', time());
+        $prefix = count($this->entryStack) > 0 ? "[{$this->entryStack[count($this->entryStack)-1]}]" : '';
+        $this->logger->log($level, "[$date]$prefix $message");
+    }
+
+    /**
+     * Logs a message and returns the result. This is a nice way of being able to return with logging errors
+     * or notices.
+     * @param Level $level
+     * @param InstructionResult|bool $result
+     * @param string $msg
+     * @return InstructionResult|bool
+     */
+    public function LogInstruction(Level $level, InstructionResult|bool $result, string $msg): InstructionResult|bool
+    {
+        $this->Log($level, $msg);
+        $this->Leave();
+        return $result;
+    }
+
+    /**
+     * Marks the entry of a new state or function, which will be the prefix of all the following logs until a new one
+     * is pushed or this one is popped.
+     * @param Level $level
+     * @param string $entry
+     * @return void
+     */
+    public function Enter(Level $level, string $entry): void
+    {
+        $this->Log($level, "> ENTERING: $entry");
+        $this->entryStack[] = [$level, $entry];
+    }
+
+    /**
+     * Pops the current entry on the stack.
+     * @param mixed $result
+     * @return mixed
+     */
+    public function Leave(mixed $result = true): mixed
+    {
+        $arr = array_pop($this->entryStack);
+        $this->Log($arr[0], "> LEAVING: $arr[1]");
+        return $result;
+    }
+
+    /**
+     * An alternative of Leave() that also prints a message on the way out.
+     * @param Level $level
+     * @param string $msg
+     * @param mixed $result
+     * @return mixed
+     */
+    public function LeaveMessage(Level $level, string $msg, mixed $result = true): mixed
+    {
+        $this->Log($level, $msg);
+        return $this->Leave($result);
+    }
+}

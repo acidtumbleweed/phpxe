@@ -2,7 +2,7 @@
 
 namespace Acidtumbleweed\Jetson\Assembly;
 
-use Acidtumbleweed\Jetson\Assembly\Condition\IConditionHost;
+use Acidtumbleweed\Jetson\Assembly\Condition\IConditionMap;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
 use Acidtumbleweed\Jetson\Assembly\Variable\VariableGroup;
@@ -11,7 +11,7 @@ use Acidtumbleweed\Jetson\Assembly\Variable\VariableGroup;
  * The Assembly Heap is responsible for managing all request-time variable
  * and condition states.
  */
-final class AssemblyHeap implements IConditionHost, IVariableGroup
+final class AssemblyHeap implements IConditionMap, IVariableGroup
 {
     /**
      * Condition are set by views and components at request time, here we store them.
@@ -25,16 +25,17 @@ final class AssemblyHeap implements IConditionHost, IVariableGroup
      */
     private VariableGroup $variables;
 
-    public function __construct()
+    public function __construct(bool $internal = false)
     {
-        $this->variables = new VariableGroup();
+        if (!$internal)
+            $this->variables = new VariableGroup();
     }
 
     public static function __set_state($arr)
     {
-        $heap = new AssemblyHeap($arr['instructions'], $arr['components'], $arr['heap']);
-        $heap->conditions = $arr['conditions'];
-        $heap->variables = $arr['variables'];
+        $heap = new AssemblyHeap();
+        $heap->conditions   = $arr['conditions'];
+        $heap->variables    = $arr['variables'];
         return $heap;
     }
 

@@ -5,6 +5,9 @@ namespace Acidtumbleweed\Jetson\Assembly\Instruction\Instructions;
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionArray;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use Acidtumbleweed\Jetson\Shared\Input\InputFetcher;
+use Exception;
 
 /**
  * An instruction that facilitates processing its children only if a condition
@@ -17,7 +20,7 @@ final class IfInstruction extends InstructionArray
      * @param bool $not Whether the desired result should be false instead of true.
      */
     public function __construct(
-        private readonly string|false $condition = false,
+        private readonly IInput|false $condition = false,
         private readonly bool $not = false
     ) {}
 
@@ -28,6 +31,7 @@ final class IfInstruction extends InstructionArray
 
     /**
      * @inheritDoc
+     * @throws Exception
      */
     function Process(IAssemblyContext $asm): InstructionResult
     {
@@ -35,10 +39,15 @@ final class IfInstruction extends InstructionArray
         if ($this->condition === false)
             return InstructionResult::Fail;
 
+        $value = InputFetcher::Fetch($asm->InputContext(), $this->condition);
+
+        if ($value === false)
+            return InstructionResult::Fail;
+
         // If a condition doesn't evaluate to true, that isn't an error
         // However, this instruction only processes its children if it does.
         // If 'not' is true, it means, we want the condition to evaluate to false.
-        if ($asm->Conditions()->Evaluate($this->condition) != $this->not)
+        if ($asm->Conditions()->Evaluate($value) != $this->not)
             return $this->ProcessChildren($asm);
 
         return InstructionResult::Pass;

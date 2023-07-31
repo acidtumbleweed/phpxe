@@ -3,10 +3,12 @@
 namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
 use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
 use Acidtumbleweed\Jetson\Compiler\Parser\Parser;
 use Acidtumbleweed\Jetson\Shared\Component\ComponentService;
 use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
+use Acidtumbleweed\Jetson\Shared\Input\IInputContext;
 use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
 use Acidtumbleweed\Jetson\Shared\Stack\ProcessStack;
 
@@ -37,10 +39,12 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     /**
      * The primary constructor for CompilerTask objects requiring source markup and available patterns for this
      * Jetson instance.
+     * @param CompileLog $log
      * @param string|null $source
      * @param array|null $patterns
      */
     public function __construct(
+        private readonly CompileLog $log,
         private readonly ?string $source,
         private readonly ?array $patterns
     )
@@ -140,5 +144,21 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     function Components(): IComponentService
     {
         return ComponentService::Instance();
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function InputContext(): IInputContext
+    {
+        // TODO: Implement InputContext() method.
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function Log(): CompileLog
+    {
+        return $this->log;
     }
 }

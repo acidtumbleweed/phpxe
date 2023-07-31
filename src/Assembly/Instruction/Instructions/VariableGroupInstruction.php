@@ -6,7 +6,10 @@ use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
+use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use Acidtumbleweed\Jetson\Shared\Input\InputFetcher;
 use Acidtumbleweed\Jetson\Shared\Stack\ProcessStacks;
+use Exception;
 
 /**
  * The variable group instruction pushes the specified group onto the stack
@@ -14,37 +17,32 @@ use Acidtumbleweed\Jetson\Shared\Stack\ProcessStacks;
  */
 final class VariableGroupInstruction implements IInstruction
 {
-    /**
-     * @var array|string[] Represents the path of navigation
-     */
-    private array $tokens = [];
-
-    public function __construct(array|string $path = null)
-    {
-        if (is_string($path))
-        {
-            $results = preg_split('.', $path, -1, PREG_SPLIT_NO_EMPTY);
-
-            if (is_array($results))
-                $this->tokens = $results;
-        }
-        elseif (is_array($path))
-        {
-            $this->tokens = $path;
-        }
-    }
+    public function __construct(
+        private readonly IInput $path
+    ) {}
 
     public static function __set_state($arr)
     {
-        return new VariableGroupInstruction($arr['tokens']);
+        return new VariableGroupInstruction($arr['path']);
     }
 
     /**
      * @inheritDoc
+     * @throws Exception
      */
     function Process(IAssemblyContext $asm): InstructionResult
     {
-        $count = count($this->tokens);
+        $path = InputFetcher::Fetch($asm->InputContext(), $this->path);
+
+        if ($path === false)
+            return InstructionResult::Fail;
+
+        $tokens = preg_split('/', $path);
+
+        if (!is_array($tokens))
+            return InstructionResult::Fail;
+
+        $count = count($tokens);
 
         // First grab the variable group on the stack
         $entry = $asm->Stack()->Peek(ProcessStacks::VariableGroup->value);
@@ -70,7 +68,7 @@ final class VariableGroupInstruction implements IInstruction
 
         for ($i=0; $i<$count; ++$i)
         {
-            $selected = $selected->GetGroup($this->tokens[$i]);
+            $selected = $selected->GetGroup($tokens[$i]);
 
             // We detected an invalid link in the token path for this group instruction
             if ($selected === false)
@@ -78,7 +76,7 @@ final class VariableGroupInstruction implements IInstruction
         }
 
         // Once we have our selected group, push it onto the stack
-        if ($asm->Stack()->Push(ProcessStacks::VariableGroup->value, $this->tokens[$count-1], $selected) === false)
+        if ($asm->Stack()->Push(ProcessStacks::VariableGroup->value, $tokens[$count-1], $selected) === false)
             return InstructionResult::Fail;
 
         return InstructionResult::Pass;

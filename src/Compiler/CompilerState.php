@@ -10,13 +10,15 @@ use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\ComponentInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\HtmlInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\PopInstruction;
-use Acidtumbleweed\Jetson\Compiler\Parser\ParsedElement;
-use Acidtumbleweed\Jetson\Compiler\Parser\ElementClosure;
+use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ElementClosure;
+use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
 use Acidtumbleweed\Jetson\Shared\Component\ComponentRegistry;
 use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
 use Acidtumbleweed\Jetson\Shared\Stack\ProcessStackEntry;
 use Acidtumbleweed\Jetson\Shared\Stack\ProcessStacks;
+use Exception;
+use Monolog\Level;
 
 /**
  * A CompilerState represents a CompilerTask's current state and its data. This allows
@@ -102,58 +104,68 @@ final class CompilerState implements ICompilerState
      * Processes the next element in the markup and everything in-between until completion.
      * @param ICompilerContext $com
      * @return InstructionResult
+     * @throws Exception
      */
     public function Tick(ICompilerContext $com): InstructionResult
     {
-        // If we are already at the end, there is no need to process further
-        if ($com->Parser()->IsEnd())
-            return InstructionResult::Pass;
-
-        // Attempt to read the next element in the markup
-        $element = $com->Parser()->NextParsedElement(false);
-
-        // If there are any gaps between elements, include it as raw text
-        $this->_EchoElementGap($this->lastElement, $element === false ? null : $element, $com);
-
-        if ($element !== false)
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::Tick()");
         {
-            // Event handlers depending on the type of closure on the element
-            switch($element->Closure())
+            // If we are already at the end, there is no need to process further
+            if ($com->Parser()->IsEnd())
+                return $com->Log()->LeaveMessage(Level::Debug, "Parsing already complete for this task state", InstructionResult::Pass);
+
+            // Attempt to read the next element in the markup
+            $element = $com->Parser()->NextParsedElement(false);
+
+            // If there are any gaps between elements, include it as raw text
+            $this->_EchoElementGap($this->lastElement, $element === false ? null : $element, $com);
+
+            if ($element !== false)
             {
-                case ElementClosure::Open:
-                case ElementClosure::Single:
-                    {
-                        $result = $this->_OnNewElement($element, $com);
+                // Event handlers depending on the type of closure on the element
+                switch ($closure = $element->Closure())
+                {
+                    case ElementClosure::Open:
+                    case ElementClosure::Single:
+                        {
+                            $result = $this->_OnNewElement($element, $com);
 
-                        if ($result == InstructionResult::Fail || $result == InstructionResult::Exception)
-                            return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::Tick(): Failed to parse end element - {$element->Name()} with type {$element->Closure()}");
-                    }
-                    break;
+                            if ($result == InstructionResult::Fail || $result == InstructionResult::Exception)
+                                return $com->Log()->LeaveMessage(Level::Critical, "Failed to parse end element - {$element->Name()} with the closure $closure", InstructionResult::Fail);
+                            else
+                                $com->Log()->Log(Level::Debug, "began parsing a new element - {$element->Name()} with the closure $closure");
+                        }
+                        break;
 
-                case ElementClosure::End:
-                    {
-                        $result = $this->_OnEndElement($element, $com);
+                    case ElementClosure::End:
+                        {
+                            $result = $this->_OnEndElement($element, $com);
 
-                        if ($result == InstructionResult::Fail || $result == InstructionResult::Exception)
-                            return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::Tick(): Failed to parse end element - {$element->Name()}");
-                    }
-                    break;
+                            if ($result == InstructionResult::Fail || $result == InstructionResult::Exception)
+                                return $com->Log()->LeaveMessage(Level::Critical, "Failed to parse end element - {$element->Name()}", $result);
+                            else
+                                $com->Log()->Log(Level::Debug, "Finished parsing an element and children for - {$element->Name()}");
+                        }
+                        break;
+                }
+
+                // Keep our last updated element tracked
+                $this->lastElement = $element;
             }
 
-            // Keep our last updated element tracked
-            $this->lastElement = $element;
+            $result = $com->Parser()->IsEnd() ? InstructionResult::Pass : InstructionResult::Pending;
+
+            // Wait until we pass to build assembly
+            if ($result != InstructionResult::Pass)
+                return $com->Log()->LeaveMessage(Level::Debug, "Result other than Pass has been returned - $result->value", $result);
+
+            $com->Log()->Log(Level::Critical, "Completed an assembly for this task");
+
+            // Create and cache the assembly now that everything is packaged up
+            $this->assembly = new Assembly($this->instructions, $this->components);
+
+            return $com->Log()->Leave($result);
         }
-
-        $result = $com->Parser()->IsEnd() ? InstructionResult::Pass : InstructionResult::Pending;
-
-        // Wait until we pass to build assembly
-        if ($result != InstructionResult::Pass)
-            return $result;
-
-        // Create and cache the assembly now that everything is packaged up
-        $this->assembly = new Assembly($this->instructions, $this->components);
-
-        return $result;
     }
 
     /**
@@ -166,31 +178,42 @@ final class CompilerState implements ICompilerState
      */
     private function _EchoElementGap(?ParsedElement $previous, ?ParsedElement $current, ICompilerContext $com): void
     {
-        if ($previous == null && $current == null)
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_EchoElementGap()");
         {
-            if (strlen($com->Task()->Source()) > 0)
-                $this->_AppendText($com->Task()->Source(), $com);
-        }
-        elseif ($previous == null)
-        {
-            if ($current->Start() > 0)
-                $this->_AppendText(substr($com->Task()->Source(), 0, $current->Start()), $com);
-        }
-        elseif ($current == null)
-        {
-            $start = $previous->End() + 1;
-            $length = strlen($com->Task()->Source());
+            if ($previous == null && $current == null)
+            {
+                $com->Log()->Log(Level::Debug, "No previous or current, appending text entirely");
 
-            if ($start < $length)
-                $this->_AppendText(substr($com->Task()->Source(), $start, $length - $start), $com);
-        }
-        else
-        {
-            $start = $previous->End() + 1;
+                if (strlen($com->Task()->Source()) > 0)
+                    $this->_AppendText($com->Task()->Source(), $com);
+            }
+            elseif ($previous == null)
+            {
+                $com->Log()->Log(Level::Debug, "No previous, appending text range from 0 for {$current->Start()} characters");
 
-            if ($start < $current->Start())
-                $this->_AppendText(substr($com->Task()->Source(), $start, $current->Start() - $start), $com);
+                if ($current->Start() > 0)
+                    $this->_AppendText(substr($com->Task()->Source(), 0, $current->Start()), $com);
+            }
+            elseif ($current == null)
+            {
+                $start = $previous->End() + 1;
+                $length = strlen($com->Task()->Source());
+                $targetLen = $length - $start;
+
+                $com->Log()->Log(Level::Debug, "No current, appending text range from $start for $targetLen characters");
+
+                if ($start < $length)
+                    $this->_AppendText(substr($com->Task()->Source(), $start, $targetLen), $com);
+            }
+            else
+            {
+                $start = $previous->End() + 1;
+
+                if ($start < $current->Start())
+                    $this->_AppendText(substr($com->Task()->Source(), $start, $current->Start() - $start), $com);
+            }
         }
+        $com->Log()->Leave();
     }
 
     /**
@@ -198,68 +221,81 @@ final class CompilerState implements ICompilerState
      * @param ParsedElement $element
      * @param ICompilerContext $com
      * @return InstructionResult
+     * @throws Exception
      */
     private function _OnNewElement(ParsedElement $element, ICompilerContext $com): InstructionResult
     {
-        // If a pattern is currently on the stack, it should process this as a child
-        if (!$this->_AttemptPatternOnBeginChildElement($element, $com))
-            return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewElement(): _AttemptPatternOnBeginChildElement failed for instruction at element - {$element->Name()}");
-
-        // First, attempt to retrieve an instruction that represents this element
-        $instruction = $this->_ProcessElementInstruction($element, $com);
-
-        if ($instruction === false)
-            return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewElement(): Failed to process element instruction - {$element->Name()}");
-
-        // Validate the instruction type
-        if ($instruction instanceof IInstruction)
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewElement()");
         {
-            // Only need to add non-Html instructions since those are managed already
-            // But we should still account for their types so pushing & popping can be ignored
-            if ($instruction instanceof HtmlInstruction)
-            {
-                // Only Html elements will be stored as true, so we can differentiate easily
-                if (!array_key_exists($element->Name(), $this->instructionTypeMap))
-                    $this->instructionTypeMap[$element->Name()] = true;
-            }
-            else
-            {
-                // Add the new instruction for this element
-                $this->_AddInstruction($instruction, $com);
+            // If a pattern is currently on the stack, it should process this as a child
+            if (!$this->_AttemptPatternOnBeginChildElement($element, $com))
+                return $com->Log()->LeaveMessage(Level::Error, "_AttemptPatternOnBeginChildElement Failed for instruction at element - {$element->Name()}", InstructionResult::Fail);
 
-                // If this instruction can contain children, we need to update the stack
-                if ($instruction instanceof IInstructionArray)
+            // First, attempt to retrieve an instruction that represents this element
+            $instruction = $this->_ProcessElementInstruction($element, $com);
+
+            if ($instruction === false)
+                return $com->Log()->LeaveMessage(Level::Error, "Failed to process element instruction - {$element->Name()}", InstructionResult::Fail);
+
+            // Validate the instruction type
+            if ($instruction instanceof IInstruction)
+            {
+                // Only need to add non-Html instructions since those are managed already
+                // But we should still account for their types so pushing & popping can be ignored
+                if ($instruction instanceof HtmlInstruction)
                 {
-                    // Register this element's type in case we haven't yet, this way we can easily reference it later
-                    if (!array_key_exists($element->Name(), $this->instructionTypeMap))
-                        $this->instructionTypeMap[$element->Name()] = ProcessStacks::Array->value;
+                    $com->Log()->Log(Level::Debug, "HtmlInstruction detected - <{$element->Name()}>");
 
-                    // If this is a beginning element, we need to push it onto the stack
-                    if ($element->Closure() == ElementClosure::Open)
-                    {
-                        if (!$com->Stack()->Push(ProcessStacks::Array->value, $element->Name(), $instruction))
-                            return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewElement(): Failed to push instruction onto the stack (Array) - {$element->Name()}");
-                    }
-                    else
-                    {
-                        // Otherwise, add a pop instruction for the compiler for singular elements, since we don't need them on the stack
-                        $this->_AddInstruction(new PopInstruction(ProcessStacks::Array), $com);
-                    }
+                    // Only Html elements will be stored as true, so we can differentiate easily
+                    if (!array_key_exists($element->Name(), $this->instructionTypeMap))
+                        $this->instructionTypeMap[$element->Name()] = true;
                 }
                 else
                 {
-                    // Only permit begin elements on types that permit having children
-                    if ($element->Closure() == ElementClosure::Open)
-                        return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewElement(): Element must be an instruction Array for the ability to have child elements - {$element->Name()}");
+                    // Add the new instruction for this element
+                    $this->_AddInstruction($instruction, $com);
+
+                    // If this instruction can contain children, we need to update the stack
+                    if ($instruction instanceof IInstructionArray)
+                    {
+                        $com->Log()->Log(Level::Debug, "IInstructionArray detected - <{$element->Name()}>");
+
+                        // Register this element's type in case we haven't yet, this way we can easily reference it later
+                        if (!array_key_exists($element->Name(), $this->instructionTypeMap))
+                            $this->instructionTypeMap[$element->Name()] = ProcessStacks::Array->value;
+
+                        // If this is a beginning element, we need to push it onto the stack
+                        if ($element->Closure() == ElementClosure::Open)
+                        {
+                            $com->Log()->Log(Level::Debug, "Attempting to push this instruction array onto the stack");
+
+                            if (!$com->Stack()->Push(ProcessStacks::Array->value, $element->Name(), $instruction))
+                                $com->Log()->LeaveMessage(Level::Error, "Failed to push instruction onto the stack (Array) - {$element->Name()}", InstructionResult::Fail);
+                        }
+                        else
+                        {
+                            $com->Log()->Log(Level::Debug, "Popping this instruction array off the stack");
+
+                            // Otherwise, add a pop instruction for the compiler for singular elements, since we don't need them on the stack
+                            $this->_AddInstruction(new PopInstruction(ProcessStacks::Array), $com);
+                        }
+                    }
+                    else
+                    {
+                        $com->Log()->Log(Level::Debug, "Non-HtmlInstruction, Non-IInstructionArray detected - {$element->Name()}");
+
+                        // Only permit begin elements on types that permit having children
+                        if ($element->Closure() == ElementClosure::Open)
+                            return $com->Log()->LeaveMessage(Level::Error, "Element must be an instruction Array for the ability to have child elements - {$element->Name()}", InstructionResult::Fail);
+                    }
                 }
             }
+            else
+            {
+                return $com->Log()->LeaveMessage(Level::Error, "Not a valid IInstruction from element - {$element->Name()}", InstructionResult::Fail);
+            }
         }
-        else
-        {
-            return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewElement(): Not a valid IInstruction from element - {$element->Name()}");
-        }
-
-        return InstructionResult::Pass;
+        return $com->Log()->Leave(InstructionResult::Pass);
     }
 
     /**
@@ -267,51 +303,54 @@ final class CompilerState implements ICompilerState
      * @param ParsedElement $element
      * @param ICompilerContext $com
      * @return InstructionResult
+     * @throws Exception
      */
     private function _OnEndElement(ParsedElement $element, ICompilerContext $com): InstructionResult
     {
-        // If this element represents a pattern, handle ending and popping it
-        if ($com->Task()->HasPattern($element->Name()))
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_OnEndElement()");
         {
-            if ($this->_AttemptPatternEnd($element, $com) === false)
-                return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnEndElement(): Failed to pop the pattern - {$element->Name()}");
+            // If this element represents a pattern, handle ending and popping it
+            if ($com->Task()->HasPattern($element->Name()))
+            {
+                if ($this->_AttemptPatternEnd($element, $com) === false)
+                    return $com->Log()->LeaveMessage(Level::Error, "Failed to pop the pattern - {$element->Name()}", InstructionResult::Fail);
 
-            return InstructionResult::Pass;
+                return $com->Log()->Leave(InstructionResult::Pass);
+            }
+
+            if (!array_key_exists($element->Name(), $this->instructionTypeMap))
+                return $com->Log()->LeaveMessage(Level::Error, "Popping an element that hasn't been pushed - {$element->Name()}", InstructionResult::Fail);
+
+            // If a pattern is currently on the stack, it may need to know its child is done processing
+            if (!$this->_AttemptPatternOnEndChildElement($element, $com))
+                return $com->Log()->LeaveMessage(Level::Error, "_AttemptPatternOnEndChildElement failed for instruction at element - {$element->Name()}", InstructionResult::Fail);
+
+            $compilerStack = $this->instructionTypeMap[$element->Name()];
+
+            // If this was a Html instruction, ignore it
+            if ($compilerStack === true)
+            {
+                $this->_AppendHtml($element, $com);
+
+                return $com->Log()->Leave(InstructionResult::Pass);
+            }
+            elseif ($compilerStack instanceof ProcessStacks)
+            {
+                $entry = $com->Stack()->Pop($compilerStack->value);
+
+                if ($entry === false)
+                    return $com->Log()->LeaveMessage(Level::Error, "The instruction failed to be retrieved on the stack when we are popping from it - {$element->Name()}", InstructionResult::Fail);
+
+                if (strstr($entry->id, $element->Name()) != 0)
+                    return $com->Log()->LeaveMessage(Level::Error, "Popping mismatched elements - Element: {$element->Name()} Stack: {$entry->id}", InstructionResult::Fail);
+
+                // Add a pop instruction for the compiler
+                $this->_AddInstruction(new PopInstruction($compilerStack), $com);
+
+                return $com->Log()->Leave(InstructionResult::Pass);
+            }
         }
-
-        if (!array_key_exists($element->Name(), $this->instructionTypeMap))
-            return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnEndElement(): Popping an element that hasn't been pushed - {$element->Name()}");
-
-        // If a pattern is currently on the stack, it may need to know its child is done processing
-        if (!$this->_AttemptPatternOnEndChildElement($element, $com))
-            return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnEndElement(): _AttemptPatternOnEndChildElement failed for instruction at element - {$element->Name()}");
-
-        $compilerStack = $this->instructionTypeMap[$element->Name()];
-
-        // If this was a Html instruction, ignore it
-        if ($compilerStack === true)
-        {
-            $this->_AppendHtml($element, $com);
-
-            return InstructionResult::Pass;
-        }
-        elseif ($compilerStack instanceof ProcessStacks)
-        {
-            $entry = $com->Stack()->Pop($compilerStack->value);
-
-            if ($entry === false)
-                return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnEndElement(): The instruction failed to be retrieved on the stack when we are popping from it - {$element->Name()}");
-
-            if (strstr($entry->id, $element->Name()) != 0)
-                return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnEndElement(): Popping mismatched elements - Element: {$element->Name()} Stack: {$entry->id}");
-
-            // Add a pop instruction for the compiler
-            $this->_AddInstruction(new PopInstruction($compilerStack), $com);
-
-            return InstructionResult::Pass;
-        }
-
-        return $this->_LogFailure("Acidtumbleweed\Jetson\Compiler\CompilerState::_OnEndElement(): Invalid compiler stack type on end element detected - Element: {$element->Name()}");
+        return $com->Log()->LeaveMessage(Level::Error, "Invalid compiler stack type on end element detected - Element: {$element->Name()}", InstructionResult::Fail);
     }
 
     /**
@@ -319,19 +358,28 @@ final class CompilerState implements ICompilerState
      * @param ParsedElement $element
      * @param ICompilerContext $com
      * @return IInstruction|bool
+     * @throws Exception
      */
     private function _ProcessElementInstruction(ParsedElement $element, ICompilerContext $com): IInstruction|bool
     {
-        // Check to see if this element is represented by a pattern
-        if ($com->Task()->HasPattern($element->Name()))
-            return $this->_OnNewPattern($element, $com);
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_ProcessElementInstruction()");
+        {
+            // Check to see if this element is represented by a pattern
+            if ($com->Task()->HasPattern($element->Name()))
+                return $com->Log()->LeaveMessage(Level::Debug, "Detected a pattern for - {$element->Name()}",
+                    $this->_OnNewPattern($element, $com)
+                );
 
-        // Check to see if this element is represented by a component
-        elseif ($this->_IsComponent($com->Components(), $element->Name()))
-            return $this->_OnNewComponent($element, $com);
-
+            // Check to see if this element is represented by a component
+            elseif ($this->_IsComponent($com->Components(), $element->Name()))
+                return $com->Log()->LeaveMessage(Level::Debug, "Detected a component for - {$element->Name()}",
+                    $this->_OnNewComponent($element, $com)
+                );
+        }
         // Since this is just HTML, append it to the current HTML instruction
-        return $this->_AppendHtml($element, $com);
+        return $com->Log()->LeaveMessage(Level::Debug, "Html detected for - {$element->Name()}",
+            $this->_AppendHtml($element, $com)
+        );
     }
 
     /**
@@ -340,18 +388,24 @@ final class CompilerState implements ICompilerState
      * @param ParsedElement $element
      * @param ICompilerContext $com
      * @return IInstruction
+     * @throws Exception
      */
     private function _AppendHtml(ParsedElement $element, ICompilerContext $com): IInstruction
     {
-        if ($this->html == null)
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_AppendHtml()");
         {
-            $this->html = new HtmlInstruction();
-            $this->_AddInstruction($this->html, $com);
+            if ($this->html == null)
+            {
+                $com->Log()->Log(Level::Debug, "Starting a new html instruction for this assembly");
+                $this->html = new HtmlInstruction();
+                $this->_AddInstruction($this->html, $com);
+            }
+            else
+                $com->Log()->Log(Level::Debug, "Appending to an existing html instruction");
+
+            $this->html->AppendParsedElement($element);
         }
-
-        $this->html->AppendParsedElement($element);
-
-        return $this->html;
+        return $com->Log()->Leave($this->html);
     }
 
     /**
@@ -362,23 +416,35 @@ final class CompilerState implements ICompilerState
      */
     private function _AppendText(string $text, ICompilerContext $com): void
     {
-        if ($this->html == null)
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_AppendText()");
         {
-            $this->html = new HtmlInstruction();
-            $this->_AddInstruction($this->html, $com);
-        }
+            if ($this->html == null)
+            {
+                $com->Log()->Log(Level::Debug, "Starting a new html instruction for this assembly");
+                $this->html = new HtmlInstruction();
+                $this->_AddInstruction($this->html, $com);
+            }
+            else
+                $com->Log()->Log(Level::Debug, "Appending to an existing html instruction");
 
-        $this->html->AppendText($text);
+            $this->html->AppendText($text);
+        }
+        $com->Log()->Leave();
     }
 
     /**
      * Resets the current Html element being appended to, forcing
      * a new one to be created if needed.
+     * @param ICompilerContext $com
      * @return void
      */
-    private function _EndHtml(): void
+    private function _EndHtml(ICompilerContext $com): void
     {
-        $this->html = null;
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_EndHtml()");
+        {
+            $this->html = null;
+        }
+        $com->Log()->Leave();
     }
 
     /**
@@ -386,21 +452,28 @@ final class CompilerState implements ICompilerState
      * @param ParsedElement $element
      * @param ICompilerContext $com
      * @return IInstruction|false
+     * @throws Exception
      */
     private function _OnNewPattern(ParsedElement $element, ICompilerContext $com): IInstruction|false
     {
-        $pattern = $com->Task()->GetPattern($element->Name());
-
-        if ($pattern instanceof IPattern)
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewPattern()");
         {
-            // Push the current pattern onto the stack
-            if (!$com->Stack()->Push(ProcessStacks::Pattern->value, $element->Name(), $pattern))
-                return false;
+            $pattern = $com->Task()->GetPattern($element->Name());
 
-            return $pattern->OnBeginParse($element, $com);
+            if ($pattern instanceof IPattern)
+            {
+                $com->Log()->Log(Level::Debug, "Found a pattern for the element - {$element->Name()}");
+
+                // Push the current pattern onto the stack
+                if (!$com->Stack()->Push(ProcessStacks::Pattern->value, $element->Name(), $pattern))
+                    return $com->Log()->LeaveMessage(Level::Error, "Failed to push this pattern onto the stack - {$element->Name()}", false);
+
+                return $com->Log()->Leave(
+                    $pattern->OnBeginParse($element, $com)
+                );
+            }
         }
-
-        return false;
+        return $com->Log()->LeaveMessage(Level::Error, "Pattern is not a valid type - {$element->Name()}", false);
     }
 
     /**
@@ -408,15 +481,18 @@ final class CompilerState implements ICompilerState
      * @param ParsedElement $element
      * @param ICompilerContext $com
      * @return IInstruction|false
+     * @throws Exception
      */
     private function _OnNewComponent(ParsedElement $element, ICompilerContext $com): IInstruction|false
     {
-        $instruction = $this->_RegisterComponentInstruction($element, $com);
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewComponent()");
+        {
+            $instruction = $this->_RegisterComponentInstruction($element, $com);
 
-        if ($instruction === false)
-            return false;
-
-        return $instruction;
+            if ($instruction === false)
+                return $com->Log()->LeaveMessage(Level::Error, "Failed to register a component instruction for the element - {$element->Name()}", false);
+        }
+        return $com->Log()->Leave($instruction);
     }
 
     /**
@@ -427,21 +503,35 @@ final class CompilerState implements ICompilerState
      */
     private function _AddInstruction(IInstruction $instruction, ICompilerContext $com): void
     {
-        if (!($instruction instanceof HtmlInstruction))
-            $this->_EndHtml();
-
-        // There is no array instruction on the stack, append to the root instruction array
-        if ($com->Stack()->Count(ProcessStacks::Array->value) == 0)
-            $this->instructions []= $instruction;
-
-        // Otherwise, get the current array on the stack and append the instruction to it instead
-        else
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_AddInstruction()");
         {
-            $top = $com->Stack()->Peek(ProcessStacks::Array->value);
+            if (!($instruction instanceof HtmlInstruction))
+            {
+                $com->Log()->Log(Level::Debug, "Ending Html, not an HtmlInstruction");
+                $this->_EndHtml($com);
+            }
 
-            if ($top instanceof IInstructionArray)
-                $top->AppendInstruction($instruction);
+            // There is no array instruction on the stack, append to the root instruction array
+            if ($com->Stack()->Count(ProcessStacks::Array->value) == 0)
+            {
+                $com->Log()->Log(Level::Debug, "No arrays on the stack, appending to root array");
+                $this->instructions [] = $instruction;
+            }
+
+            // Otherwise, get the current array on the stack and append the instruction to it instead
+            else
+            {
+                $com->Log()->Log(Level::Debug, "No arrays on the stack, appending to root array");
+
+                $top = $com->Stack()->Peek(ProcessStacks::Array->value);
+
+                if ($top instanceof IInstructionArray)
+                    $top->AppendInstruction($instruction);
+                else
+                    $com->Log()->Log(Level::Error, "The stack provided an invalid type");
+            }
         }
+        $com->Log()->Leave();
     }
 
     /**
@@ -460,17 +550,24 @@ final class CompilerState implements ICompilerState
      * @param ParsedElement $element
      * @param ICompilerContext $com
      * @return IInstruction|false
+     * @throws Exception
      */
     private function _RegisterComponentInstruction(ParsedElement $element, ICompilerContext $com): IInstruction|false
     {
-        // First, attempt to push this component by name and hope we get a valid index returned
-        $index = $this->components->PushComponent($com->Components(), $element->Name());
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_RegisterComponentInstruction()");
+        {
+            // First, attempt to push this component by name and hope we get a valid index returned
+            $index = $this->components->PushComponent($com->Components(), $element->Name());
 
-        // Validate the result, anything else is valid
-        if ($index === false)
-            return false;
-
-        return new ComponentInstruction($index);
+            // Validate the result, anything else is valid
+            if ($index === false)
+                return $com->Log()->LeaveMessage(Level::Error, "Invalid index found for the component - {$element->Name()}", false);
+            else
+                $com->Log()->Log(Level::Debug, "Valid index returned ($index) for component - {$element->Name()}");
+        }
+        return $com->Log()->Leave(
+            new ComponentInstruction($index)
+        );
     }
 
     /**
@@ -498,19 +595,21 @@ final class CompilerState implements ICompilerState
      * @param ParsedElement $element
      * @param ICompilerContext $com
      * @return bool
+     * @throws Exception
      */
     private function _AttemptPatternOnBeginChildElement(ParsedElement $element, ICompilerContext $com): bool
     {
-        $pattern = $this->_GetCurrentPattern($com, true);
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_AttemptPatternOnBeginChildElement()");
+        {
+            $pattern = $this->_GetCurrentPattern($com, true);
 
-        // It's okay if there's no pattern at this point
-        if ($pattern === false)
-            return true;
-
-        ;if (!$pattern->OnBeginChildElement($element, $com))
-            return false;
-
-        return true;
+            // It's okay if there's no pattern at this point
+            if ($pattern === false)
+                return $com->Log()->Leave();
+            if (!$pattern->OnBeginChildElement($element, $com))
+                return $com->Log()->LeaveMessage(Level::Error, "Failed to invoke OnBeginChildElement() for the pattern - {$element->Name()}", false);
+        }
+        return $com->Log()->Leave();
     }
 
     /**
@@ -518,18 +617,21 @@ final class CompilerState implements ICompilerState
      * @param ParsedElement $element
      * @param ICompilerContext $com
      * @return bool
+     * @throws Exception
      */
     private function _AttemptPatternOnEndChildElement(ParsedElement $element, ICompilerContext $com): bool
     {
-        $pattern = $this->_GetCurrentPattern($com, true);
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_AttemptPatternOnEndChildElement()");
+        {
+            $pattern = $this->_GetCurrentPattern($com, true);
 
-        if ($pattern === false)
-            return true;
+            if ($pattern === false)
+                return $com->Log()->Leave();
 
-        if (!$pattern->OnEndChildElement($element, $com))
-            return false;
-
-        return true;
+            if (!$pattern->OnEndChildElement($element, $com))
+                return $com->Log()->LeaveMessage(Level::Error, "Failed to invoke OnEndChildElement() for the pattern - {$element->Name()}", false);
+        }
+        return $com->Log()->Leave();
     }
 
     /**
@@ -537,30 +639,21 @@ final class CompilerState implements ICompilerState
      * @param ParsedElement $element
      * @param ICompilerContext $com
      * @return bool
+     * @throws Exception
      */
     private function _AttemptPatternEnd(ParsedElement $element, ICompilerContext $com): bool
     {
-        $pattern = $this->_GetCurrentPattern($com);
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_AttemptPatternOnEndChildElement()");
+        {
+            $pattern = $this->_GetCurrentPattern($com);
 
-        // TODO: Fail here & log it, if we should be attempting to pop a pattern that hasn't been pushed
-        if ($pattern === false)
-            return false;
+            // TODO: Fail here & log it, if we should be attempting to pop a pattern that hasn't been pushed
+            if ($pattern === false)
+                return $com->Log()->LeaveMessage(Level::Error, "Failed to get the current pattern on element end - {$element->Name()}", false);
 
-        if (!$pattern->OnEndParse($element, $com))
-            return false;
-
-        return true;
-    }
-
-    /**
-     * A helper method for returning errors to the user.
-     * @param string $message
-     * @return InstructionResult
-     */
-    private function _LogFailure(string $message): InstructionResult
-    {
-        //TODO: Better method for logging
-        echo "<p>$message</p>";
-        return InstructionResult::Fail;
+            if (!$pattern->OnEndParse($element, $com))
+                return $com->Log()->LeaveMessage(Level::Error, "Failed to invoke OnEndParse() for the pattern - {$element->Name()}", false);
+        }
+        return $com->Log()->Leave();
     }
 }

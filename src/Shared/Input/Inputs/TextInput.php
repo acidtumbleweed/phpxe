@@ -1,11 +1,13 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Shared\Input;
+namespace Acidtumbleweed\Jetson\Shared\Input\Inputs;
+
+use Acidtumbleweed\Jetson\Shared\Input\IInputStatic;
 
 /**
  * Text input is the most basic and common type, a simple static string.
  */
-final class TextInput implements IInput
+final class TextInput implements IInputStatic
 {
     /**
      * @param string|null $text The text value representing this input.
@@ -25,8 +27,8 @@ final class TextInput implements IInput
     /**
      * @inheritDoc
      */
-    function GetValue(IInputContext $con): string|false
+    function GetStatic(): string
     {
-        return $this->IsValid() ? $this->text : false;
+        return $this->text;
     }
 }

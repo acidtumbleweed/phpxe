@@ -17,7 +17,7 @@ final class ComponentInstruction extends InstructionArray
      * The index into the component registry representing this instruction's instance.
      * @var int
      */
-    private int $_component;
+    private int $component;
 
     /**
      * The primary constructor for the ComponentInstruction object, requiring its index
@@ -26,7 +26,7 @@ final class ComponentInstruction extends InstructionArray
      */
     public function __construct(int $index)
     {
-        $this->_component = $index;
+        $this->component = $index;
     }
 
     public static function __set_state($arr)
@@ -44,7 +44,7 @@ final class ComponentInstruction extends InstructionArray
         // Grab the component from our global instance list
         // and then process its assembly using the data stored here.
         // Its children will be processed once a <children level="1" /> tag is processed.
-        $component = $asm->Components()->ComponentAtIndex($this->_component);
+        $component = $asm->Components()->ComponentAtIndex($this->component);
 
         if ($component instanceof IComponent)
             return $component->Process($this) ? InstructionResult::Pass : InstructionResult::Fail;

@@ -2,6 +2,9 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Parser;
 
+use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
+use Acidtumbleweed\Jetson\Shared\Input\IInput;
+
 /**
  * The core interface for a text/HTML parsing class
  * that can read character by character, word by word or
@@ -116,4 +119,12 @@ interface IParser
      * @return ParsedElement|false
      */
     function NextParsedElement(bool $fromCurrent): ParsedElement|false;
+
+    /**
+     * Attempts to create an IInput from the input string source. If an input pattern isn't found, this should
+     * return the input string as a TextInput.
+     * @param string $source
+     * @return IInput|false
+     */
+    function GetInputFromString(string $source): IInput|false;
 }
