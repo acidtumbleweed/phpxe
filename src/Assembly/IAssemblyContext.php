@@ -5,7 +5,6 @@ namespace Acidtumbleweed\Jetson\Assembly;
 use Acidtumbleweed\Jetson\Assembly\Condition\IConditionMap;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
 use Acidtumbleweed\Jetson\Shared\Component\IComponentRegistry;
-use Acidtumbleweed\Jetson\Shared\Input\IInputContext;
 use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
 
 /**
@@ -37,10 +36,4 @@ interface IAssemblyContext
      * @return IVariableGroup
      */
     function Variables(): IVariableGroup;
-
-    /**
-     * Returns a handle to this assembly's input context.
-     * @return IInputContext
-     */
-    function InputContext(): IInputContext;
 }

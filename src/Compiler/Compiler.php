@@ -8,6 +8,7 @@ use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
 use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\ChildrenPattern;
 use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\IfPattern;
 use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\VariableGroupPattern;
+use Acidtumbleweed\Jetson\Shared\Component\ComponentService;
 use Exception;
 use Monolog\Level;
 
@@ -50,14 +51,17 @@ final class Compiler
     /**
      * The primary constructor for Compiler objects that spins up the Module & Component Services.
      */
-    public function __construct()
+    public function __construct(string $root = __DIR__)
     {
         // TODO: Should have a better known place to put these?
-        $this->log = new CompileLog(__DIR__ . '/COMPILE_LOGS.log');
+        $this->log = new CompileLog("$root/COMPILE_LOGS.log");
 
         $this->log->Enter(Level::Debug, 'Acidtumbleweed\Jetson\Compiler\Compiler::__construct()');
         {
             $this->log->Log(Level::Notice, "Creating a new compiler instance, beginning pattern registration.");
+
+            ComponentService::Initialize();
+
             // TODO: Do we need to do this per compiler?
             $this->_RegisterCorePatterns();
             $this->_RegisterExternalPatterns();
@@ -70,10 +74,11 @@ final class Compiler
      * succeeds or false otherwise.
      * @param string $src
      * @return Assembly|false
+     * @throws Exception
      */
     public function ParseFromSource(string $src): Assembly|false
     {
-        $this->log->Enter(Level::Debug, 'Acidtumbleweed\Jetson\Compiler\Compiler::PushJob()');
+        $this->log->Enter(Level::Debug, 'Acidtumbleweed\Jetson\Compiler\Compiler::ParseFromSource()');
         {
             $task = new CompilerTask($this->log, $src, $this->patterns);
 
@@ -167,6 +172,8 @@ final class Compiler
     {
         $this->log->Enter(Level::Debug, 'Acidtumbleweed\Jetson\Compiler\Compiler::_RegisterCorePatterns()');
         {
+            $this->log->Log(Level::Debug, "Registering the reserved patterns for [if, children, var_group]");
+
             // These are all the reserved keywords for jetson usage
             $this->patterns['if'] = new IfPattern();
             $this->patterns['children'] = new ChildrenPattern();

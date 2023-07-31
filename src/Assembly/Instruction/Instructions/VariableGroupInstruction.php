@@ -32,7 +32,7 @@ final class VariableGroupInstruction implements IInstruction
      */
     function Process(IAssemblyContext $asm): InstructionResult
     {
-        $path = InputFetcher::Fetch($asm->InputContext(), $this->path);
+        $path = InputFetcher::Fetch($asm, $this->path);
 
         if ($path === false)
             return InstructionResult::Fail;

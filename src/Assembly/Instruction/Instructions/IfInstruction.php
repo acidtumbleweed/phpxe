@@ -39,7 +39,7 @@ final class IfInstruction extends InstructionArray
         if ($this->condition === false)
             return InstructionResult::Fail;
 
-        $value = InputFetcher::Fetch($asm->InputContext(), $this->condition);
+        $value = InputFetcher::Fetch($asm, $this->condition);
 
         if ($value === false)
             return InstructionResult::Fail;

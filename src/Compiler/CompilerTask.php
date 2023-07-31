@@ -8,9 +8,10 @@ use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
 use Acidtumbleweed\Jetson\Compiler\Parser\Parser;
 use Acidtumbleweed\Jetson\Shared\Component\ComponentService;
 use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
-use Acidtumbleweed\Jetson\Shared\Input\IInputContext;
 use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
 use Acidtumbleweed\Jetson\Shared\Stack\ProcessStack;
+use Exception;
+use Monolog\Level;
 
 /**
  * Represents a task to compile a specific set of markup which could
@@ -49,9 +50,13 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
         private readonly ?array $patterns
     )
     {
-        $this->parser = new Parser($source);
-        $this->stack = new ProcessStack();
-        $this->state = new CompilerState();
+        $log->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerTask::__construct()");
+        {
+            $this->parser = new Parser($source);
+            $this->stack = new ProcessStack();
+            $this->state = new CompilerState();
+        }
+        $log->Leave();
     }
 
     /**
@@ -88,6 +93,7 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
 
     /**
      * @inheritDoc
+     * @throws Exception
      */
     function Tick(): InstructionResult
     {
@@ -99,6 +105,7 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
      * otherwise it will tick once.
      * @param bool $async
      * @return InstructionResult
+     * @throws Exception
      */
     public function Run(bool $async = true): InstructionResult
     {
@@ -144,14 +151,6 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     function Components(): IComponentService
     {
         return ComponentService::Instance();
-    }
-
-    /**
-     * @inheritDoc
-     */
-    function InputContext(): IInputContext
-    {
-        // TODO: Implement InputContext() method.
     }
 
     /**

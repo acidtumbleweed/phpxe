@@ -71,7 +71,7 @@ final class HtmlInstruction implements IInstruction
                 if (!($input instanceof IInput))
                     return InstructionResult::Fail;
 
-                $result = InputFetcher::Fetch($asm->InputContext(), $input);
+                $result = InputFetcher::Fetch($asm, $input);
 
                 if ($result === false)
                     return InstructionResult::Fail;

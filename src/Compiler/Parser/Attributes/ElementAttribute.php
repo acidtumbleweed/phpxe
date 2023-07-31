@@ -3,7 +3,6 @@
 namespace Acidtumbleweed\Jetson\Compiler\Parser\Attributes;
 
 use Acidtumbleweed\Jetson\Shared\Input\IInput;
-use Acidtumbleweed\Jetson\Shared\Input\IInputContext;
 
 /**
  * Represents a single attribute defined in Html markup where both the name

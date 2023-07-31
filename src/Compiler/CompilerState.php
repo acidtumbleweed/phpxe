@@ -131,9 +131,9 @@ final class CompilerState implements ICompilerState
                             $result = $this->_OnNewElement($element, $com);
 
                             if ($result == InstructionResult::Fail || $result == InstructionResult::Exception)
-                                return $com->Log()->LeaveMessage(Level::Critical, "Failed to parse end element - {$element->Name()} with the closure $closure", InstructionResult::Fail);
+                                return $com->Log()->LeaveMessage(Level::Critical, "Failed to parse end element - {$element->Name()} with the closure $closure->name", InstructionResult::Fail);
                             else
-                                $com->Log()->Log(Level::Debug, "began parsing a new element - {$element->Name()} with the closure $closure");
+                                $com->Log()->Log(Level::Debug, "began parsing a new element - {$element->Name()} with the closure $closure->name");
                         }
                         break;
 
@@ -152,6 +152,8 @@ final class CompilerState implements ICompilerState
                 // Keep our last updated element tracked
                 $this->lastElement = $element;
             }
+            else
+                $com->Log()->Log(Level::Notice, "No element found");
 
             $result = $com->Parser()->IsEnd() ? InstructionResult::Pass : InstructionResult::Pending;
 
@@ -334,8 +336,12 @@ final class CompilerState implements ICompilerState
 
                 return $com->Log()->Leave(InstructionResult::Pass);
             }
+            // Otherwise, we need to update the stack and pop the appropriate type
             elseif ($compilerStack instanceof ProcessStacks)
             {
+                $com->Log()->Log(Level::Debug, "Popping the stack {$compilerStack->name} for the element - {$element->Name()}");
+
+                // Attempt to pop the last entry off the stack for this element type
                 $entry = $com->Stack()->Pop($compilerStack->value);
 
                 if ($entry === false)
@@ -606,6 +612,7 @@ final class CompilerState implements ICompilerState
             // It's okay if there's no pattern at this point
             if ($pattern === false)
                 return $com->Log()->Leave();
+
             if (!$pattern->OnBeginChildElement($element, $com))
                 return $com->Log()->LeaveMessage(Level::Error, "Failed to invoke OnBeginChildElement() for the pattern - {$element->Name()}", false);
         }

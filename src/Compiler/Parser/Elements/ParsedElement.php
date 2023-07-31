@@ -6,7 +6,6 @@ use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Compiler\Parser\Attributes\DynamicElementAttribute;
 use Acidtumbleweed\Jetson\Compiler\Parser\Attributes\ElementAttribute;
 use Acidtumbleweed\Jetson\Shared\Input\IInput;
-use Acidtumbleweed\Jetson\Shared\Input\IInputContext;
 use Acidtumbleweed\Jetson\Shared\Input\IInputDynamic;
 use Acidtumbleweed\Jetson\Shared\Input\IInputStatic;
 use Acidtumbleweed\Jetson\Shared\Input\InputFetcher;
@@ -52,7 +51,7 @@ final class ParsedElement
      */
     public function Initialize(IAssemblyContext $asm): bool
     {
-        return $this->_InitializeDynamicAttributes($asm->InputContext());
+        return $this->_InitializeDynamicAttributes($asm);
     }
 
     /**
@@ -152,20 +151,21 @@ final class ParsedElement
     /**
      * For each dynamic attribute, we need to initialize them given the current input context and
      * the data made available to us.
-     * @param IInputContext $context
+     * @param IAssemblyContext $asm
      * @return bool
+     * @throws Exception
      */
-    private function _InitializeDynamicAttributes(IInputContext $context): bool
+    private function _InitializeDynamicAttributes(IAssemblyContext $asm): bool
     {
         if (count($this->attributesDynamic) == 0)
             return false;
 
         foreach ($this->attributesDynamic as $attr)
         {
-            if (!$attr instanceof DynamicElementAttribute)
+            if ($attr instanceof DynamicElementAttribute)
+                $name = InputFetcher::Fetch($asm, $attr->name);
+            else
                 return false;
-
-            $name = $attr->name->GetValue($context);
 
             if ($name === false)
                 return false;

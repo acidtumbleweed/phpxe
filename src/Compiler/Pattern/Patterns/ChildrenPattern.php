@@ -8,7 +8,7 @@ use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ElementClosure;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
-use Acidtumbleweed\Jetson\Shared\Input\InputFetcher;
+use Acidtumbleweed\Jetson\Shared\Input\Inputs\TextInput;
 use Exception;
 use Monolog\Level;
 
@@ -52,8 +52,6 @@ final class ChildrenPattern implements IPattern
             if ($element->Closure() != ElementClosure::Single)
                 return $com->Log()->LeaveMessage(Level::Error, "All children elements must be closed", false);
 
-            $level = 0;
-
             if ($element->HasAttribute('level'))
             {
                 $potential = $element->GetAttribute('level');
@@ -61,20 +59,17 @@ final class ChildrenPattern implements IPattern
                 if ($potential === false)
                     return $com->Log()->LeaveMessage(Level::Error, "The element has a 'level' attribute but failed to retrieve it for the element - {$element->Name()}", false);
 
-                $value = InputFetcher::Fetch($com->InputContext(), $potential->Value());
+                if ($potential->Value() === true)
+                    return $com->Log()->LeaveMessage(Level::Error, "The element has a 'level' attribute but it isn't defined for element - {$element->Name()}", false);
 
-                if ($value === false)
-                    return $com->Log()->LeaveMessage(Level::Error, "Failed to find any value for the 'level' attribute for this children element - {$element->Name()}", false);
-
-                if (!is_numeric($value))
-                    return $com->Log()->LeaveMessage(Level::Error, "The 'level' attribute for children elements must be numeric", false);
-
-                $level = intval($value);
-
-                $com->Log()->Log(Level::Debug, "The specified level for this element is - $level");
+                $level = $potential->Value();
             }
             else
+            {
                 $com->Log()->Log(Level::Debug, "No 'level' attribute authored for this children element, ignoring");
+
+                $level = new TextInput('0');
+            }
         }
         return $com->Log()->Leave(
             new ChildrenInstruction($level)
@@ -94,10 +89,5 @@ final class ChildrenPattern implements IPattern
     /**
      * @inheritDoc
      */
-    function OnEndParse(ParsedElement $element, ICompilerContext $com): bool
-    {
-        return true;
-
-        //return strcmp($element->Name(), 'children') == 0;
-    }
+    function OnEndParse(ParsedElement $element, ICompilerContext $com): bool { return true; }
 }

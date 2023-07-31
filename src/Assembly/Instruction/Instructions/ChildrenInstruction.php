@@ -6,7 +6,10 @@ use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstructionArray;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use Acidtumbleweed\Jetson\Shared\Input\InputFetcher;
 use Acidtumbleweed\Jetson\Shared\Stack\ProcessStacks;
+use Exception;
 
 /**
  * Processes its parent's children elements, assuming its parent has any.
@@ -14,10 +17,10 @@ use Acidtumbleweed\Jetson\Shared\Stack\ProcessStacks;
 final class ChildrenInstruction implements IInstruction
 {
     /**
-     * @param int $level The level on the stack to process.
+     * @param IInput $level The level on the stack to process.
      */
     public function __construct(
-        private readonly int $level = 0
+        private readonly IInput $level
     ) {}
 
     public static function __set_state($arr)
@@ -27,10 +30,18 @@ final class ChildrenInstruction implements IInstruction
 
     /**
      * @inheritDoc
+     * @throws Exception
      */
     function Process(IAssemblyContext $asm): InstructionResult
     {
-        $array = $asm->Stack()->PeekLevel(ProcessStacks::Array->value, $this->level);
+        $value = InputFetcher::Fetch($asm, $this->level);
+
+        if ($value === false || !is_numeric($value))
+            return InstructionResult::Fail;
+
+        $level = intval($value);
+
+        $array = $asm->Stack()->PeekLevel(ProcessStacks::Array->value, $level);
 
         if ($array instanceof IInstructionArray)
             return $array->ProcessChildren($asm);

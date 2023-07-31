@@ -2,6 +2,7 @@
 
 namespace Acidtumbleweed\Jetson\Shared\Input;
 
+use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Exception;
 
 /**
@@ -27,12 +28,12 @@ final class InputFetcher
 
     /**
      * Fetches the real value for an input and returns the contents.
-     * @param IInputContext $context
+     * @param IAssemblyContext $context
      * @param IInput $input
      * @return string|false
      * @throws Exception
      */
-    public static function Fetch(IInputContext $context, IInput $input): string|false
+    public static function Fetch(IAssemblyContext $context, IInput $input): string|false
     {
         if ($input instanceof IInputStatic)
             return $input->GetStatic();

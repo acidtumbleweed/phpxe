@@ -39,28 +39,29 @@ final class VariableGroupPattern implements IPattern
 {
     /**
      * @inheritDoc
+     * @throws \Exception
      */
     function OnBeginParse(ParsedElement $element, ICompilerContext $com): IInstruction|false
     {
         $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\IfPattern::OnBeginParse()");
         {
             // Enforce begin elements only
-            if ($element->Closure() != ElementClosure::Open)
-                return $com->Log()->LeaveMessage(Level::Error, "", false);
+            if ($element->Closure() == ElementClosure::Single)
+                return $com->Log()->LeaveMessage(Level::Error, "All if elements must be closed or open", false);
 
             // Require that the variable name is provided
             if (!$element->HasAttribute('path'))
-                return $com->Log()->LeaveMessage(Level::Error, "", false);
+                return $com->Log()->LeaveMessage(Level::Error, "All var group elements must have a path defined, please use the attribute 'path'", false);
 
             $attr = $element->GetAttribute('path');
 
             if ($attr === false)
-                return $com->Log()->LeaveMessage(Level::Error, "", false);
+                return $com->Log()->LeaveMessage(Level::Error, "Failed to retrieve the 'path' attribute for this element - {$element->Name()}", false);
 
             $path = $attr->Value();
 
             if (!($path instanceof IInput))
-                return $com->Log()->LeaveMessage(Level::Error, "", false);
+                return $com->Log()->LeaveMessage(Level::Error, "Failed to retrieve a valid path input for the element - {$element->Name()}", false);
         }
         return $com->Log()->Leave(
             new VariableGroupInstruction($path)
@@ -80,10 +81,5 @@ final class VariableGroupPattern implements IPattern
     /**
      * @inheritDoc
      */
-    function OnEndParse(ParsedElement $element, ICompilerContext $com): bool
-    {
-        return true;
-
-        //return strcmp($element->Name(), 'var_group') == 0;
-    }
+    function OnEndParse(ParsedElement $element, ICompilerContext $com): bool { return true; }
 }

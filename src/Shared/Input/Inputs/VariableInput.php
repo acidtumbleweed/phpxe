@@ -2,7 +2,7 @@
 
 namespace Acidtumbleweed\Jetson\Shared\Input\Inputs;
 
-use Acidtumbleweed\Jetson\Shared\Input\IInputContext;
+use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Shared\Input\IInputDynamic;
 
 /**
@@ -45,14 +45,14 @@ final class VariableInput implements IInputDynamic
     /**
      * @inheritDoc
      */
-    function GetValue(IInputContext $con): string|false
+    function GetValue(IAssemblyContext $asm): string|false
     {
-        $var = $con->VariableGroup()->GetVariable($this->variable);
+        $var = $asm->Variables()->GetVariable($this->variable);
 
         if ($var === false)
             return false;
 
-        return strval($con);
+        return strval($var);
     }
 
     /**

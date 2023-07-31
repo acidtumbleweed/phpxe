@@ -9,7 +9,6 @@ use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ElementClosure;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
 use Acidtumbleweed\Jetson\Shared\Input\IInput;
-use Acidtumbleweed\Jetson\Shared\Input\InputFetcher;
 use Exception;
 use Monolog\Level;
 
@@ -82,10 +81,5 @@ final class IfPattern implements IPattern
     /**
      * @inheritDoc
      */
-    function OnEndParse(ParsedElement $element, ICompilerContext $com): bool
-    {
-        return true;
-
-        //return strcmp($element->Name(), 'if') == 0;
-    }
+    function OnEndParse(ParsedElement $element, ICompilerContext $com): bool { return true; }
 }

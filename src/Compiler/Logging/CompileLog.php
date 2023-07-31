@@ -46,9 +46,17 @@ final class CompileLog
      */
     public function Log(Level $level, string $message): void
     {
-        $date = date('m/d/Y h:i:s a', time());
-        $prefix = count($this->entryStack) > 0 ? "[{$this->entryStack[count($this->entryStack)-1]}]" : '';
-        $this->logger->log($level, "[$date]$prefix $message");
+        $count = count($this->entryStack);
+
+        if ($count > 0)
+        {
+            $entry = $this->entryStack[$count-1];
+            $prefix = "[$entry[1]] ";
+        }
+        else
+            $prefix = '';
+
+        $this->logger->log($level, "$prefix$message");
     }
 
     /**

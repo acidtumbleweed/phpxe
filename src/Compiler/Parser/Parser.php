@@ -379,7 +379,7 @@ final class Parser implements IParser
      * @param string|true $value
      * @return bool
      */
-    private function _AddAttribute(array& $arrStatic, array& $arrDynamic, string $name, string|true $value): bool
+    private function _AddAttribute(array& $arrStatic, array& $arrDynamic, string $name, string|bool $value): bool
     {
         $nameInput = $this->GetInputFromString($name);
 
