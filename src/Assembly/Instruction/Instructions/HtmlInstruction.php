@@ -52,7 +52,7 @@ final class HtmlInstruction implements IInstruction
         if (count($this->inputs) == 0)
             echo $this->html;
 
-        // Otherwise, we need to split up our html and inputs so they can
+        // Otherwise, we need to split up our html and inputs, so they can
         // be presented in the correct order.
         else
         {

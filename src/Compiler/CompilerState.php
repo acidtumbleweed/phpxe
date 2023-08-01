@@ -13,6 +13,7 @@ use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\PopInstruction;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ElementClosure;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
+use Acidtumbleweed\Jetson\Compiler\Pattern\PatternStackEntry;
 use Acidtumbleweed\Jetson\Shared\Component\ComponentRegistry;
 use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
 use Acidtumbleweed\Jetson\Shared\Stack\ProcessStackEntry;
@@ -311,26 +312,35 @@ final class CompilerState implements ICompilerState
     {
         $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_OnEndElement()");
         {
+            // If a pattern is currently on the stack, it may need to know its child is done processing
+            if (!$this->_AttemptPatternOnEndChildElement($element, $com))
+                return $com->Log()->LeaveMessage(Level::Error, "_AttemptPatternOnEndChildElement failed for instruction at element - {$element->Name()}", InstructionResult::Fail);
+
             // If this element represents a pattern, handle ending and popping it
             if ($com->Task()->HasPattern($element->Name()))
             {
                 $com->Log()->Log(Level::Debug, "Attempting to end the pattern for - {$element->Name()}");
 
-                $this->_EndHtml($com);
-
                 if ($this->_AttemptPatternEnd($element, $com) === false)
-                    return $com->Log()->LeaveMessage(Level::Error, "Failed to pop the pattern - {$element->Name()}", InstructionResult::Fail);
+                    return $com->Log()->LeaveMessage(Level::Error, "_AttemptPatternEnd failed - {$element->Name()}", InstructionResult::Fail);
 
                 return $com->Log()->Leave(InstructionResult::Pass);
             }
+            // Otherwise check if this is a component element ending
+            elseif ($com->Components()->HasType($element->Name()))
+            {
+                $com->Log()->Log(Level::Debug, "Attempting to end the component for - {$element->Name()}");
 
-            if (!array_key_exists($element->Name(), $this->instructionTypeMap))
+                // TODO: Do we need an _AttemptComponentEnd()?
+                $this->_EndHtml($com);
+
+                return $com->Log()->Leave(InstructionResult::Pass);
+            }
+            // The type should be appended at this point
+            elseif (!array_key_exists($element->Name(), $this->instructionTypeMap))
                 return $com->Log()->LeaveMessage(Level::Error, "Popping an element that hasn't been pushed - {$element->Name()}", InstructionResult::Fail);
 
-            // If a pattern is currently on the stack, it may need to know its child is done processing
-            if (!$this->_AttemptPatternOnEndChildElement($element, $com))
-                return $com->Log()->LeaveMessage(Level::Error, "_AttemptPatternOnEndChildElement failed for instruction at element - {$element->Name()}", InstructionResult::Fail);
-
+            // Retrieve the compiler stack for this element
             $compilerStack = $this->instructionTypeMap[$element->Name()];
 
             // If this was a Html instruction, ignore it
@@ -474,13 +484,13 @@ final class CompilerState implements ICompilerState
             {
                 $com->Log()->Log(Level::Debug, "Found a pattern for the element - {$element->Name()}");
 
+                $instruction = $pattern->OnBeginParse($element, $com);
+
                 // Push the current pattern onto the stack
-                if (!$com->Stack()->Push(ProcessStacks::Pattern->value, $element->Name(), $pattern))
+                if (!$com->Stack()->Push(ProcessStacks::Pattern->value, $element->Name(), new PatternStackEntry($pattern, $instruction)))
                     return $com->Log()->LeaveMessage(Level::Error, "Failed to push this pattern onto the stack - {$element->Name()}", false);
 
-                return $com->Log()->Leave(
-                    $pattern->OnBeginParse($element, $com)
-                );
+                return $com->Log()->Leave($instruction);
             }
         }
         return $com->Log()->LeaveMessage(Level::Error, "Pattern is not a valid type - {$element->Name()}", false);
@@ -583,21 +593,17 @@ final class CompilerState implements ICompilerState
     /**
      * Attempts to retrieve the current pattern on the stack or false if one doesn't exist.
      * @param ICompilerContext $com
-     * @param bool $isLastType If true, will only return the last stack if it exists and is the last type pushed.
-     * @return IPattern|false
+     * @return PatternStackEntry|false
      */
-    function _GetCurrentPattern(ICompilerContext $com, bool $isLastType = false): IPattern|false
+    function _GetCurrentPattern(ICompilerContext $com): PatternStackEntry|false
     {
         $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_GetCurrentPattern()");
         {
-            //if ($isLastType && $com->Stack()->LastStack() != ProcessStacks::Pattern)
-            //    return $com->Log()->LeaveMessage(Level::Notice, "Checking last type and it's not a valid pattern", false);
-
             $entry = $com->Stack()->Peek(ProcessStacks::Pattern->value);
 
             if ($entry instanceof ProcessStackEntry)
-                if ($entry->value instanceof IPattern)
-                    return $entry->value;
+                if ($entry->value instanceof PatternStackEntry)
+                    return $com->Log()->Leave($entry->value);
         }
         return $com->Log()->LeaveMessage(Level::Notice, "Failed to find a valid pattern", false);
     }
@@ -613,13 +619,16 @@ final class CompilerState implements ICompilerState
     {
         $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_AttemptPatternOnBeginChildElement()");
         {
-            $pattern = $this->_GetCurrentPattern($com, true);
+            $entry = $this->_GetCurrentPattern($com);
 
             // It's okay if there's no pattern at this point
-            if ($pattern === false)
+            if ($entry === false)
                 return $com->Log()->Leave();
 
-            if (!$pattern->OnBeginChildElement($element, $com))
+            if (!$entry instanceof PatternStackEntry)
+                return $com->Log()->LeaveMessage(Level::Error, "Invalid PatternStackEntry found", false);
+
+            if (!$entry->pattern->OnBeginChildElement($element, $com))
                 return $com->Log()->LeaveMessage(Level::Error, "Failed to invoke OnBeginChildElement() for the pattern - {$element->Name()}", false);
         }
         return $com->Log()->Leave();
@@ -636,12 +645,15 @@ final class CompilerState implements ICompilerState
     {
         $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_AttemptPatternOnEndChildElement()");
         {
-            $pattern = $this->_GetCurrentPattern($com, true);
+            $entry = $this->_GetCurrentPattern($com);
 
-            if ($pattern === false)
+            if ($entry === false)
                 return $com->Log()->Leave();
 
-            if (!$pattern->OnEndChildElement($element, $com))
+            if (!$entry instanceof PatternStackEntry)
+                return $com->Log()->LeaveMessage(Level::Error, "Invalid PatternStackEntry found", false);
+
+            if (!$entry->pattern->OnEndChildElement($element, $com))
                 return $com->Log()->LeaveMessage(Level::Error, "Failed to invoke OnEndChildElement() for the pattern - {$element->Name()}", false);
         }
         return $com->Log()->Leave();
@@ -658,14 +670,35 @@ final class CompilerState implements ICompilerState
     {
         $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_AttemptPatternOnEndChildElement()");
         {
-            $pattern = $this->_GetCurrentPattern($com);
+            // First, end the current html
+            $this->_EndHtml($com);
 
-            // TODO: Fail here & log it, if we should be attempting to pop a pattern that hasn't been pushed
-            if ($pattern === false)
+            // Then get the current pattern on the stack
+            $entry = $this->_GetCurrentPattern($com);
+
+            // Fail here & log it, if we should be attempting to pop a pattern that hasn't been pushed
+            if ($entry === false)
                 return $com->Log()->LeaveMessage(Level::Error, "Failed to get the current pattern on element end - {$element->Name()}", false);
 
-            if (!$pattern->OnEndParse($element, $com))
+            if (!$entry instanceof PatternStackEntry)
+                return $com->Log()->LeaveMessage(Level::Error, "Invalid PatternStackEntry found", false);
+
+            if (!$entry->pattern->OnEndParse($element, $com))
                 return $com->Log()->LeaveMessage(Level::Error, "Failed to invoke OnEndParse() for the pattern - {$element->Name()}", false);
+
+            // Pop the pattern from the stack
+            if ($com->Stack()->Pop(ProcessStacks::Pattern->value) === false)
+                return $com->Log()->LeaveMessage(Level::Error, "Failed to pop a pattern from the stack", false);
+
+            // Pop from the array stack if this is an array
+            if ($entry->instruction instanceof IInstructionArray)
+            {
+                if ($com->Stack()->Pop(ProcessStacks::Array->value) === false)
+                    return $com->Log()->LeaveMessage(Level::Error, "Failed to pop an array from the stack", false);
+
+                // Push a pop instruction so the request can be properly executed
+                $this->_AddInstruction(new PopInstruction(ProcessStacks::Array), $com);
+            }
         }
         return $com->Log()->Leave();
     }

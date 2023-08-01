@@ -32,7 +32,7 @@ final class ComponentInstruction extends InstructionArray
     public static function __set_state($arr)
     {
         $inst = new ComponentInstruction($arr['_component']);
-        $inst->instructions = $arr['instructions'];
+        $inst->__set_state_parent($arr);
         return $inst;
     }
 

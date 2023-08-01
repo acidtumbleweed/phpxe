@@ -43,10 +43,15 @@ final class Assembly implements IAssemblyContext
 
     public static function __set_state($arr)
     {
-        return new Assembly(
+        $asm = new Assembly(
             $arr['instructions'],
             $arr['components']
         );
+
+        $asm->heap = new AssemblyHeap();
+        $asm->stack = new ProcessStack();
+
+        return $asm;
     }
 
     /**
@@ -72,8 +77,6 @@ final class Assembly implements IAssemblyContext
 
         if (file_put_contents($filename, $potential) !== false)
             return true;
-
-        echo "<p>Failed to write file $filename</p>";
 
         return false;
     }

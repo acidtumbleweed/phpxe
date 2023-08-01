@@ -16,6 +16,11 @@ final class TextInput implements IInputStatic
         private readonly ?string $text = null
     ) {}
 
+    public static function __set_state(array $arr): object
+    {
+        return new TextInput($arr['text']);
+    }
+
     /**
      * @inheritDoc
      */

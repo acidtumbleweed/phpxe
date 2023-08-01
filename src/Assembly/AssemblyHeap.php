@@ -25,6 +25,10 @@ final class AssemblyHeap implements IConditionMap, IVariableGroup
      */
     private VariableGroup $variables;
 
+    /**
+     * @param bool $internal If this is not an internal creation, the variables will be created manually otherwise
+     * they will be supplied.
+     */
     public function __construct(bool $internal = false)
     {
         if (!$internal)

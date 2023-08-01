@@ -111,4 +111,42 @@ final class CompileLog
         $this->Log($level, $msg);
         return $this->Leave($result);
     }
+
+    private array $profTimes = [];
+    private array $profNames = [];
+    private array $profLevel = [];
+
+    /**
+     * @param Level $level
+     * @param string $name
+     * @return void
+     */
+    public final function BeginProfile(Level $level, string $name): void
+    {
+        $this->profTimes[] = microtime(true);
+        $this->profNames[] = $name;
+        $this->profLevel[] = $level;
+    }
+
+    /**
+     * @return void
+     */
+    public final function EndProfile(): void
+    {
+        $size = count($this->profTimes);
+
+        if ($size == 0)
+            return;
+
+        $time   = array_pop($this->profTimes);
+        $name   = array_pop($this->profNames);
+        $level  = array_pop($this->profLevel);
+
+        if ($time == null || $name == null || $level == null)
+            return;
+
+        $time = microtime(true)-$time;
+
+        $this->Log($level, "Profile results for $name = $time");
+    }
 }

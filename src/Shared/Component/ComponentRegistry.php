@@ -30,7 +30,7 @@ class ComponentRegistry implements IComponentRegistry
     {
         $inst = new ComponentRegistry();
         $inst->components = $arr['components'];
-        $inst->componentMap = $arr['_componentMap'];
+        $inst->componentMap = $arr['componentMap'];
         return $inst;
     }
 

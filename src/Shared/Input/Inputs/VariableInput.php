@@ -34,6 +34,11 @@ final class VariableInput implements IInputDynamic
         private readonly string $variable
     ) {}
 
+    public static function __set_state(array $arr): object
+    {
+        return new VariableInput($arr['variable']);
+    }
+
     /**
      * @inheritDoc
      */

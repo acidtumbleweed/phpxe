@@ -74,18 +74,34 @@ final class Compiler
      * succeeds or false otherwise.
      * @param string $src
      * @return Assembly|false
-     * @throws Exception
      */
     public function ParseFromSource(string $src): Assembly|false
     {
         $this->log->Enter(Level::Debug, 'Acidtumbleweed\Jetson\Compiler\Compiler::ParseFromSource()');
         {
-            $task = new CompilerTask($this->log, $src, $this->patterns);
+            $this->log->BeginProfile(Level::Debug, "Markup Compilation");
 
-            if ($task->Run() == InstructionResult::Pass)
-                return $this->log->Leave($task->State()->Assembly());
+            try
+            {
+                $task = new CompilerTask($this->log, $src, $this->patterns);
+
+                if ($task->Run() == InstructionResult::Pass)
+                {
+                    $this->log->EndProfile();
+
+                    return $this->log->Leave($task->State()->Assembly());
+                }
+            }
+            catch (Exception $ex)
+            {
+                $this->log->EndProfile();
+
+                return $this->log->LeaveMessage(Level::Emergency, "Exception caught when performing a compilation task", false);
+            }
+
+            $this->log->EndProfile();
         }
-        return $this->log->Leave(false);
+        return $this->log->LeaveMessage(Level::Warning, "Nothing was compiled", false);
     }
 
     /**

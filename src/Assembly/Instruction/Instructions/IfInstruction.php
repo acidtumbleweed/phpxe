@@ -26,9 +26,9 @@ final class IfInstruction extends InstructionArray
 
     public static function __set_state($arr)
     {
-        $if = new IfInstruction($arr['condition'], $arr['not']);
-        $if->__set_state_parent($arr);
-        return $if;
+        $inst = new IfInstruction($arr['condition'], $arr['not']);
+        $inst->__set_state_parent($arr);
+        return $inst;
     }
 
     /**
