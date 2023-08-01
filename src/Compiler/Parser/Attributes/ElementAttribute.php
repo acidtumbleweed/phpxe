@@ -14,12 +14,12 @@ final class ElementAttribute
      * @param IInput|true $value The optional value for this attribute or true if it only needs to be defined.
      */
     public function __construct(
-        private readonly IInput|true $value
+        private readonly IInput|bool $value
     ) {}
 
     /**
      * Retrieves this attribute's value input or true if it is only defined.
      * @return IInput|true
      */
-    public function Value(): IInput|true { return $this->value; }
+    public function Value(): IInput|bool { return $this->value; }
 }

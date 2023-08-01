@@ -17,6 +17,17 @@ abstract class InstructionArray implements IInstructionArray
     protected array $instructions = [];
 
     /**
+     * When the class extending this one performs a __set_state, it should call this so that its instructions
+     * can be properly stored.
+     * @param array $arr
+     * @return void
+     */
+    protected function __set_state_parent(array $arr): void
+    {
+        $this->instructions = $arr['instructions'];
+    }
+
+    /**
      * @inheritDoc
      */
     function ProcessChildren(IAssemblyContext $asm): InstructionResult

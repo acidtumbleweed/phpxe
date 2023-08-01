@@ -5,7 +5,7 @@ namespace Acidtumbleweed\Jetson\Shared\Stack;
 /**
  * A structure containing information about an entry within a compiler stack.
  */
-final readonly class ProcessStackEntry
+final class ProcessStackEntry
 {
     public function __construct(
         public string|int    $id,

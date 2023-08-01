@@ -131,7 +131,7 @@ final class CompilerState implements ICompilerState
                             $result = $this->_OnNewElement($element, $com);
 
                             if ($result == InstructionResult::Fail || $result == InstructionResult::Exception)
-                                return $com->Log()->LeaveMessage(Level::Critical, "Failed to parse end element - {$element->Name()} with the closure $closure->name", InstructionResult::Fail);
+                                return $com->Log()->LeaveMessage(Level::Critical, "Failed to parse open or single element - {$element->Name()} with the closure $closure->name", InstructionResult::Fail);
                             else
                                 $com->Log()->Log(Level::Debug, "began parsing a new element - {$element->Name()} with the closure $closure->name");
                         }
@@ -314,6 +314,10 @@ final class CompilerState implements ICompilerState
             // If this element represents a pattern, handle ending and popping it
             if ($com->Task()->HasPattern($element->Name()))
             {
+                $com->Log()->Log(Level::Debug, "Attempting to end the pattern for - {$element->Name()}");
+
+                $this->_EndHtml($com);
+
                 if ($this->_AttemptPatternEnd($element, $com) === false)
                     return $com->Log()->LeaveMessage(Level::Error, "Failed to pop the pattern - {$element->Name()}", InstructionResult::Fail);
 
@@ -527,12 +531,12 @@ final class CompilerState implements ICompilerState
             // Otherwise, get the current array on the stack and append the instruction to it instead
             else
             {
-                $com->Log()->Log(Level::Debug, "No arrays on the stack, appending to root array");
+                $com->Log()->Log(Level::Debug, "Array is available on the stack, appending to its children");
 
                 $top = $com->Stack()->Peek(ProcessStacks::Array->value);
 
-                if ($top instanceof IInstructionArray)
-                    $top->AppendInstruction($instruction);
+                if ($top instanceof ProcessStackEntry && $top->value instanceof IInstructionArray)
+                    $top->value->AppendInstruction($instruction);
                 else
                     $com->Log()->Log(Level::Error, "The stack provided an invalid type");
             }
@@ -584,16 +588,18 @@ final class CompilerState implements ICompilerState
      */
     function _GetCurrentPattern(ICompilerContext $com, bool $isLastType = false): IPattern|false
     {
-        if ($isLastType && $com->Stack()->LastStack() != ProcessStacks::Pattern)
-            return false;
+        $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_GetCurrentPattern()");
+        {
+            //if ($isLastType && $com->Stack()->LastStack() != ProcessStacks::Pattern)
+            //    return $com->Log()->LeaveMessage(Level::Notice, "Checking last type and it's not a valid pattern", false);
 
-        $entry = $com->Stack()->Peek(ProcessStacks::Pattern->value);
+            $entry = $com->Stack()->Peek(ProcessStacks::Pattern->value);
 
-        if ($entry instanceof ProcessStackEntry)
-            if ($entry->value instanceof IPattern)
-                return $entry->value;
-
-        return false;
+            if ($entry instanceof ProcessStackEntry)
+                if ($entry->value instanceof IPattern)
+                    return $entry->value;
+        }
+        return $com->Log()->LeaveMessage(Level::Notice, "Failed to find a valid pattern", false);
     }
 
     /**

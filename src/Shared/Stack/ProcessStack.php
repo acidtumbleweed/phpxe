@@ -39,10 +39,8 @@ final class ProcessStack implements IProcessStack
      */
     public function Push(string|int $key, string|int $id, mixed $entry): bool
     {
-        $arr = &$this->_map[(int)$key];
-        if ($this->IsEnd($key, $id)) return false;
         $stack = ProcessStacks::from($key);
-        $arr []= new ProcessStackEntry($id, $stack, $entry);
+        $this->_map[(int)$key] []= new ProcessStackEntry($id, $stack, $entry);
         $this->_typeStack []= $stack;
         return true;
     }
@@ -52,10 +50,9 @@ final class ProcessStack implements IProcessStack
      */
     public function Pop(string|int $key): ProcessStackEntry|false
     {
-        $arr = &$this->_map[(int)$key];
-        if (empty($arr)) return false;
+        if (empty($this->_map[(int)$key])) return false;
         $this->_lastPoppedType = array_pop($this->_typeStack);
-        return array_pop($arr);
+        return array_pop($this->_map[(int)$key]);
     }
 
     /**
@@ -84,12 +81,15 @@ final class ProcessStack implements IProcessStack
      */
     function Peek(string|int $key): ProcessStackEntry|false
     {
-        $collection = &$this->_map[$key];
-
-        if (count($collection) == 0)
+        if (!isset($this->_map[$key]))
             return false;
 
-        return end($collection)[1];
+        $count = count($this->_map[$key]);
+
+        if ($count == 0)
+            return false;
+
+        return $this->_map[$key][$count-1];
     }
 
     /**
@@ -103,12 +103,12 @@ final class ProcessStack implements IProcessStack
         elseif ($level == 0)
             return $this->Peek($key);
 
-        $collection = &$this->_map[$key];
+        $count = count($this->_map[$key]);
 
-        if ($level >= count($collection))
+        if ($level >= $count)
             return false;
 
-        return $collection[count($collection)-(1+$level)];
+        return $this->_map[$key][$count-(1+$level)];
     }
 
     /**
@@ -116,9 +116,7 @@ final class ProcessStack implements IProcessStack
      */
     function Count(string|int $key): int
     {
-        $collection = &$this->_map[$key];
-
-        return count($collection);
+        return count($this->_map[$key]);
     }
 
     /**
