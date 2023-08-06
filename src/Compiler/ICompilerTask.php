@@ -24,21 +24,6 @@ interface ICompilerTask
     function State(): ICompilerState;
 
     /**
-     * Checks to see if this compiler contains a pattern with the specified key.
-     * @param string $key
-     * @return bool
-     */
-    function HasPattern(string $key): bool;
-
-    /**
-     * Returns the pattern given the specified key or null if it doesn't exist
-     * or an error occurred.
-     * @param string $key
-     * @return object
-     */
-    function GetPattern(string $key): object;
-
-    /**
      * Processes the next compiler iteration and captures its state.
      * @return InstructionResult
      */

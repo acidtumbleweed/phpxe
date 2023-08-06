@@ -2,11 +2,14 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Parser;
 
-use Acidtumbleweed\Jetson\Compiler\Parser\Attributes\DynamicElementAttribute;
-use Acidtumbleweed\Jetson\Compiler\Parser\Attributes\ElementAttribute;
-use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ElementClosure;
+use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
+use Acidtumbleweed\Jetson\Shared\Attributes\DynamicElementAttribute;
+use Acidtumbleweed\Jetson\Shared\Attributes\ElementAttribute;
+use Acidtumbleweed\Jetson\Shared\Element\ElementClosure;
 use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use Acidtumbleweed\Jetson\Shared\Input\IInputDynamic;
+use Acidtumbleweed\Jetson\Shared\Input\IInputStatic;
 use Acidtumbleweed\Jetson\Shared\Input\Inputs\TextInput;
 
 /**
@@ -18,45 +21,47 @@ final class Parser implements IParser
     /**
      * @var int Keeps track of the length of the input markup
      */
-    private int $_length;
+    private int $length;
 
     /**
      * @var int Keeps track of the current read position of the parser
      */
-    private int $_head = -1;
+    private int $head = -1;
 
     /**
      * The primary constructor requiring valid html markup or text to
      * be processed by the parser.
      * @param string $source
+     * @param IInputParser $inputs
      */
     public function __construct(
-        private readonly string $source
+        private readonly string $source,
+        private readonly IInputParser $inputs
     )
     {
-        $this->_length = strlen($this->source);
+        $this->length = strlen($this->source);
     }
 
     /**
      * @inheritDoc
      */
-    function Length(): int
+    public function Length(): int
     {
-        return $this->_length;
+        return $this->length;
     }
 
     /**
      * @inheritDoc
      */
-    function Head(): int
+    public function Head(): int
     {
-        return $this->_head;
+        return $this->head;
     }
 
     /**
      * @inheritDoc
      */
-    function IsEnd(): bool
+    public function IsEnd(): bool
     {
         return $this->Head() >= $this->Length();
     }
@@ -64,7 +69,7 @@ final class Parser implements IParser
     /**
      * @inheritDoc
      */
-    function Current(): string|false
+    public function Current(): string|false
     {
         if ($this->IsEnd()) return false;
         return $this->source[$this->Head()];
@@ -73,7 +78,7 @@ final class Parser implements IParser
     /**
      * @inheritDoc
      */
-    function Peek(): string|false
+    public function Peek(): string|false
     {
         $peek = 1+$this->Head();
         if ($peek >= $this->Length()) return false;
@@ -83,17 +88,17 @@ final class Parser implements IParser
     /**
      * @inheritDoc
      */
-    function Next(): string|false
+    public function Next(): string|false
     {
         if ($this->IsEnd()) return false;
-        ++$this->_head;
+        ++$this->head;
         return $this->Current();
     }
 
     /**
      * @inheritDoc
      */
-    function ToNext(string $pattern, bool $fromCurrent): int|false
+    public function ToNext(string $pattern, bool $fromCurrent): int|false
     {
         if ($fromCurrent)
         {
@@ -111,7 +116,7 @@ final class Parser implements IParser
     /**
      * @inheritDoc
      */
-    function ToNextWhitespace(bool $fromCurrent, ?string $escape = null): int|false
+    public function ToNextWhitespace(bool $fromCurrent, ?string $escape = null): int|false
     {
         if ($fromCurrent)
         {
@@ -131,7 +136,7 @@ final class Parser implements IParser
     /**
      * @inheritDoc
      */
-    function ToNextNonWhitespace(bool $fromCurrent, ?string $escape = null): int|false
+    public function ToNextNonWhitespace(bool $fromCurrent, ?string $escape = null): int|false
     {
         if ($fromCurrent)
         {
@@ -151,7 +156,7 @@ final class Parser implements IParser
     /**
      * @inheritDoc
      */
-    function ToNextNewLine(bool $fromCurrent, ?string $escape = null): int|false
+    public function ToNextNewLine(bool $fromCurrent, ?string $escape = null): int|false
     {
         if ($fromCurrent)
         {
@@ -171,7 +176,7 @@ final class Parser implements IParser
     /**
      * @inheritDoc
      */
-    function NextWord(bool $fromCurrent, string $escape = ''): string|false
+    public function NextWord(bool $fromCurrent, string $escape = ''): string|false
     {
         $useEscape = !empty($escape);
 
@@ -195,7 +200,7 @@ final class Parser implements IParser
     /**
      * @inheritDoc
      */
-    function TextUntil(bool $fromCurrent, string $escape): string|false
+    public function TextUntil(bool $fromCurrent, string $escape): string|false
     {
         if ($fromCurrent)
             $string = $this->Current();
@@ -218,7 +223,7 @@ final class Parser implements IParser
     /**
      * @inheritDoc
      */
-    function NextParsedElement(bool $fromCurrent): ParsedElement|false
+    public function NextParsedElement(bool $fromCurrent): ParsedElement|false
     {
         $start = $this->ToNext('<', $fromCurrent);
 
@@ -365,9 +370,17 @@ final class Parser implements IParser
     /**
      * @inheritDoc
      */
-    function GetInputFromString(string $source): IInput|false
+    public function GetInputFromString(string $source): IInput|false
     {
-        return new TextInput($source);
+        // It's very possible this isn't an input we need to parse but check to see if it is
+        $potential = $this->inputs->Parse($source);
+
+        // If it's not, return the source as static text and assume that's what it was meant for
+        // otherwise the included markup should indicate a bug with the input pattern not being defined
+        if ($potential === false)
+            return new TextInput($source);
+
+        return $potential;
     }
 
     /**
@@ -388,16 +401,30 @@ final class Parser implements IParser
         elseif ($value === true)
             $valueInput = true;
         else
-            $valueInput = $this->GetInputFromString($value);
+        {
+            // The value can be an array, need to break it out
+            $valueTokens = preg_split(' ', $value);
 
-        $attr = new ElementAttribute($valueInput);
+            if ($valueTokens === false)
+                return false;
+
+            $valueInput = [];
+
+            // Foreach token, parse it into an input, this is how Jetson allows you to string
+            // multiple inputs in an attribute value
+            foreach ($valueTokens as $token)
+                $valueInput []= $this->GetInputFromString($token);
+        }
 
         // If static, we will never need to process the element input
-        if ($nameInput instanceof TextInput)
-            $arrStatic[$name] = $attr;
+        if ($nameInput instanceof IInputStatic)
+            $arrStatic[$name] = new ElementAttribute($valueInput);
         // Otherwise, we will need to fetch the name/value inputs at request-time
+        elseif ($nameInput instanceof IInputDynamic)
+            $arrDynamic []= new DynamicElementAttribute($nameInput, new ElementAttribute($valueInput));
+        // No idea what this could be, all inputs need to be either Static or Dynamic
         else
-            $arrDynamic []= new DynamicElementAttribute($nameInput, $attr);
+            return false;
 
         return true;
     }

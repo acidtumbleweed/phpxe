@@ -2,8 +2,10 @@
 
 namespace Acidtumbleweed\Jetson\Compiler;
 
+use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
 use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
+use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
 use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
 use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
 
@@ -36,6 +38,18 @@ interface ICompilerContext
      * @return IComponentService
      */
     function Components(): IComponentService;
+
+    /**
+     * A handle to the input parser, which allows users to include dynamic data in their markup.
+     * @return IInputParser
+     */
+    function Inputs(): IInputParser;
+
+    /**
+     * A handle to the pattern service which is used to parse custom elements within the markup.
+     * @return IPatternService
+     */
+    function Patterns(): IPatternService;
 
     /**
      * A handle to this compiler's logging interface.

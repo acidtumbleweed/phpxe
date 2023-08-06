@@ -3,19 +3,20 @@
 namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
-use Acidtumbleweed\Jetson\Assembly\AssemblyHeap;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstructionArray;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\ComponentInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\HtmlInstruction;
+use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\InputInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\PopInstruction;
-use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ElementClosure;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
 use Acidtumbleweed\Jetson\Compiler\Pattern\PatternStackEntry;
 use Acidtumbleweed\Jetson\Shared\Component\ComponentRegistry;
 use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
+use Acidtumbleweed\Jetson\Shared\Element\ElementClosure;
+use Acidtumbleweed\Jetson\Shared\Input\IInputDynamic;
 use Acidtumbleweed\Jetson\Shared\Stack\ProcessStackEntry;
 use Acidtumbleweed\Jetson\Shared\Stack\ProcessStacks;
 use Exception;
@@ -52,12 +53,6 @@ final class CompilerState implements ICompilerState
     private ComponentRegistry $components;
 
     /**
-     * Manages variables and conditions for this assembly.
-     * @var AssemblyHeap
-     */
-    private AssemblyHeap $heap;
-
-    /**
      * The final product of the compiler task. Built once the task is complete.
      * @var Assembly|null
      */
@@ -86,22 +81,6 @@ final class CompilerState implements ICompilerState
     }
 
     /**
-     * @inheritDoc
-     */
-    public function ComponentRegistry(): ComponentRegistry
-    {
-        return $this->components;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function LastElement(): ?ParsedElement
-    {
-        return $this->lastElement;
-    }
-
-    /**
      * Processes the next element in the markup and everything in-between until completion.
      * @param ICompilerContext $com
      * @return InstructionResult
@@ -123,31 +102,52 @@ final class CompilerState implements ICompilerState
 
             if ($element !== false)
             {
-                // Event handlers depending on the type of closure on the element
-                switch ($closure = $element->Closure())
+                // If the name for the element is dynamic, we can not process it as a pattern or component, only html!
+                if ($element->NameInput() instanceof IInputDynamic)
                 {
-                    case ElementClosure::Open:
-                    case ElementClosure::Single:
-                        {
-                            $result = $this->_OnNewElement($element, $com);
+                    // If this element has any attributes, treat it like Html/markup
+                    if ($element->AttributeCount() > 0)
+                    {
+                        $com->Log()->Log(Level::Debug, "A dynamically-named element has been detected and will be appended as html.");
 
-                            if ($result == InstructionResult::Fail || $result == InstructionResult::Exception)
-                                return $com->Log()->LeaveMessage(Level::Critical, "Failed to parse open or single element - {$element->Name()} with the closure $closure->name", InstructionResult::Fail);
-                            else
-                                $com->Log()->Log(Level::Debug, "began parsing a new element - {$element->Name()} with the closure $closure->name");
-                        }
-                        break;
+                        $this->_AppendHtml($element, $com);
+                    }
+                    // Otherwise, assume this is an input instruction which could be accessing some data at request
+                    else
+                    {
+                        $com->Log()->Log(Level::Debug, "An input element has been detected and will be appended.");
 
-                    case ElementClosure::End:
-                        {
-                            $result = $this->_OnEndElement($element, $com);
+                        $this->_AddInstruction(new InputInstruction($element->NameInput()), $com);
+                    }
+                }
+                // Otherwise, process it as normal
+                else
+                {
+                    // Event handlers depending on the type of closure on the element
+                    switch ($closure = $element->Closure())
+                    {
+                        case ElementClosure::Open:
+                        case ElementClosure::Single:
+                            {
+                                $result = $this->_OnNewElement($element, $com);
 
-                            if ($result == InstructionResult::Fail || $result == InstructionResult::Exception)
-                                return $com->Log()->LeaveMessage(Level::Critical, "Failed to parse end element - {$element->Name()}", $result);
-                            else
-                                $com->Log()->Log(Level::Debug, "Finished parsing an element and children for - {$element->Name()}");
-                        }
-                        break;
+                                if ($result == InstructionResult::Fail || $result == InstructionResult::Exception)
+                                    return $com->Log()->LeaveMessage(Level::Critical, "Failed to parse open or single element - {$element->Name()} with the closure $closure->name", InstructionResult::Fail);
+                                else
+                                    $com->Log()->Log(Level::Debug, "began parsing a new element - {$element->Name()} with the closure $closure->name");
+                            }
+                            break;
+                        case ElementClosure::End:
+                            {
+                                $result = $this->_OnEndElement($element, $com);
+
+                                if ($result == InstructionResult::Fail || $result == InstructionResult::Exception)
+                                    return $com->Log()->LeaveMessage(Level::Critical, "Failed to parse end element - {$element->Name()}", $result);
+                                else
+                                    $com->Log()->Log(Level::Debug, "Finished parsing an element and children for - {$element->Name()}");
+                            }
+                            break;
+                    }
                 }
 
                 // Keep our last updated element tracked
@@ -317,7 +317,7 @@ final class CompilerState implements ICompilerState
                 return $com->Log()->LeaveMessage(Level::Error, "_AttemptPatternOnEndChildElement failed for instruction at element - {$element->Name()}", InstructionResult::Fail);
 
             // If this element represents a pattern, handle ending and popping it
-            if ($com->Task()->HasPattern($element->Name()))
+            if ($com->Patterns()->HasPattern($element->Name()))
             {
                 $com->Log()->Log(Level::Debug, "Attempting to end the pattern for - {$element->Name()}");
 
@@ -353,7 +353,7 @@ final class CompilerState implements ICompilerState
             // Otherwise, we need to update the stack and pop the appropriate type
             elseif ($compilerStack instanceof ProcessStacks)
             {
-                $com->Log()->Log(Level::Debug, "Popping the stack {$compilerStack->name} for the element - {$element->Name()}");
+                $com->Log()->Log(Level::Debug, "Popping the stack $compilerStack->name for the element - {$element->Name()}");
 
                 // Attempt to pop the last entry off the stack for this element type
                 $entry = $com->Stack()->Pop($compilerStack->value);
@@ -362,7 +362,7 @@ final class CompilerState implements ICompilerState
                     return $com->Log()->LeaveMessage(Level::Error, "The instruction failed to be retrieved on the stack when we are popping from it - {$element->Name()}", InstructionResult::Fail);
 
                 if (strstr($entry->id, $element->Name()) != 0)
-                    return $com->Log()->LeaveMessage(Level::Error, "Popping mismatched elements - Element: {$element->Name()} Stack: {$entry->id}", InstructionResult::Fail);
+                    return $com->Log()->LeaveMessage(Level::Error, "Popping mismatched elements - Element: {$element->Name()} Stack: $entry->id", InstructionResult::Fail);
 
                 // Add a pop instruction for the compiler
                 $this->_AddInstruction(new PopInstruction($compilerStack), $com);
@@ -385,7 +385,7 @@ final class CompilerState implements ICompilerState
         $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_ProcessElementInstruction()");
         {
             // Check to see if this element is represented by a pattern
-            if ($com->Task()->HasPattern($element->Name()))
+            if ($com->Patterns()->HasPattern($element->Name()))
                 return $com->Log()->LeaveMessage(Level::Debug, "Detected a pattern for - {$element->Name()}",
                     $this->_OnNewPattern($element, $com)
                 );
@@ -423,7 +423,7 @@ final class CompilerState implements ICompilerState
             else
                 $com->Log()->Log(Level::Debug, "Appending to an existing html instruction");
 
-            $this->html->AppendParsedElement($element);
+            $this->html->AppendParsedElement($element->NameInput(), $element->Attributes(), $element->DynamicAttributes(), $element->Closure());
         }
         return $com->Log()->Leave($this->html);
     }
@@ -478,7 +478,7 @@ final class CompilerState implements ICompilerState
     {
         $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewPattern()");
         {
-            $pattern = $com->Task()->GetPattern($element->Name());
+            $pattern = $com->Patterns()->GetPattern($element->Name());
 
             if ($pattern instanceof IPattern)
             {
@@ -701,5 +701,21 @@ final class CompilerState implements ICompilerState
             }
         }
         return $com->Log()->Leave();
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function ComponentRegistry(): ComponentRegistry
+    {
+        return $this->components;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function LastElement(): ?ParsedElement
+    {
+        return $this->lastElement;
     }
 }

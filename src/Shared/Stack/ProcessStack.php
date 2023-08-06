@@ -3,8 +3,8 @@
 namespace Acidtumbleweed\Jetson\Shared\Stack;
 
 /**
- * A stack that holds onto primarily instructions so that
- * the compiler/runtime can process them.
+ * A stack that the compiler uses to manage a reference to the order in which elements that can have children
+ * are processed in addition to their children.
  */
 final class ProcessStack implements IProcessStack
 {

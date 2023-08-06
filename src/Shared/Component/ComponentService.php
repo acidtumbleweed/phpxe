@@ -10,47 +10,14 @@ use Exception;
  */
 final class ComponentService implements IComponentService
 {
-    /**
-     * The global singleton instance for the component service.
-     * @var ComponentService|null
-     */
-    private static ?ComponentService $_Instance = null;
-
-    /**
-     * Private to enforce singleton access.
-     */
-    private function __construct() {}
-
-    /**
-     * Public static method to initialize the singleton instance and set up the data using a Jetson configuration.
-     * @return bool
-     */
-    public static function Initialize(): bool
-    {
-        if (self::$_Instance != null)
-            return true;
-
-        self::$_Instance = new ComponentService();
-
-        return true;
-    }
-
-    /**
-     * Returns the singleton instance for the ComponentService.
-     * @return ComponentService|null
-     */
-    public static function Instance(): ?ComponentService
-    {
-        return self::$_Instance;
-    }
+    private array $types = [];
 
     /**
      * @inheritDoc
      */
     function HasType(string $name): bool
     {
-        // TODO: Implement HasType() method.
-        return false;
+        return array_key_exists($name, $this->types);
     }
 
     /**
@@ -58,8 +25,21 @@ final class ComponentService implements IComponentService
      */
     function GetType(string $name): string|false
     {
-        // TODO: Implement GetType() method.
-        return false;
+        if (!$this->HasType($name)) return false;
+
+        return $this->types[$name];
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function Register(string $name, string $type): bool
+    {
+        if (!class_exists($type)) return false;
+
+        $this->types[$name] = $type;
+
+        return true;
     }
 
     /**

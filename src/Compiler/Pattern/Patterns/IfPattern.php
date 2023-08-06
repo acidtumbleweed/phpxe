@@ -5,10 +5,11 @@ namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\IfInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
-use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ElementClosure;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
+use Acidtumbleweed\Jetson\Shared\Element\ElementClosure;
 use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use Acidtumbleweed\Jetson\Shared\Input\IInputStatic;
 use Exception;
 use Monolog\Level;
 
@@ -60,11 +61,22 @@ final class IfPattern implements IPattern
             if ($attr === false)
                 return $com->Log()->LeaveMessage(Level::Error, "Failed to retrieve the 'cond' attribute for this element - {$element->Name()}", false);
 
-            if (!($attr->Value() instanceof IInput))
-                return $com->Log()->LeaveMessage(Level::Error, "Failed to find a valid IInput for the 'cond' attribute but failed ({$attr->Value()}) for element - {$element->Name()}", false);
+            $values = $attr->Values();
+
+            if ($values === true)
+                return $com->Log()->LeaveMessage(Level::Error, "No values defined for the  for element - {$element->Name()}", false);
+            elseif (!is_array($values))
+                return $com->Log()->LeaveMessage(Level::Error, "Values are not a valid array for element - {$element->Name()}", false);
+            elseif (count($values) != 1)
+                return $com->Log()->LeaveMessage(Level::Error, "Exactly (and only) one value may be authored for element - {$element->Name()}", false);
+
+            $conditionInput = $values[0];
+
+            if (!$conditionInput instanceof IInputStatic)
+                return $com->Log()->LeaveMessage(Level::Error, "Only static attribute values are supported for element - {$element->Name()}", false);
         }
         return $com->Log()->Leave(
-            new IfInstruction($attr->Value(), $element->HasAttribute('not'))
+            new IfInstruction($conditionInput, $element->HasAttribute('not'))
         );
     }
 

@@ -1,0 +1,104 @@
+<?php
+
+namespace Acidtumbleweed\Jetson\Compiler\Input;
+
+use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use ReflectionClass;
+use ReflectionException;
+
+/**
+ * The InputParser contains a handle to all the registered Input Patterns registered by their pair
+ * of open/close characters. For example, an input pattern may be registered with '[]' which tells the parser
+ * how and when to determine if an input is present.
+ */
+final class InputParser implements IInputParser
+{
+    /**
+     * @var IInputPattern[]
+     */
+    private array $patterns = [];
+
+    public function __construct()
+    {
+        $this->_RegisterCorePatterns();
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function Parse(string $input): IInput|false
+    {
+        $last = strlen($input)-1;
+
+        if ($last < 2) return false;
+
+        $first = $input[0];
+        $last = $input[$last];
+
+        $pattern = $this->GetPattern($first.$last);
+
+        if ($pattern instanceof IInputPattern)
+        {
+            $handle = substr($input, 1, $last-1);
+
+            return $pattern->Create($handle);
+        }
+
+        return false;
+    }
+
+    /**
+     * Checks to see if a pattern for the pair of characters exists. All pairs must be two characters only.
+     * Example: '[]' '{}' '**'
+     * @param string $pattern
+     * @return IInputPattern|false
+     */
+    public function GetPattern(string $pattern): IInputPattern|false
+    {
+        if (strlen($pattern) != 2)
+            return false;
+
+        if (!array_key_exists($pattern, $this->patterns))
+            return false;
+
+        return $this->patterns[$pattern];
+    }
+
+    /**
+     * Registers all the reserved patterns that come packaged with Jetson.
+     * @return void
+     */
+    private function _RegisterCorePatterns(): void
+    {
+        //$this->patterns ['[]'] = false;
+    }
+
+    /**
+     * @inheritDoc
+     * @throws ReflectionException
+     */
+    function Register(string $name, string $type): bool
+    {
+
+        $class = new ReflectionClass($type);
+
+        if (!$class->implementsInterface(IInputPattern::class))
+        {
+            unset($class);
+            return false;
+        }
+
+        $potential = $class->newInstance();
+
+        unset($class);
+
+        if ($potential instanceof IInputPattern)
+        {
+            $this->patterns[$name] = $potential;
+
+            return true;
+        }
+
+        return false;
+    }
+}

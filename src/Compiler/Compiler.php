@@ -4,11 +4,13 @@ namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
+use Acidtumbleweed\Jetson\Compiler\Input\InputParser;
 use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
-use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\ChildrenPattern;
-use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\IfPattern;
-use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\VariableGroupPattern;
+use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
+use Acidtumbleweed\Jetson\Compiler\Pattern\PatternService;
 use Acidtumbleweed\Jetson\Shared\Component\ComponentService;
+use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
 use Exception;
 use Monolog\Level;
 
@@ -19,28 +21,24 @@ use Monolog\Level;
 final class Compiler
 {
     /**
-     * Maintains an associative mapping to patterns registered to the compiler.
-     * @var array
+     * @var CompilerConfiguration
      */
-    private array $patterns = [];
+    private CompilerConfiguration $configuration;
 
     /**
-     * Maintains an associative mapping to input type as defined by their patterns.
-     * @var array
+     * @var IInputParser
      */
-    private array $inputs = [];
+    private IInputParser $inputParser;
 
     /**
-     * Keeps a handle on all appended compiler task states
-     * @var array
+     * @var IComponentService
      */
-    private array $jobTasks = [];
+    private IComponentService $componentService;
 
     /**
-     * For each compiler task state, represents the file in which it should be exported
-     * @var array
+     * @var IPatternService
      */
-    private array $jobFiles = [];
+    private IPatternService $patternService;
 
     /**
      * The primary logging interface for this specific task.
@@ -49,24 +47,26 @@ final class Compiler
     private CompileLog $log;
 
     /**
-     * The primary constructor for Compiler objects that spins up the Module & Component Services.
+     * @var CompilerJob[]
      */
-    public function __construct(string $root = __DIR__)
+    private array $jobs = [];
+
+    /**
+     * The primary constructor for Compiler objects that spins up the Module & Component Services.
+     * @throws Exception
+     */
+    public function __construct(string $configurationFile)
     {
-        // TODO: Should have a better known place to put these?
-        $this->log = new CompileLog("$root/COMPILE_LOGS.log");
+        $this->configuration = new CompilerConfiguration(
+            $this->patternService = new PatternService(),
+            $this->inputParser = new InputParser(),
+            $this->componentService = new ComponentService(),
+            $configurationFile
+        );
 
-        $this->log->Enter(Level::Debug, 'Acidtumbleweed\Jetson\Compiler\Compiler::__construct()');
-        {
-            $this->log->Log(Level::Notice, "Creating a new compiler instance, beginning pattern registration.");
+        $this->log = new CompileLog($this->configuration->ExportLogDirectory());
 
-            ComponentService::Initialize();
-
-            // TODO: Do we need to do this per compiler?
-            $this->_RegisterCorePatterns();
-            $this->_RegisterExternalPatterns();
-        }
-        $this->log->Leave();
+        $this->log->Log(Level::Alert, "Welcome to Jetson, prepare to take flight.");
     }
 
     /**
@@ -83,7 +83,13 @@ final class Compiler
 
             try
             {
-                $task = new CompilerTask($this->log, $src, $this->patterns);
+                $task = new CompilerTask(
+                    $this->inputParser,
+                    $this->patternService,
+                    $this->componentService,
+                    $this->log,
+                    $src
+                );
 
                 if ($task->Run() == InstructionResult::Pass)
                 {
@@ -117,8 +123,15 @@ final class Compiler
         {
             $len = strlen($src);
             $this->log->Log(Level::Notice, "Compiling source markup into file: $file - length = $len");
-            $this->jobTasks[] = new CompilerTask($this->log, $src, $this->patterns);
-            $this->jobFiles[] = $file;
+            $this->jobs []= new CompilerJob($file,
+                new CompilerTask(
+                    $this->inputParser,
+                    $this->patternService,
+                    $this->componentService,
+                    $this->log,
+                    $src
+                )
+            );
         }
         return $this->log->Leave($this);
     }
@@ -135,11 +148,12 @@ final class Compiler
             $completed = 0;
 
             // Iterate jobs and tick them til completion, pop any that finish until the jobs are done
-            do {
+            do
+            {
                 // Reset with each iteration, the first pending task will set this to false
                 $progress = true;
 
-                for ($i = 0; $i < count($this->jobTasks); ++$i)
+                for ($i = 0; $i < count($this->jobs); ++$i)
                 {
                     $mask = 1 << $i;
 
@@ -147,7 +161,7 @@ final class Compiler
                     if ($completed & $mask)
                         continue;
 
-                    $task = $this->jobTasks[$i];
+                    $task = $this->jobs[$i]->task;
 
                     if (!$task instanceof CompilerTask)
                         return $this->log->LogInstruction(Level::Error, false, 'Invalid task submitted to the compiler');
@@ -157,8 +171,8 @@ final class Compiler
                     switch ($task->Run(false))
                     {
                         case InstructionResult::Pass:
-                            if (!$task->State()->Assembly()->ExportPhp($this->jobFiles[$i]))
-                                return $this->log->LogInstruction(Level::Error, false, "Failed to write to file {$this->jobFiles[$i]}");
+                            if (!$task->State()->Assembly()->ExportPhp($this->jobs[$i]->file))
+                                return $this->log->LogInstruction(Level::Error, false, "Failed to write to file {$this->jobs[$i]->file}");
                             else
                             {
                                 $this->log->Log(Level::Notice, "Completed the task and exported for index $i");
@@ -178,36 +192,5 @@ final class Compiler
             } while (!$progress);
         }
         return $this->log->Leave();
-    }
-
-    /**
-     * Registers the core patterns and also all patterns defined by any modules via the Module service.
-     * @return void
-     */
-    private function _RegisterCorePatterns(): void
-    {
-        $this->log->Enter(Level::Debug, 'Acidtumbleweed\Jetson\Compiler\Compiler::_RegisterCorePatterns()');
-        {
-            $this->log->Log(Level::Debug, "Registering the reserved patterns for [if, children, var_group]");
-
-            // These are all the reserved keywords for jetson usage
-            $this->patterns['if'] = new IfPattern();
-            $this->patterns['children'] = new ChildrenPattern();
-            $this->patterns['var_group'] = new VariableGroupPattern();
-        }
-        $this->log->Leave();
-    }
-
-    /**
-     * Registers any plugins provided to the compiler from the user.
-     * @return void
-     */
-    private function _RegisterExternalPatterns(): void
-    {
-        $this->log->Enter(Level::Debug, 'Acidtumbleweed\Jetson\Compiler\Compiler::_RegisterExternalPatterns()');
-        {
-            // TODO: Pull in all of the plugins defined by the user
-        }
-        $this->log->Leave();
     }
 }

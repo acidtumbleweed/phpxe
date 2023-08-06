@@ -5,9 +5,9 @@ namespace Acidtumbleweed\Jetson\Assembly\Instruction\Instructions;
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
-use Acidtumbleweed\Jetson\Compiler\Parser\Attributes\ElementAttribute;
-use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ElementClosure;
-use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
+use Acidtumbleweed\Jetson\Shared\Attributes\DynamicElementAttribute;
+use Acidtumbleweed\Jetson\Shared\Attributes\ElementAttribute;
+use Acidtumbleweed\Jetson\Shared\Element\ElementClosure;
 use Acidtumbleweed\Jetson\Shared\Input\IInput;
 use Acidtumbleweed\Jetson\Shared\Input\IInputDynamic;
 use Acidtumbleweed\Jetson\Shared\Input\IInputStatic;
@@ -113,43 +113,108 @@ final class HtmlInstruction implements IInstruction
 
     /**
      * Appends markup to this instruction by converting a parsed element to a string that can be echoed.
-     * @param ParsedElement $element
+     * @param IInput $nameInput
+     * @param ElementAttribute[] $attributes
+     * @param DynamicElementAttribute[] $dynamicAttributes
+     * @param ElementClosure $closure
      * @return void
      * @throws Exception
      */
-    function AppendParsedElement(ParsedElement $element): void
+    function AppendParsedElement(IInput $nameInput, array $attributes, array $dynamicAttributes, ElementClosure $closure): void
     {
-        $string = '<';
+        $this->html = '<';
 
-        if ($element->Closure() == ElementClosure::End)
-            $string .= '/';
+        if ($closure == ElementClosure::End)
+            $this->html .= '/';
 
-        $string .= $element->Name();
+        // If the name is static just append it to the html
+        if ($nameInput instanceof IInputStatic)
+            $this->html .= $nameInput->GetStatic();
+        // Otherwise we need to inject a dynamic input for the name to be processed at request
+        elseif ($nameInput instanceof IInputDynamic)
+            $this->_InjectInput($nameInput);
+        // All inputs must be static or dynamic!
+        else throw new Exception('[FATAL] Invalid input type for parsed element name.');
 
-        foreach ($element->Attributes() as $name => $attr)
+        // Attributes all have static names but potentially dynamic or static values (or no value)
+        foreach ($attributes as $name => $attr)
         {
             if (!$attr instanceof ElementAttribute)
                 throw new Exception('[FATAL] Attribute not a valid type.');
 
-            $value = $attr->Value();
-
-            if ($value === true)
-                $string .= " $name";
-            elseif ($value instanceof IInputStatic)
-                $string .= " {$value->GetStatic()}";
-            elseif (!($value instanceof IInputDynamic))
-                throw new Exception('[FATAL] Invalid input type detected.');
-            else
-            {
-                // Each input is accompanied by its start index in the html.
-                // This allows us to combine the html into one string still.
-                $this->inputs []= [0, strlen($this->html)-1, $value];
-            }
+            // Always lead with the name
+            $this->html .= " $name";
+            // Then add any potential values
+            $this->_InjectAttributeValues($attr->Values());
         }
 
-        if ($element->Closure() == ElementClosure::Single)
-            $string .= " /";
+        // Dynamic attributes all have dynamic names but potentially dynamic or static values (or no value)
+        foreach ($dynamicAttributes as $attr)
+        {
+            if (!$attr instanceof DynamicElementAttribute)
+                throw new Exception('[FATAL] Attribute not a valid type.');
 
-        $this->html .= $string . '>';
+            // Always lead with a space
+            $this->html .= ' ';
+
+            // First, add the name input (we can safely assume it's dynamic) then its attributes
+            $this->_InjectInput($attr->name);
+            $this->_InjectAttributeValues($attr->attribute->Values());
+        }
+
+        if ($closure == ElementClosure::Single)
+            $this->html .= " /";
+
+        $this->html .= '>';
+    }
+
+    /**
+     * Sticks an Input into the Html where it is present.
+     * @param IInput $input
+     * @param int $type
+     * @return void
+     */
+    private function _InjectInput(IInput $input, int $type = 0): void
+    {
+        // The order is type, start, input
+        $this->inputs []= [$type, strlen($this->html)-1, $input];
+    }
+
+    /**
+     * Appends all the attribute values with a space in-between each, so that it is presented to the
+     * markup properly.
+     * @param array|bool $values
+     * @return void
+     * @throws Exception
+     */
+    private function _InjectAttributeValues(array|bool $values): void
+    {
+        if (is_array($values) && count($values) > 0)
+        {
+            $this->html .= '="';
+
+            $first = false;
+
+            foreach ($values as $value)
+            {
+                if (!$first)
+                    $this->html .= ' ';
+                else
+                    $first = true;
+
+                $this->_InjectInput($value);
+
+                // If the value is dynamic, we need to inject the input for it
+                if ($value instanceof IInputDynamic)
+                    $this->_InjectInput($value);
+                // If it's static, then we can just append its value to the html markup
+                elseif ($value instanceof IInputStatic)
+                    $this->html .= $value->GetStatic();
+                // Otherwise this is an invalid type
+                else throw new Exception('[FATAL] Invalid input type detected.');
+            }
+
+            $this->html .= '"';
+        }
     }
 }

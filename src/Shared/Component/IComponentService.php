@@ -28,6 +28,14 @@ interface IComponentService
     function GetType(string $name): string|false;
 
     /**
+     * Attempts to register a component to this service.
+     * @param string $name
+     * @param string $type
+     * @return bool
+     */
+    function Register(string $name, string $type): bool;
+
+    /**
      * Checks to see if an assembly for the given component exists.
      * @param string $name
      * @return bool

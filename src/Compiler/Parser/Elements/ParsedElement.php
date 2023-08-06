@@ -2,12 +2,10 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Parser\Elements;
 
-use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
-use Acidtumbleweed\Jetson\Compiler\Parser\Attributes\DynamicElementAttribute;
-use Acidtumbleweed\Jetson\Compiler\Parser\Attributes\ElementAttribute;
+use Acidtumbleweed\Jetson\Shared\Attributes\DynamicElementAttribute;
+use Acidtumbleweed\Jetson\Shared\Attributes\ElementAttribute;
+use Acidtumbleweed\Jetson\Shared\Element\ElementClosure;
 use Acidtumbleweed\Jetson\Shared\Input\IInput;
-use Acidtumbleweed\Jetson\Shared\Input\IInputDynamic;
-use Acidtumbleweed\Jetson\Shared\Input\IInputStatic;
 use Acidtumbleweed\Jetson\Shared\Input\InputFetcher;
 use Exception;
 
@@ -19,8 +17,6 @@ use Exception;
  */
 final class ParsedElement
 {
-    private int $attributeCount = 0;
-
     /**
      * The primary constructor for ParsedElements, requiring their
      * data up front because these serve more as a readonly container
@@ -35,24 +31,11 @@ final class ParsedElement
     public function __construct(
         private readonly IInput         $name,
         private readonly ElementClosure $closure,
-        private array                   $attributes,
+        private readonly array          $attributes,
         private readonly array          $attributesDynamic,
         private readonly int            $start,
         private readonly int            $end
-    )
-    {
-        $this->attributeCount = count(array_keys($this->attributes)) + count($this->attributesDynamic);
-    }
-
-    /**
-     * Request-time initialization that polls the required data for this parsed element.
-     * @param IAssemblyContext $asm
-     * @return bool
-     */
-    public function Initialize(IAssemblyContext $asm): bool
-    {
-        return $this->_InitializeDynamicAttributes($asm);
-    }
+    ) {}
 
     /**
      * Returns the name of this element.
@@ -92,6 +75,12 @@ final class ParsedElement
     public function Attributes(): array { return $this->attributes; }
 
     /**
+     * Returns the array of dynamic attributes contained by this element.
+     * @return array
+     */
+    public function DynamicAttributes(): array { return $this->attributesDynamic; }
+
+    /**
      * Checks to see if an attribute exists by name.
      * @param string $name
      * @return bool
@@ -117,64 +106,14 @@ final class ParsedElement
     }
 
     /**
-     * Get the current number of attributes in this element.
+     * Returns the number of attributes contained by this element, with the ability to specify between
+     * static, dynamic or both by default.
+     * @param bool $static
+     * @param bool $dynamic
      * @return int
      */
-    public function GetAttributeCount(): int
+    public function AttributeCount(bool $static = true, bool $dynamic = true): int
     {
-        return $this->attributeCount;
-    }
-
-    /**
-     * Get the name of an attribute at the specified index.
-     * @param int $index
-     * @return string|false
-     */
-    public function GetAttributeNameAtIndex(int $index): string|false
-    {
-        return array_keys($this->attributes)[$index];
-    }
-
-    /**
-     * @throws Exception
-     */
-    public function GetNameOrHandle(): string
-    {
-        if ($this->name instanceof IInputStatic)
-            return (string)$this->name->GetStatic();
-        elseif ($this->name instanceof IInputDynamic)
-            return $this->name->GetHandle();
-
-        throw new Exception('[FATAL] Invalid name input detected.');
-    }
-
-    /**
-     * For each dynamic attribute, we need to initialize them given the current input context and
-     * the data made available to us.
-     * @param IAssemblyContext $asm
-     * @return bool
-     * @throws Exception
-     */
-    private function _InitializeDynamicAttributes(IAssemblyContext $asm): bool
-    {
-        if (count($this->attributesDynamic) == 0)
-            return false;
-
-        foreach ($this->attributesDynamic as $attr)
-        {
-            if ($attr instanceof DynamicElementAttribute)
-                $name = InputFetcher::Fetch($asm, $attr->name);
-            else
-                return false;
-
-            if ($name === false)
-                return false;
-
-            $this->attributes[$name] = $attr->attribute;
-        }
-
-        unset($this->attributesDynamic);
-
-        return true;
+        return ($static ? count($this->attributes) : 0) + ($dynamic ? count($this->attributes) : 0);
     }
 }

@@ -27,6 +27,10 @@ final class CompileLog
      */
     private array $entryStack = [];
 
+    private array $profTimes = [];
+    private array $profNames = [];
+    private array $profLevel = [];
+
     /**
      * The primary constructor for the CompileLog which instantiates a Monolog logger & stream, pointing
      * to the specified file.
@@ -111,10 +115,6 @@ final class CompileLog
         $this->Log($level, $msg);
         return $this->Leave($result);
     }
-
-    private array $profTimes = [];
-    private array $profNames = [];
-    private array $profLevel = [];
 
     /**
      * @param Level $level

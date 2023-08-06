@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Parser\Attributes;
+namespace Acidtumbleweed\Jetson\Shared\Attributes;
 
 use Acidtumbleweed\Jetson\Shared\Input\IInput;
 

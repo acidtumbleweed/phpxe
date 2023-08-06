@@ -23,7 +23,7 @@ final class InputFetcher
         elseif ($input instanceof IInputDynamic)
             return $input->GetHandle();
 
-        throw new Exception('[FATAL] Invalid input type detected.');
+        throw new Exception('[FATAL] Invalid input type detected. Must be either an IInputStatic or IInputDynamic.');
     }
 
     /**
@@ -40,6 +40,6 @@ final class InputFetcher
         elseif ($input instanceof IInputDynamic)
             return $input->GetValue($context);
 
-        throw new Exception('[FATAL] Invalid input type detected.');
+        throw new Exception('[FATAL] Invalid input type detected. Must be either an IInputStatic or IInputDynamic.');
     }
 }

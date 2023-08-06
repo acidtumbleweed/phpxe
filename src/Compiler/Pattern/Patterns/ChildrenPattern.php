@@ -5,9 +5,11 @@ namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\ChildrenInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
-use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ElementClosure;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
+use Acidtumbleweed\Jetson\Shared\Element\ElementClosure;
+use Acidtumbleweed\Jetson\Shared\Input\IInputDynamic;
+use Acidtumbleweed\Jetson\Shared\Input\IInputStatic;
 use Acidtumbleweed\Jetson\Shared\Input\Inputs\TextInput;
 use Exception;
 use Monolog\Level;
@@ -59,20 +61,29 @@ final class ChildrenPattern implements IPattern
                 if ($potential === false)
                     return $com->Log()->LeaveMessage(Level::Error, "The element has a 'level' attribute but failed to retrieve it for the element - {$element->Name()}", false);
 
-                if ($potential->Value() === true)
-                    return $com->Log()->LeaveMessage(Level::Error, "The element has a 'level' attribute but it isn't defined for element - {$element->Name()}", false);
+                $values = $potential->Values();
 
-                $level = $potential->Value();
+                if ($values === true)
+                    return $com->Log()->LeaveMessage(Level::Error, "No values defined for the  for element - {$element->Name()}", false);
+                elseif (!is_array($values))
+                    return $com->Log()->LeaveMessage(Level::Error, "Values are not a valid array for element - {$element->Name()}", false);
+                elseif (count($values) != 1)
+                    return $com->Log()->LeaveMessage(Level::Error, "Exactly (and only) one value may be authored for element - {$element->Name()}", false);
+
+                $levelInput = $values[0];
+
+                if (!$levelInput instanceof IInputStatic)
+                    return $com->Log()->LeaveMessage(Level::Error, "Only static attribute values are supported for element - {$element->Name()}", false);
             }
             else
             {
                 $com->Log()->Log(Level::Debug, "No 'level' attribute authored for this children element, ignoring");
 
-                $level = new TextInput('0');
+                $levelInput = new TextInput('0');
             }
         }
         return $com->Log()->Leave(
-            new ChildrenInstruction($level)
+            new ChildrenInstruction($levelInput)
         );
     }
 

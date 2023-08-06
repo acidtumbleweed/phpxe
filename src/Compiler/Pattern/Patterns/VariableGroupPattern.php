@@ -5,10 +5,11 @@ namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\VariableGroupInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
-use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ElementClosure;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
+use Acidtumbleweed\Jetson\Shared\Element\ElementClosure;
 use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use Acidtumbleweed\Jetson\Shared\Input\IInputStatic;
 use Monolog\Level;
 
 /**
@@ -58,13 +59,22 @@ final class VariableGroupPattern implements IPattern
             if ($attr === false)
                 return $com->Log()->LeaveMessage(Level::Error, "Failed to retrieve the 'path' attribute for this element - {$element->Name()}", false);
 
-            $path = $attr->Value();
+            $values = $attr->Values();
 
-            if (!($path instanceof IInput))
-                return $com->Log()->LeaveMessage(Level::Error, "Failed to retrieve a valid path input for the element - {$element->Name()}", false);
+            if ($values === true)
+                return $com->Log()->LeaveMessage(Level::Error, "No values defined for the for element - {$element->Name()}", false);
+            elseif (!is_array($values))
+                return $com->Log()->LeaveMessage(Level::Error, "Values are not a valid array for element - {$element->Name()}", false);
+            elseif (count($values) != 1)
+                return $com->Log()->LeaveMessage(Level::Error, "Exactly (and only) one value may be authored for element - {$element->Name()}", false);
+
+            $pathInput = $values[0];
+
+            if (!$pathInput instanceof IInputStatic)
+                return $com->Log()->LeaveMessage(Level::Error, "Only static attribute values are supported for element - {$element->Name()}", false);
         }
         return $com->Log()->Leave(
-            new VariableGroupInstruction($path)
+            new VariableGroupInstruction($pathInput)
         );
     }
 
