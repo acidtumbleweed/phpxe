@@ -2,7 +2,9 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Input;
 
+use Acidtumbleweed\Jetson\Compiler\Input\Patterns\VariableInputPattern;
 use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use Exception;
 use ReflectionClass;
 use ReflectionException;
 
@@ -18,9 +20,14 @@ final class InputParser implements IInputParser
      */
     private array $patterns = [];
 
+    /**
+     * @throws ReflectionException
+     * @throws Exception
+     */
     public function __construct()
     {
-        $this->_RegisterCorePatterns();
+        if (!$this->_RegisterCorePatterns())
+            throw new Exception('[FATAL] Failed to register core input patterns.');
     }
 
     /**
@@ -65,21 +72,11 @@ final class InputParser implements IInputParser
     }
 
     /**
-     * Registers all the reserved patterns that come packaged with Jetson.
-     * @return void
-     */
-    private function _RegisterCorePatterns(): void
-    {
-        //$this->patterns ['[]'] = false;
-    }
-
-    /**
      * @inheritDoc
      * @throws ReflectionException
      */
     function Register(string $name, string $type): bool
     {
-
         $class = new ReflectionClass($type);
 
         if (!$class->implementsInterface(IInputPattern::class))
@@ -100,5 +97,20 @@ final class InputParser implements IInputParser
         }
 
         return false;
+    }
+
+    /**
+     * Registers all the reserved patterns that come packaged with Jetson.
+     * @return bool
+     * @throws ReflectionException
+     */
+    private function _RegisterCorePatterns(): bool
+    {
+        // Reserved for variables
+        return $this->Register('{}', VariableInputPattern::class)
+        // Reserved for iterators
+            && $this->Register('()', VariableInputPattern::class)
+        // Reserved for tables
+            && $this->Register('[]', VariableInputPattern::class);
     }
 }
