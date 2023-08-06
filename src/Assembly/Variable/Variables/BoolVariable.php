@@ -9,13 +9,13 @@ use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
  */
 final class BoolVariable implements IVariable
 {
-    private ?bool $value = null;
+    public function __construct(
+        private ?bool $value = null
+    ) {}
 
     public static function __set_state($arr)
     {
-        $var = new BoolVariable();
-        $var->value = $arr['value'];
-        return $var;
+        return new BoolVariable($arr['value']);
     }
 
     /**

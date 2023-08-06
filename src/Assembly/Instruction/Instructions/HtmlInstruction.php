@@ -83,7 +83,7 @@ final class HtmlInstruction implements IInstruction
                 // The result should be a string always at this point
                 // Type 0 = attribute, so we need to surround it with quotes.
                 // The type field allows us to support more later, if needed.
-                if ($type == 0)
+                if ($type != 0)
                     echo "\"$result\"";
                 else
                     echo $result;
@@ -122,7 +122,7 @@ final class HtmlInstruction implements IInstruction
      */
     function AppendParsedElement(IInput $nameInput, array $attributes, array $dynamicAttributes, ElementClosure $closure): void
     {
-        $this->html = '<';
+        $this->html .= '<';
 
         if ($closure == ElementClosure::End)
             $this->html .= '/';
@@ -177,7 +177,7 @@ final class HtmlInstruction implements IInstruction
     private function _InjectInput(IInput $input, int $type = 0): void
     {
         // The order is type, start, input
-        $this->inputs []= [$type, strlen($this->html)-1, $input];
+        $this->inputs []= [$type, strlen($this->html), $input];
     }
 
     /**
@@ -197,12 +197,10 @@ final class HtmlInstruction implements IInstruction
 
             foreach ($values as $value)
             {
-                if (!$first)
+                if ($first)
                     $this->html .= ' ';
                 else
                     $first = true;
-
-                $this->_InjectInput($value);
 
                 // If the value is dynamic, we need to inject the input for it
                 if ($value instanceof IInputDynamic)

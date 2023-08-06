@@ -35,18 +35,18 @@ final class InputParser implements IInputParser
      */
     public function Parse(string $input): IInput|false
     {
-        $last = strlen($input)-1;
+        $lastIndex = strlen($input)-1;
 
-        if ($last < 2) return false;
+        if ($lastIndex < 2) return false;
 
         $first = $input[0];
-        $last = $input[$last];
+        $last = $input[$lastIndex];
 
         $pattern = $this->GetPattern($first.$last);
 
         if ($pattern instanceof IInputPattern)
         {
-            $handle = substr($input, 1, $last-1);
+            $handle = substr($input, 1, $lastIndex-1);
 
             return $pattern->Create($handle);
         }

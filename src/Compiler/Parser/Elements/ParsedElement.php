@@ -114,6 +114,6 @@ final class ParsedElement
      */
     public function AttributeCount(bool $static = true, bool $dynamic = true): int
     {
-        return ($static ? count($this->attributes) : 0) + ($dynamic ? count($this->attributes) : 0);
+        return ($static ? count($this->attributes) : 0) + ($dynamic ? count($this->attributesDynamic) : 0);
     }
 }

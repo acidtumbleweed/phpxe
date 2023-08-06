@@ -55,16 +55,17 @@ final class Compiler
      * The primary constructor for Compiler objects that spins up the Module & Component Services.
      * @throws Exception
      */
-    public function __construct(string $configurationFile)
+    public function __construct(string $root, string $configurationFile)
     {
         $this->configuration = new CompilerConfiguration(
             $this->patternService = new PatternService(),
             $this->inputParser = new InputParser(),
             $this->componentService = new ComponentService(),
+            $root,
             $configurationFile
         );
 
-        $this->log = new CompileLog($this->configuration->ExportLogDirectory());
+        $this->log = new CompileLog($this->configuration->ExportLogDirectory() . 'last.log');
 
         $this->log->Log(Level::Alert, "Welcome to Jetson, prepare to take flight.");
     }

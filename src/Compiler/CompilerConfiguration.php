@@ -21,18 +21,19 @@ class CompilerConfiguration
      * @param IPatternService $patterns
      * @param IInputParser $inputs
      * @param IComponentService $components
+     * @param string $root
      * @param string $json A path to a file containing valid json or raw json if $isFile is true
      * @param bool $isFile if true, will treat $json like a raw string instead of attempting to load it as a file
      * @throws Exception
      */
-    public function __construct(IPatternService $patterns, IInputParser $inputs, IComponentService $components, string $json, bool $isFile = true)
+    public function __construct(IPatternService $patterns, IInputParser $inputs, IComponentService $components, string $root, string $json, bool $isFile = true)
     {
         $potential = $isFile ? file_get_contents($json) : $json;
 
         if ($potential === false)
             throw new Exception('[FATAL] Invalid compiler configuration file or json.');
 
-        if (!$this->_FromJson($patterns, $inputs, $components, $potential))
+        if (!$this->_FromJson($patterns, $inputs, $components, $root, $potential))
             throw new Exception('[FATAL] Compiler configuration is invalid.');
     }
 
@@ -59,12 +60,13 @@ class CompilerConfiguration
      * @param IPatternService $patterns
      * @param IInputParser $inputs
      * @param IComponentService $components
+     * @param string $root
      * @param string $json
      * @return bool
      */
-    private function _FromJson(IPatternService $patterns, IInputParser $inputs, IComponentService $components, string $json): bool
+    private function _FromJson(IPatternService $patterns, IInputParser $inputs, IComponentService $components, string $root, string $json): bool
     {
-        $data = json_decode($json);
+        $data = json_decode($json, true);
 
         if ($data == null || is_bool($data))
             return false;
@@ -74,11 +76,15 @@ class CompilerConfiguration
             return false;
 
         $this->exportDir = $data['exportDir'];
+        if (str_starts_with($this->exportDir, './'))
+            $this->exportDir = $root . substr($this->exportDir, 1);
 
         if (!isset($data['exportLogDir']) || !is_string($data['exportLogDir']))
             return false;
 
         $this->exportLogDir = $data['exportLogDir'];
+        if (str_starts_with($this->exportLogDir, './'))
+            $this->exportLogDir = $root . substr($this->exportLogDir, 1);
 
         // II. Instruction Patterns
         if (isset($data['instructions']))

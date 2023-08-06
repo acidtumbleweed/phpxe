@@ -43,15 +43,21 @@ final class Assembly implements IAssemblyContext
 
     public static function __set_state($arr)
     {
-        $asm = new Assembly(
+        return new Assembly(
             $arr['instructions'],
             $arr['components']
         );
+    }
 
-        $asm->heap = new AssemblyHeap();
-        $asm->stack = new ProcessStack();
-
-        return $asm;
+    /**
+     * Invoke this before executing the assembly if just parsed or not imported.
+     * @return void
+     */
+    public function Prime(): void
+    {
+        // TODO: We will only need to do this if we are the parent assembly
+        $this->heap = new AssemblyHeap();
+        $this->stack = new ProcessStack();
     }
 
     /**

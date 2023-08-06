@@ -9,13 +9,13 @@ use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
  */
 final class StringVariable implements IVariable
 {
-    private ?string $value = null;
+    public function __construct(
+        private ?string $value = null
+    ) {}
 
     public static function __set_state($arr)
     {
-        $var = new StringVariable();
-        $var->value = $arr['value'];
-        return $var;
+        return new StringVariable($arr['value']);
     }
 
     /**

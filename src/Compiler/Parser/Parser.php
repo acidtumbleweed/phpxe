@@ -403,7 +403,7 @@ final class Parser implements IParser
         else
         {
             // The value can be an array, need to break it out
-            $valueTokens = preg_split(' ', $value);
+            $valueTokens = preg_split('/\s+/', $value, -1, PREG_SPLIT_NO_EMPTY);
 
             if ($valueTokens === false)
                 return false;

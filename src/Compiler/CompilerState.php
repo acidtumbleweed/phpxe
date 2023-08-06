@@ -106,16 +106,16 @@ final class CompilerState implements ICompilerState
                 if ($element->NameInput() instanceof IInputDynamic)
                 {
                     // If this element has any attributes, treat it like Html/markup
-                    if ($element->AttributeCount() > 0)
+                    if ($element->AttributeCount() > 0 || $element->Closure() == ElementClosure::End)
                     {
-                        $com->Log()->Log(Level::Debug, "A dynamically-named element has been detected and will be appended as html.");
+                        $com->Log()->Log(Level::Debug, "A dynamically-named element has been detected and will be appended as html for element {$element->Name()}.");
 
                         $this->_AppendHtml($element, $com);
                     }
                     // Otherwise, assume this is an input instruction which could be accessing some data at request
                     else
                     {
-                        $com->Log()->Log(Level::Debug, "An input element has been detected and will be appended.");
+                        $com->Log()->Log(Level::Debug, "An input element has been detected and will be appended for element {$element->Name()}.");
 
                         $this->_AddInstruction(new InputInstruction($element->NameInput()), $com);
                     }

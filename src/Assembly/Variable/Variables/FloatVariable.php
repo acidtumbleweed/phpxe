@@ -9,13 +9,13 @@ use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
  */
 final class FloatVariable implements IVariable
 {
-    private ?float $value = null;
+    public function __construct(
+        private ?float $value = null
+    ) {}
 
     public static function __set_state($arr)
     {
-        $var = new FloatVariable();
-        $var->value = $arr['value'];
-        return $var;
+        return new FloatVariable($arr['value']);
     }
 
     /**
