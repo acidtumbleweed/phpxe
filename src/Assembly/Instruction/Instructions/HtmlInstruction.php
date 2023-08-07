@@ -140,7 +140,7 @@ final class HtmlInstruction implements IInstruction
         foreach ($attributes as $name => $attr)
         {
             if (!$attr instanceof ElementAttribute)
-                throw new Exception('[FATAL] Attribute not a valid type.');
+                throw new Exception("[FATAL] Attribute not a valid type for $name.");
 
             // Always lead with the name
             $this->html .= " $name";

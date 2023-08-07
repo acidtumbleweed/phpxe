@@ -39,7 +39,11 @@ final class Assembly implements IAssemblyContext
     public function __construct(
         private readonly array $instructions,
         private readonly ComponentRegistry $components
-    ) {}
+    )
+    {
+        $this->heap = new AssemblyHeap();
+        $this->stack = new ProcessStack();
+    }
 
     public static function __set_state($arr)
     {
@@ -47,17 +51,6 @@ final class Assembly implements IAssemblyContext
             $arr['instructions'],
             $arr['components']
         );
-    }
-
-    /**
-     * Invoke this before executing the assembly if just parsed or not imported.
-     * @return void
-     */
-    public function Prime(): void
-    {
-        // TODO: We will only need to do this if we are the parent assembly
-        $this->heap = new AssemblyHeap();
-        $this->stack = new ProcessStack();
     }
 
     /**

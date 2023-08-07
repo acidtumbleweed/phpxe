@@ -34,6 +34,11 @@ final class ProcessStack implements IProcessStack
         $this->_InitializeMap();
     }
 
+    public static function __set_state($arr)
+    {
+        return new ProcessStack();
+    }
+
     /**
      * @inheritDoc
      */

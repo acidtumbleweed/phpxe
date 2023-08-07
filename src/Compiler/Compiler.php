@@ -103,7 +103,7 @@ final class Compiler
             {
                 $this->log->EndProfile();
 
-                return $this->log->LeaveMessage(Level::Emergency, "Exception caught when performing a compilation task", false);
+                return $this->log->LeaveMessage(Level::Emergency, "Exception caught when performing a compilation task: {$ex->getMessage()}", false);
             }
 
             $this->log->EndProfile();
