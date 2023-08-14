@@ -5,7 +5,7 @@ namespace Acidtumbleweed\Jetson\Assembly\Instruction\Instructions;
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
-use Acidtumbleweed\Jetson\Shared\Stack\ProcessStacks;
+use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
 
 /**
  * A PopInstruction is used to update the stack for an assembly's execution.

@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Shared\Input;
+namespace Acidtumbleweed\Jetson\Assembly\Input;
 
 /**
  * Static inputs can provide data without needing access to the Input Context.

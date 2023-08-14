@@ -1,8 +1,8 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Shared\Attributes;
+namespace Acidtumbleweed\Jetson\Assembly\Attributes;
 
-use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 
 /**
  * Any dynamic element must be processed at request-time where the data for its

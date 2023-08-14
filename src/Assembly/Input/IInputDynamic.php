@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Shared\Input;
+namespace Acidtumbleweed\Jetson\Assembly\Input;
 
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 

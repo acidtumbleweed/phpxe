@@ -1,8 +1,8 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Shared\Attributes;
+namespace Acidtumbleweed\Jetson\Assembly\Attributes;
 
-use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 
 /**
  * Represents a single attribute defined in Html markup where both the name

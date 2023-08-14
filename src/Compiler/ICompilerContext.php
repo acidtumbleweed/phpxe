@@ -2,12 +2,12 @@
 
 namespace Acidtumbleweed\Jetson\Compiler;
 
+use Acidtumbleweed\Jetson\Assembly\Component\IComponentService;
+use Acidtumbleweed\Jetson\Assembly\Stack\IProcessStack;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
 use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
-use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
-use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
 
 /**
  * Provides a handle to critical compiler modules to its current tasks are
@@ -15,6 +15,12 @@ use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
  */
 interface ICompilerContext
 {
+    /**
+     * A handle to the root compiler object that is running the tasks.
+     * @return ICompiler
+     */
+    function Compiler(): ICompiler;
+
     /**
      * A handle to the task being processed.
      * @return ICompilerTask
@@ -34,12 +40,6 @@ interface ICompilerContext
     function Stack(): IProcessStack;
 
     /**
-     * A handle to the component service used to retrieve available components.
-     * @return IComponentService
-     */
-    function Components(): IComponentService;
-
-    /**
      * A handle to the input parser, which allows users to include dynamic data in their markup.
      * @return IInputParser
      */
@@ -50,6 +50,13 @@ interface ICompilerContext
      * @return IPatternService
      */
     function Patterns(): IPatternService;
+
+    /**
+     * A handle to the global component service which provides the compiler access to the components configured
+     * for this instance of Jetson.
+     * @return IComponentService
+     */
+    function ComponentService(): IComponentService;
 
     /**
      * A handle to this compiler's logging interface.

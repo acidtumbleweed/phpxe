@@ -2,14 +2,13 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns;
 
+use Acidtumbleweed\Jetson\Assembly\Element\ElementClosure;
+use Acidtumbleweed\Jetson\Assembly\Input\IInputStatic;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\IfInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
-use Acidtumbleweed\Jetson\Shared\Element\ElementClosure;
-use Acidtumbleweed\Jetson\Shared\Input\IInput;
-use Acidtumbleweed\Jetson\Shared\Input\IInputStatic;
 use Exception;
 use Monolog\Level;
 
@@ -44,7 +43,7 @@ final class IfPattern implements IPattern
      * @inheritDoc
      * @throws Exception
      */
-    function OnBeginParse(ParsedElement $element, ICompilerContext $com): IInstruction|false
+    function OnBeginParse(ParsedElement $element, ICompilerContext $com, mixed $data = null): IInstruction|false
     {
         $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\IfPattern::OnBeginParse()");
         {

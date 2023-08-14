@@ -2,10 +2,10 @@
 
 namespace Acidtumbleweed\Jetson\Assembly;
 
+use Acidtumbleweed\Jetson\Assembly\Component\IComponentRegistry;
 use Acidtumbleweed\Jetson\Assembly\Condition\IConditionMap;
+use Acidtumbleweed\Jetson\Assembly\Stack\IProcessStack;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
-use Acidtumbleweed\Jetson\Shared\Component\IComponentRegistry;
-use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
 
 /**
  * The primary interface the assembly context, which provides information to its
@@ -13,6 +13,12 @@ use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
  */
 interface IAssemblyContext
 {
+    /**
+     * The root path that assemblies & components can be referenced upon execution.
+     * @return string
+     */
+    function AssemblyRoot(): string;
+
     /**
      * Returns a handle to this assembly's stack.
      * @return IProcessStack

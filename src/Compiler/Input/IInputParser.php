@@ -2,7 +2,7 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Input;
 
-use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 
 /**
  * The core interface for the InputParser, which lays out methods for determining
@@ -21,7 +21,7 @@ interface IInputParser
     function Parse(string $input): IInput|false;
 
     /**
-     * Attempts to register a input parser of the given type and name.
+     * Attempts to register an input parser of the given type and name.
      * @param string $name
      * @param string $type
      * @return bool

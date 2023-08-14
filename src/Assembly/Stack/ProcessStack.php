@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Shared\Stack;
+namespace Acidtumbleweed\Jetson\Assembly\Stack;
 
 /**
  * A stack that the compiler uses to manage a reference to the order in which elements that can have children

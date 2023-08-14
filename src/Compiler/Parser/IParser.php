@@ -2,8 +2,8 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Parser;
 
+use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
-use Acidtumbleweed\Jetson\Shared\Input\IInput;
 
 /**
  * The core interface for a text/HTML parsing class

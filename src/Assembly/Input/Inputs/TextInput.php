@@ -1,8 +1,8 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Shared\Input\Inputs;
+namespace Acidtumbleweed\Jetson\Assembly\Input\Inputs;
 
-use Acidtumbleweed\Jetson\Shared\Input\IInputStatic;
+use Acidtumbleweed\Jetson\Assembly\Input\IInputStatic;
 
 /**
  * Text input is the most basic and common type, a simple static string.

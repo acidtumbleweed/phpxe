@@ -2,8 +2,8 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Input;
 
+use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 use Acidtumbleweed\Jetson\Compiler\Input\Patterns\VariableInputPattern;
-use Acidtumbleweed\Jetson\Shared\Input\IInput;
 use Exception;
 use ReflectionClass;
 use ReflectionException;

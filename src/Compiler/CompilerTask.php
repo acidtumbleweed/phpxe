@@ -2,15 +2,15 @@
 
 namespace Acidtumbleweed\Jetson\Compiler;
 
+use Acidtumbleweed\Jetson\Assembly\Component\IComponentService;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Stack\IProcessStack;
+use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStack;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
 use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
 use Acidtumbleweed\Jetson\Compiler\Parser\Parser;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
-use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
-use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
-use Acidtumbleweed\Jetson\Shared\Stack\ProcessStack;
 use Exception;
 use Monolog\Level;
 
@@ -41,6 +41,7 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     /**
      * The primary constructor for CompilerTask objects requiring source markup and available patterns for this
      * Jetson instance.
+     * @param ICompiler $compiler
      * @param IInputParser $inputs
      * @param IPatternService $patterns
      * @param IComponentService $components
@@ -48,6 +49,8 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
      * @param string|null $source
      */
     public function __construct(
+        // TODO: Can potentially just wrap up everything into ICompiler and remove the need for ICompilerTask & ICompilerContext
+        private readonly ICompiler $compiler,
         private readonly IInputParser $inputs,
         private readonly IPatternService $patterns,
         private readonly IComponentService $components,
@@ -67,7 +70,7 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     /**
      * @inheritDoc
      */
-    function Source(): string|null
+    public function Source(): string|null
     {
         return $this->source;
     }
@@ -75,7 +78,7 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     /**
      * @inheritDoc
      */
-    function State(): ICompilerState
+    public function State(): ICompilerState
     {
         return $this->state;
     }
@@ -84,7 +87,7 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
      * @inheritDoc
      * @throws Exception
      */
-    function Tick(): InstructionResult
+    public function Tick(): InstructionResult
     {
         return $this->state->Tick($this);
     }
@@ -112,7 +115,15 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     /**
      * @inheritDoc
      */
-    function Task(): ICompilerTask
+    public function Compiler(): ICompiler
+    {
+        return $this->compiler;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function Task(): ICompilerTask
     {
         return $this;
     }
@@ -120,7 +131,7 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     /**
      * @inheritDoc
      */
-    function Parser(): IParser
+    public function Parser(): IParser
     {
         return $this->parser;
     }
@@ -128,7 +139,7 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     /**
      * @inheritDoc
      */
-    function Stack(): IProcessStack
+    public function Stack(): IProcessStack
     {
         return $this->stack;
     }
@@ -136,15 +147,7 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     /**
      * @inheritDoc
      */
-    function Components(): IComponentService
-    {
-        return $this->components;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    function Inputs(): IInputParser
+    public function Inputs(): IInputParser
     {
         return $this->inputs;
     }
@@ -152,7 +155,7 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     /**
      * @inheritDoc
      */
-    function Patterns(): IPatternService
+    public function Patterns(): IPatternService
     {
         return $this->patterns;
     }
@@ -160,8 +163,16 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     /**
      * @inheritDoc
      */
-    function Log(): CompileLog
+    public function Log(): CompileLog
     {
         return $this->log;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function ComponentService(): IComponentService
+    {
+        return $this->components;
     }
 }

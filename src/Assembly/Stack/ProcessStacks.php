@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Shared\Stack;
+namespace Acidtumbleweed\Jetson\Assembly\Stack;
 
 /**
  * Represents the unique stacks that can be used

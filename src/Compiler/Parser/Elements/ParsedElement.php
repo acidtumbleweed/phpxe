@@ -2,11 +2,11 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Parser\Elements;
 
-use Acidtumbleweed\Jetson\Shared\Attributes\DynamicElementAttribute;
-use Acidtumbleweed\Jetson\Shared\Attributes\ElementAttribute;
-use Acidtumbleweed\Jetson\Shared\Element\ElementClosure;
-use Acidtumbleweed\Jetson\Shared\Input\IInput;
-use Acidtumbleweed\Jetson\Shared\Input\InputFetcher;
+use Acidtumbleweed\Jetson\Assembly\Attributes\DynamicElementAttribute;
+use Acidtumbleweed\Jetson\Assembly\Attributes\ElementAttribute;
+use Acidtumbleweed\Jetson\Assembly\Element\ElementClosure;
+use Acidtumbleweed\Jetson\Assembly\Input\IInput;
+use Acidtumbleweed\Jetson\Assembly\Input\InputFetcher;
 use Exception;
 
 /**

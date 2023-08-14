@@ -2,15 +2,14 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns;
 
+use Acidtumbleweed\Jetson\Assembly\Element\ElementClosure;
+use Acidtumbleweed\Jetson\Assembly\Input\IInputStatic;
+use Acidtumbleweed\Jetson\Assembly\Input\Inputs\TextInput;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\ChildrenInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
-use Acidtumbleweed\Jetson\Shared\Element\ElementClosure;
-use Acidtumbleweed\Jetson\Shared\Input\IInputDynamic;
-use Acidtumbleweed\Jetson\Shared\Input\IInputStatic;
-use Acidtumbleweed\Jetson\Shared\Input\Inputs\TextInput;
 use Exception;
 use Monolog\Level;
 
@@ -46,7 +45,7 @@ final class ChildrenPattern implements IPattern
      * @inheritDoc
      * @throws Exception
      */
-    function OnBeginParse(ParsedElement $element, ICompilerContext $com): IInstruction|false
+    function OnBeginParse(ParsedElement $element, ICompilerContext $com, mixed $data = null): IInstruction|false
     {
         $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\ChildrenPattern::OnBeginParse()");
         {

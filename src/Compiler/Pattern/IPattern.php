@@ -18,9 +18,10 @@ interface IPattern
      * with its end.
      * @param ParsedElement $element
      * @param ICompilerContext $com
+     * @param mixed|null $data
      * @return IInstruction|false
      */
-    function OnBeginParse(ParsedElement $element, ICompilerContext $com): IInstruction|false;
+    function OnBeginParse(ParsedElement $element, ICompilerContext $com, mixed $data = null): IInstruction|false;
 
     /**
      * @param ParsedElement $element

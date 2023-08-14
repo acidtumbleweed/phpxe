@@ -3,14 +3,14 @@
 namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
+use Acidtumbleweed\Jetson\Assembly\Component\ComponentService;
+use Acidtumbleweed\Jetson\Assembly\Component\IComponentService;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Input\InputParser;
 use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
 use Acidtumbleweed\Jetson\Compiler\Pattern\PatternService;
-use Acidtumbleweed\Jetson\Shared\Component\ComponentService;
-use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
 use Exception;
 use Monolog\Level;
 
@@ -18,7 +18,7 @@ use Monolog\Level;
  * The Compiler is the main object used to compile Jetson markup into an assembly that
  * can later be used to execute the instructions generated from to it.
  */
-final class Compiler
+final class Compiler implements ICompiler
 {
     /**
      * @var CompilerConfiguration
@@ -71,10 +71,15 @@ final class Compiler
     }
 
     /**
-     * Attempts to parse the provided source into an assembly object. Returns the Assembly if it
-     * succeeds or false otherwise.
-     * @param string $src
-     * @return Assembly|false
+     * @inheritDoc
+     */
+    public function Configuration(): CompilerConfiguration
+    {
+        return $this->configuration;
+    }
+
+    /**
+     * @inheritDoc
      */
     public function ParseFromSource(string $src): Assembly|false
     {
@@ -85,6 +90,7 @@ final class Compiler
             try
             {
                 $task = new CompilerTask(
+                    $this,
                     $this->inputParser,
                     $this->patternService,
                     $this->componentService,
@@ -126,6 +132,7 @@ final class Compiler
             $this->log->Log(Level::Notice, "Compiling source markup into file: $file - length = $len");
             $this->jobs []= new CompilerJob($file,
                 new CompilerTask(
+                    $this,
                     $this->inputParser,
                     $this->patternService,
                     $this->componentService,

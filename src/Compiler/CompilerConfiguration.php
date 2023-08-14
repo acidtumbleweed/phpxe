@@ -2,10 +2,41 @@
 
 namespace Acidtumbleweed\Jetson\Compiler;
 
+use Acidtumbleweed\Jetson\Assembly\Component\IComponentService;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
-use Acidtumbleweed\Jetson\Shared\Component\IComponentService;
 use Exception;
+use ReflectionException;
+
+/**********************************************************************************************
+ * EXAMPLE JSON
+ ***********************************************************************************************
+{
+    "settings":{
+        "paths":{
+            "export":"/path/to/export/",
+            "logs":"/path/to/logs/"
+        }
+    },
+    "instructions": {
+        "custom1":"Namespace/Patterns/Class/Name1",
+        "custom2":"Namespace/Patterns/Class/Name2",
+        "custom3":"Namespace/Patterns/Class/Name3"
+    },
+    "inputs":{
+        "parser1":"Namespace/Inputs/Parser/Class/Name1",
+        "parser2":"Namespace/Inputs/Parser/Class/Name2",
+        "parser3":"Namespace/Inputs/Parser/Class/Name3"
+    },
+    "components":{
+        "button":{
+            "class":"Namespace/Components/Class/Name1",
+            "pattern":"(Optional)Namespace/Components/Patterns/Class/Name1",
+            "embedded":true
+        }
+    }
+}
+ */
 
 /**
  * A compiler configuration contains all the information required for a compilation task or
@@ -15,6 +46,7 @@ use Exception;
 class CompilerConfiguration
 {
     private string $exportDir = 'bin/';
+
     private string $exportLogDir = 'log/';
 
     /**
@@ -24,6 +56,7 @@ class CompilerConfiguration
      * @param string $root
      * @param string $json A path to a file containing valid json or raw json if $isFile is true
      * @param bool $isFile if true, will treat $json like a raw string instead of attempting to load it as a file
+     * @throws ReflectionException
      * @throws Exception
      */
     public function __construct(IPatternService $patterns, IInputParser $inputs, IComponentService $components, string $root, string $json, bool $isFile = true)
@@ -64,45 +97,120 @@ class CompilerConfiguration
      * @param string $json
      * @return bool
      */
-    private function _FromJson(IPatternService $patterns, IInputParser $inputs, IComponentService $components, string $root, string $json): bool
+    private function _FromJson(
+        IPatternService $patterns,
+        IInputParser $inputs,
+        IComponentService $components,
+        string $root, string $json
+    ): bool
     {
         $data = json_decode($json, true);
 
-        if ($data == null || is_bool($data))
+        if ($data == null || !is_array($data))
             return false;
 
-        // I. Settings
-        if (!isset($data['exportDir']) || !is_string($data['exportDir']))
-            return false;
+        $return = $this->_ConfigureSettings($data, $root);
+        $return = $return && $this->_ConfigureInstructions($data, $patterns);
+        $return = $return && $this->_ConfigureInputs($data, $inputs);
+        return $return && $this->_ConfigureComponents($data, $components);
+    }
 
-        $this->exportDir = $data['exportDir'];
-        if (str_starts_with($this->exportDir, './'))
-            $this->exportDir = $root . substr($this->exportDir, 1);
+    /**
+     * Configured this compiler instance with the user-inputted settings that can alter how the compiler behaves.
+     * @param array $data
+     * @param string $root
+     * @return bool
+     */
+    private function _ConfigureSettings(array $data, string $root): bool
+    {
+        // These aren't required so move on if they aren't defined
+        if (!isset($data['settings']))
+            return true;
 
-        if (!isset($data['exportLogDir']) || !is_string($data['exportLogDir']))
-            return false;
+        $settings = $data['settings'];
 
-        $this->exportLogDir = $data['exportLogDir'];
-        if (str_starts_with($this->exportLogDir, './'))
-            $this->exportLogDir = $root . substr($this->exportLogDir, 1);
+        if (!isset($settings['paths']))
+            return true;
 
-        // II. Instruction Patterns
-        if (isset($data['instructions']))
-            foreach ($data['instructions'] as $key=>$type)
-                if (!$patterns->Register($key, $type))
-                    return false;
+        $paths = $settings['paths'];
 
-        // III. Inputs
-        if (isset($data['inputs']))
-            foreach ($data['inputs'] as $name=>$type)
-                if (!$inputs->Register($name, $type))
-                    return false;
+        $this->exportDir    = $root . $paths['export'] ?? $this->exportDir;
+        $this->exportLogDir = $root . $paths['logs'] ?? $this->exportLogDir;
 
-        // IV. Components
-        if (isset($data['components']))
-            foreach ($data['components'] as $name=>$type)
-                if (!$components->Register($name, $type))
-                    return false;
+        return true;
+    }
+
+    /**
+     * Configures this compiler instance with any instruction patterns defined by the user.
+     * @param array $data
+     * @param IPatternService $patterns
+     * @return bool
+     */
+    private function _ConfigureInstructions(array $data, IPatternService $patterns): bool
+    {
+        // These aren't required so move on if they aren't defined
+        if (!isset($data['instructions']))
+            return true;
+
+        $instructions = $data['instructions'];
+
+        // For each instruction, map it to the pattern service
+        foreach ($instructions as $name=>$patternClass)
+            $patterns->Register($name, $patternClass);
+
+        return true;
+    }
+
+    /**
+     * Configures this compiler instance with any input parsers as defined by the user.
+     * @param array $data
+     * @param IInputParser $parser
+     * @return bool
+     */
+    private function _ConfigureInputs(array $data, IInputParser $parser): bool
+    {
+        // These aren't required so move on if they aren't defined
+        if (!isset($data['inputs']))
+            return true;
+
+        $inputs = $data['inputs'];
+
+        // For each input parser type, map it to the input parser
+        foreach ($inputs as $name=>$parserClass)
+            $parser->Register($name, $parserClass);
+
+        return true;
+    }
+
+    /**
+     * Configures any components that are defined by the user to be used by this compiler instance.
+     * @param array $data
+     * @param IComponentService $componentService
+     * @return bool
+     */
+    private function _ConfigureComponents(array $data, IComponentService $componentService): bool
+    {
+        // These aren't required so move on if they aren't defined
+        if (!isset($data['components']))
+            return true;
+
+        $components = $data['components'];
+
+        // For each input parser type, map it to the input parser
+        foreach ($components as $name=>$metadata)
+        {
+            if (isset($metadata['class']))
+                return false;
+
+            // Retrieve all the data associated with the component
+            $class = $metadata['class'];
+            $pattern = $metadata['pattern'] ?? false;
+            $embed = isset($metadata['embed']) && is_bool($metadata['embed']) && $metadata['embed'];
+
+            // Then register that data to the service
+            if (!$componentService->RegisterComponentMetaData($name, $class, $pattern, $embed))
+                return false;
+        }
 
         return true;
     }

@@ -2,7 +2,7 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Input;
 
-use Acidtumbleweed\Jetson\Shared\Input\IInput;
+use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 
 /**
  * The core interface for all Input Patterns, which provides Jetson users with the ability

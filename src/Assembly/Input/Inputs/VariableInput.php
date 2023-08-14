@@ -1,9 +1,9 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Shared\Input\Inputs;
+namespace Acidtumbleweed\Jetson\Assembly\Input\Inputs;
 
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
-use Acidtumbleweed\Jetson\Shared\Input\IInputDynamic;
+use Acidtumbleweed\Jetson\Assembly\Input\IInputDynamic;
 
 /**
  * A variable input retrieves the value of a variable as its own.

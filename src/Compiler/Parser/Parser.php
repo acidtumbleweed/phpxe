@@ -2,15 +2,15 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Parser;
 
+use Acidtumbleweed\Jetson\Assembly\Attributes\DynamicElementAttribute;
+use Acidtumbleweed\Jetson\Assembly\Attributes\ElementAttribute;
+use Acidtumbleweed\Jetson\Assembly\Element\ElementClosure;
+use Acidtumbleweed\Jetson\Assembly\Input\IInput;
+use Acidtumbleweed\Jetson\Assembly\Input\IInputDynamic;
+use Acidtumbleweed\Jetson\Assembly\Input\IInputStatic;
+use Acidtumbleweed\Jetson\Assembly\Input\Inputs\TextInput;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
-use Acidtumbleweed\Jetson\Shared\Attributes\DynamicElementAttribute;
-use Acidtumbleweed\Jetson\Shared\Attributes\ElementAttribute;
-use Acidtumbleweed\Jetson\Shared\Element\ElementClosure;
-use Acidtumbleweed\Jetson\Shared\Input\IInput;
-use Acidtumbleweed\Jetson\Shared\Input\IInputDynamic;
-use Acidtumbleweed\Jetson\Shared\Input\IInputStatic;
-use Acidtumbleweed\Jetson\Shared\Input\Inputs\TextInput;
 
 /**
  * The primary implementation of the IParser interface

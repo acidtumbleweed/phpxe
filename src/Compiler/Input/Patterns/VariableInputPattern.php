@@ -2,9 +2,9 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Input\Patterns;
 
+use Acidtumbleweed\Jetson\Assembly\Input\IInput;
+use Acidtumbleweed\Jetson\Assembly\Input\Inputs\VariableInput;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputPattern;
-use Acidtumbleweed\Jetson\Shared\Input\IInput;
-use Acidtumbleweed\Jetson\Shared\Input\Inputs\VariableInput;
 
 /**
  * Allows the user to reference variables on the heap for the request. This is the most common way to present

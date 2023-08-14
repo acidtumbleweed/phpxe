@@ -2,14 +2,15 @@
 
 namespace Acidtumbleweed\Jetson\Assembly;
 
+use Acidtumbleweed\Jetson\Assembly\Component\ComponentRegistry;
+use Acidtumbleweed\Jetson\Assembly\Component\IComponentRegistry;
 use Acidtumbleweed\Jetson\Assembly\Condition\IConditionMap;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionProcessor;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Stack\IProcessStack;
+use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStack;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
-use Acidtumbleweed\Jetson\Shared\Component\ComponentRegistry;
-use Acidtumbleweed\Jetson\Shared\Component\IComponentRegistry;
-use Acidtumbleweed\Jetson\Shared\Stack\IProcessStack;
-use Acidtumbleweed\Jetson\Shared\Stack\ProcessStack;
+use ReflectionException;
 
 /**
  * A package of instructions and component registry data that when packaged, can be executed
@@ -28,6 +29,8 @@ final class Assembly implements IAssemblyContext
      * @var AssemblyHeap|null
      */
     private ?AssemblyHeap $heap = null;
+
+    private string $exportRoot = '';
 
     /**
      * The primary constructor for the Assembly class requiring and array of instructions
@@ -54,14 +57,63 @@ final class Assembly implements IAssemblyContext
     }
 
     /**
+     * @inheritDoc
+     */
+    public function Stack(): IProcessStack
+    {
+        return $this->stack;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function Components(): IComponentRegistry
+    {
+        return $this->components;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function Conditions(): IConditionMap
+    {
+        return $this->heap;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function Variables(): IVariableGroup
+    {
+        return $this->heap;
+    }
+
+    /**
      * Attempts to execute and process all the instructions maintained by this assembly
      * It assumes that all of its children will return a passing result, otherwise a failure
      * status will be returned to the user.
+     * @param string $exportRoot
+     * @return InstructionResult
+     * @throws ReflectionException
+     */
+    public function Execute(string $exportRoot): InstructionResult
+    {
+        $this->exportRoot = $exportRoot;
+
+        if (!$this->components->Prime($this))
+            return InstructionResult::Fail;
+
+        return InstructionProcessor::Execute($this->instructions, $this);
+    }
+
+    /**
+     * Executes this assembly as the child of another, meaning that it will process using the same stack.
+     * @param IAssemblyContext $parent
      * @return InstructionResult
      */
-    public function Execute(): InstructionResult
+    public function ExecuteChild(IAssemblyContext $parent): InstructionResult
     {
-        return InstructionProcessor::Execute($this->instructions, $this);
+        return InstructionProcessor::Execute($this->instructions, $parent);
     }
 
     /**
@@ -137,32 +189,8 @@ final class Assembly implements IAssemblyContext
     /**
      * @inheritDoc
      */
-    function Stack(): IProcessStack
+    public function AssemblyRoot(): string
     {
-        return $this->stack;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    function Components(): IComponentRegistry
-    {
-        return $this->components;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    function Conditions(): IConditionMap
-    {
-        return $this->heap;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    function Variables(): IVariableGroup
-    {
-        return $this->heap;
+        return $this->exportRoot;
     }
 }

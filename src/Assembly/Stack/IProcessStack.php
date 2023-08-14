@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Shared\Stack;
+namespace Acidtumbleweed\Jetson\Assembly\Stack;
 
 /**
  * The core interface Stack Map classes that can push
