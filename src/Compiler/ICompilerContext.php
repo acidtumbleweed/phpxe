@@ -8,6 +8,7 @@ use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
 use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
+use Acidtumbleweed\Jetson\Compiler\Pipeline\IPipelineService;
 
 /**
  * Provides a handle to critical compiler modules to its current tasks are
@@ -20,6 +21,12 @@ interface ICompilerContext
      * @return ICompiler
      */
     function Compiler(): ICompiler;
+
+    /**
+     * A handle to this compiler's pipeline service, to gain access to the available exporters.
+     * @return IPipelineService
+     */
+    function Pipeline(): IPipelineService;
 
     /**
      * A handle to the task being processed.

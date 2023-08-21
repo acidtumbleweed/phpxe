@@ -7,6 +7,7 @@ use Acidtumbleweed\Jetson\Assembly\Component\IComponentRegistry;
 use Acidtumbleweed\Jetson\Assembly\Condition\IConditionMap;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionProcessor;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Pipeline\IAssemblyImporter;
 use Acidtumbleweed\Jetson\Assembly\Stack\IProcessStack;
 use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStack;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
@@ -22,25 +23,25 @@ final class Assembly implements IAssemblyContext
      * The stack for this assembly instance if it is being executed without a parent.
      * @var ProcessStack|null
      */
-    private ?ProcessStack $stack = null;
+    private ?ProcessStack $stack;
 
     /**
      * The heap for this assembly instance if it is being executed without a parent.
      * @var AssemblyHeap|null
      */
-    private ?AssemblyHeap $heap = null;
-
-    private string $exportRoot = '';
+    private ?AssemblyHeap $heap;
 
     /**
      * The primary constructor for the Assembly class requiring and array of instructions
      * and a component registry. Use the static load methods to create assemblies from a file
      * or from the cache.
      * @param array $instructions
+     * @param IAssemblyImporter $importer
      * @param ComponentRegistry $components
      */
     public function __construct(
         private readonly array $instructions,
+        private readonly IAssemblyImporter $importer,
         private readonly ComponentRegistry $components
     )
     {
@@ -52,8 +53,17 @@ final class Assembly implements IAssemblyContext
     {
         return new Assembly(
             $arr['instructions'],
+            $arr['importer'],
             $arr['components']
         );
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function Importer(): IAssemblyImporter
+    {
+        return $this->importer;
     }
 
     /**
@@ -92,15 +102,13 @@ final class Assembly implements IAssemblyContext
      * Attempts to execute and process all the instructions maintained by this assembly
      * It assumes that all of its children will return a passing result, otherwise a failure
      * status will be returned to the user.
-     * @param string $exportRoot
+     * @param string $assemblyRoot
      * @return InstructionResult
      * @throws ReflectionException
      */
-    public function Execute(string $exportRoot): InstructionResult
+    public function Execute(string $assemblyRoot): InstructionResult
     {
-        $this->exportRoot = $exportRoot;
-
-        if (!$this->components->Prime($this))
+        if (!$this->components->Prime($this, $assemblyRoot))
             return InstructionResult::Fail;
 
         return InstructionProcessor::Execute($this->instructions, $this);
@@ -114,83 +122,5 @@ final class Assembly implements IAssemblyContext
     public function ExecuteChild(IAssemblyContext $parent): InstructionResult
     {
         return InstructionProcessor::Execute($this->instructions, $parent);
-    }
-
-    /**
-     * Attempts to package this assembly into a serialized file so that it can be loaded
-     * and invoked from a file on the server.
-     * @param string $filename
-     * @return bool
-     */
-    public final function ExportSerialized(string $filename): bool
-    {
-        $potential = serialize($this);
-
-        if (file_put_contents($filename, $potential) !== false)
-            return true;
-
-        return false;
-    }
-
-    /**
-     * Public static helper method for loading an assembly from a file on the server that has been serialized.
-     * Returns an Assembly object or false if the file wasn't found or an error occurred.
-     * @param string $file
-     * @return Assembly|false
-     */
-    public static function ImportSerialized(string $file): Assembly|false
-    {
-        if (!file_exists($file))
-            return false;
-
-        $potential = unserialize(file_get_contents($file));
-
-        if ($potential instanceof Assembly)
-            return $potential;
-
-        return false;
-    }
-
-    /**
-     * Attempts to export this to a Php file so that it can be quickly imported.
-     * @param string $filename
-     * @return bool
-     */
-    public final function ExportPhp(string $filename): bool
-    {
-        $potential = var_export($this, true);
-
-        if ($potential == null)
-            return false;
-
-        return file_put_contents($filename, '<?php return ' . $potential . '; ?>') !== false;
-    }
-
-    /**
-     * Imports an assembly object from exported php file on the server.
-     * @param string $file
-     * @return Assembly|false
-     */
-    public static function ImportPhp(string $file): Assembly|false
-    {
-        if (!file_exists($file))
-            return false;
-
-        $data = include $file;
-
-        if ($data instanceof Assembly)
-            return $data;
-
-        unset($data);
-
-        return false;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function AssemblyRoot(): string
-    {
-        return $this->exportRoot;
     }
 }

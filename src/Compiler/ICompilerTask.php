@@ -3,6 +3,8 @@
 namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Compiler\Pipeline\IAssemblyExporter;
+use Acidtumbleweed\Jetson\Compiler\Pipeline\PipelineEntry;
 
 /**
  * The core interface for all compiler contexts, which provide
@@ -28,4 +30,10 @@ interface ICompilerTask
      * @return InstructionResult
      */
     function Tick(): InstructionResult;
+
+    /**
+     * Retrieves the exporter object specified for this task, which is used to compile assemblies.
+     * @return PipelineEntry
+     */
+    function PipelineEntry(): PipelineEntry;
 }

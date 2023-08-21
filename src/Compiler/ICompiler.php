@@ -17,7 +17,8 @@ interface ICompiler
      * Attempts to parse the provided source into an assembly object. Returns the Assembly if it
      * succeeds or false otherwise.
      * @param string $src
+     * @param string $exporter
      * @return Assembly|false
      */
-    function ParseFromSource(string $src): Assembly|false;
+    function CompileSource(string $src, string $exporter = 'serialized'): Assembly|false;
 }

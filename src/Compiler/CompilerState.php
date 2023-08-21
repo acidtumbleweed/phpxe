@@ -200,10 +200,16 @@ final class CompilerState implements ICompilerState
 
             $com->Log()->Log(Level::Critical, "Completed an assembly for this task, need to compile the components");
 
+            // This will generate an assembly for each unique component and either embed it to the assembly or export
+            // it to a file suing the compiler task's exporter.
             $this->_CompileComponents($com, $this->ComponentRegistry());
 
+            // The importer will get included with the assembly so that when it is primed, it doesn't have to be fetched.
+            // Users will still have to manually create and invoke importers to load and execute assemblies.
+            $importer = $com->Task()->PipelineEntry()->Importer();
+
             // Create and cache the assembly now that everything is packaged up
-            $this->assembly = new Assembly($this->instructions, $this->components);
+            $this->assembly = new Assembly($this->instructions, $importer, $this->components);
 
             return $com->Log()->Leave($result);
         }
@@ -840,6 +846,9 @@ final class CompilerState implements ICompilerState
             // The number of components we will be compiling
             $count = $components->Count();
 
+            // The root component export directory
+            $root = $com->Compiler()->Configuration()->ExportDirectory() . 'com/';
+
             for ($i=0; $i<$count; ++$i)
             {
                 // Keep a handle to this component's name
@@ -857,7 +866,7 @@ final class CompilerState implements ICompilerState
                     $template = $component->Template();
 
                     // Either way we will need to compile the component template first
-                    $asm = $com->Compiler()->ParseFromSource($template);
+                    $asm = $com->Compiler()->CompileSource($template);
 
                     // If it fails, we can move on but should log the error
                     if ($asm === false)
@@ -875,8 +884,6 @@ final class CompilerState implements ICompilerState
                     }
                     else
                     {
-                        $root = $com->Compiler()->Configuration()->ExportDirectory() . 'com/';
-
                         // Ensure that the root is created so that we can export our files there
                         if (!file_exists($root))
                         {
@@ -890,11 +897,11 @@ final class CompilerState implements ICompilerState
                             }
                         }
 
-                        $filename = $root . $name . '.php';
+                        $filename = $root . $name;
 
                         $com->Log()->Log(Level::Notice, "Attempting to export the component at index $i with the name $name to the file '$filename'");
 
-                        if (!$asm->ExportPhp($filename))
+                        if (!$com->Task()->PipelineEntry()->Exporter()->ExportAssembly($asm, $filename))
                             $com->Log()->Log(Level::Error, "Failed to export the component at index $i with the name $name to the file '$filename'");
                     }
                 }

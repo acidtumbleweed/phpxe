@@ -4,6 +4,7 @@ namespace Acidtumbleweed\Jetson\Assembly;
 
 use Acidtumbleweed\Jetson\Assembly\Component\IComponentRegistry;
 use Acidtumbleweed\Jetson\Assembly\Condition\IConditionMap;
+use Acidtumbleweed\Jetson\Assembly\Pipeline\IAssemblyImporter;
 use Acidtumbleweed\Jetson\Assembly\Stack\IProcessStack;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
 
@@ -14,10 +15,10 @@ use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
 interface IAssemblyContext
 {
     /**
-     * The root path that assemblies & components can be referenced upon execution.
-     * @return string
+     * Returns a handle to the assembly importer for this instance.
+     * @return IAssemblyImporter
      */
-    function AssemblyRoot(): string;
+    function Importer(): IAssemblyImporter;
 
     /**
      * Returns a handle to this assembly's stack.

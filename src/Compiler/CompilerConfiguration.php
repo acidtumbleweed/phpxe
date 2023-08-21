@@ -5,17 +5,25 @@ namespace Acidtumbleweed\Jetson\Compiler;
 use Acidtumbleweed\Jetson\Assembly\Component\IComponentService;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
+use Acidtumbleweed\Jetson\Compiler\Pipeline\Export\PhpExporter;
+use Acidtumbleweed\Jetson\Compiler\Pipeline\Export\SerializedExporter;
+use Acidtumbleweed\Jetson\Compiler\Pipeline\IPipelineService;
 use Exception;
-use ReflectionException;
 
 /**********************************************************************************************
  * EXAMPLE JSON
- ***********************************************************************************************
+ **********************************************************************************************
 {
     "settings":{
         "paths":{
             "export":"/path/to/export/",
             "logs":"/path/to/logs/"
+        }
+    },
+    "pipeline":{
+        "type":{
+            "export":"Namespace/Exporters/Class/Name1",
+            "import":"Namespace/Importers/Class/Name1"
         }
     },
     "instructions": {
@@ -50,23 +58,23 @@ class CompilerConfiguration
     private string $exportLogDir = 'log/';
 
     /**
+     * @param IPipelineService $pipelineService
      * @param IPatternService $patterns
      * @param IInputParser $inputs
      * @param IComponentService $components
      * @param string $root
      * @param string $json A path to a file containing valid json or raw json if $isFile is true
      * @param bool $isFile if true, will treat $json like a raw string instead of attempting to load it as a file
-     * @throws ReflectionException
      * @throws Exception
      */
-    public function __construct(IPatternService $patterns, IInputParser $inputs, IComponentService $components, string $root, string $json, bool $isFile = true)
+    public function __construct(IPipelineService $pipelineService, IPatternService $patterns, IInputParser $inputs, IComponentService $components, string $root, string $json, bool $isFile = true)
     {
         $potential = $isFile ? file_get_contents($json) : $json;
 
         if ($potential === false)
             throw new Exception('[FATAL] Invalid compiler configuration file or json.');
 
-        if (!$this->_FromJson($patterns, $inputs, $components, $root, $potential))
+        if (!$this->_FromJson($pipelineService, $patterns, $inputs, $components, $root, $potential))
             throw new Exception('[FATAL] Compiler configuration is invalid.');
     }
 
@@ -90,6 +98,7 @@ class CompilerConfiguration
 
     /**
      * Decodes the json and verifies any required parameters.
+     * @param IPipelineService $pipelineService
      * @param IPatternService $patterns
      * @param IInputParser $inputs
      * @param IComponentService $components
@@ -98,6 +107,7 @@ class CompilerConfiguration
      * @return bool
      */
     private function _FromJson(
+        IPipelineService $pipelineService,
         IPatternService $patterns,
         IInputParser $inputs,
         IComponentService $components,
@@ -110,6 +120,7 @@ class CompilerConfiguration
             return false;
 
         $return = $this->_ConfigureSettings($data, $root);
+        $return = $return && $this->_ConfigurePipeline($data, $pipelineService);
         $return = $return && $this->_ConfigureInstructions($data, $patterns);
         $return = $return && $this->_ConfigureInputs($data, $inputs);
         return $return && $this->_ConfigureComponents($data, $components);
@@ -136,6 +147,44 @@ class CompilerConfiguration
 
         $this->exportDir    = $root . $paths['export'] ?? $this->exportDir;
         $this->exportLogDir = $root . $paths['logs'] ?? $this->exportLogDir;
+
+        return true;
+    }
+
+    /**
+     * The pipeline defines how we can import and export assemblies.
+     * @param array $data
+     * @param IPipelineService $pipelineService
+     * @return bool
+     */
+    private function _ConfigurePipeline(array $data, IPipelineService $pipelineService): bool
+    {
+        // These are always registered by default
+        if (!($pipelineService->RegisterExporter('serialized', SerializedExporter::class)
+            && $pipelineService->RegisterExporter('php', PhpExporter::class)))
+            return false;
+
+        if (!isset($data['pipeline']))
+            return true;
+
+        $pipeline = $data['pipeline'];
+
+        if (!is_array($pipeline))
+            return false;
+
+        if (isset($pipeline['exporters']))
+        {
+            $exporters = $pipeline['exporters'];
+
+            if (!is_array($exporters))
+                return false;
+
+            foreach ($exporters as $key=>$exporterClass)
+            {
+                if (!$pipelineService->RegisterExporter($key, $exporterClass))
+                    return false;
+            }
+        }
 
         return true;
     }
@@ -195,6 +244,9 @@ class CompilerConfiguration
             return true;
 
         $components = $data['components'];
+
+        if (!is_array($components))
+            return false;
 
         // For each input parser type, map it to the input parser
         foreach ($components as $name=>$metadata)

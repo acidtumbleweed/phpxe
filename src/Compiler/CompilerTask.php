@@ -11,6 +11,9 @@ use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
 use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
 use Acidtumbleweed\Jetson\Compiler\Parser\Parser;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
+use Acidtumbleweed\Jetson\Compiler\Pipeline\IAssemblyExporter;
+use Acidtumbleweed\Jetson\Compiler\Pipeline\IPipelineService;
+use Acidtumbleweed\Jetson\Compiler\Pipeline\PipelineEntry;
 use Exception;
 use Monolog\Level;
 
@@ -39,23 +42,33 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     private CompilerState $state;
 
     /**
+     * The PipelineEntry for this compiler task.
+     * @var PipelineEntry
+     */
+    private readonly PipelineEntry $pipelineEntry;
+
+    /**
      * The primary constructor for CompilerTask objects requiring source markup and available patterns for this
      * Jetson instance.
      * @param ICompiler $compiler
+     * @param IPipelineService $pipelineService
      * @param IInputParser $inputs
      * @param IPatternService $patterns
      * @param IComponentService $components
      * @param CompileLog $log
      * @param string|null $source
+     * @param string $exporter
      */
     public function __construct(
         // TODO: Can potentially just wrap up everything into ICompiler and remove the need for ICompilerTask & ICompilerContext
         private readonly ICompiler $compiler,
+        private readonly IPipelineService $pipelineService,
         private readonly IInputParser $inputs,
         private readonly IPatternService $patterns,
         private readonly IComponentService $components,
         private readonly CompileLog $log,
         private readonly ?string $source,
+        string $pipeline = 'serialized'
     )
     {
         $log->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerTask::__construct()");
@@ -63,6 +76,11 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
             $this->parser = new Parser($source, $inputs);
             $this->stack = new ProcessStack();
             $this->state = new CompilerState();
+
+            if (!$this->pipelineService->HasPipeline($pipeline))
+                return $log->LeaveMessage(Level::Error, "Failed to find an pipeline with the key $pipeline", false);
+            else
+                $this->pipelineEntry = $this->pipelineService->GetPipeline($pipeline);
         }
         $log->Leave();
     }
@@ -118,6 +136,22 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     public function Compiler(): ICompiler
     {
         return $this->compiler;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function Pipeline(): IPipelineService
+    {
+        return $this->pipelineService;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function PipelineEntry(): PipelineEntry
+    {
+        return $this->pipelineEntry;
     }
 
     /**

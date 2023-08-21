@@ -6,19 +6,25 @@ use Acidtumbleweed\Jetson\Assembly\Assembly;
 use Acidtumbleweed\Jetson\Assembly\Component\ComponentService;
 use Acidtumbleweed\Jetson\Assembly\Component\IComponentService;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Pipeline\IAssemblyImporter;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Input\InputParser;
 use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
 use Acidtumbleweed\Jetson\Compiler\Pattern\PatternService;
+use Acidtumbleweed\Jetson\Compiler\Pipeline\IAssemblyExporter;
+use Acidtumbleweed\Jetson\Compiler\Pipeline\IPipelineService;
+use Acidtumbleweed\Jetson\Compiler\Pipeline\PipelineEntry;
 use Exception;
 use Monolog\Level;
+use ReflectionClass;
+use ReflectionException;
 
 /**
  * The Compiler is the main object used to compile Jetson markup into an assembly that
  * can later be used to execute the instructions generated from to it.
  */
-final class Compiler implements ICompiler
+final class Compiler implements ICompiler, IPipelineService
 {
     /**
      * @var CompilerConfiguration
@@ -41,6 +47,11 @@ final class Compiler implements ICompiler
     private IPatternService $patternService;
 
     /**
+     * @var PipelineEntry[]
+     */
+    private array $pipelines = [];
+
+    /**
      * The primary logging interface for this specific task.
      * @var CompileLog
      */
@@ -58,6 +69,7 @@ final class Compiler implements ICompiler
     public function __construct(string $root, string $configurationFile)
     {
         $this->configuration = new CompilerConfiguration(
+            $this,
             $this->patternService = new PatternService(),
             $this->inputParser = new InputParser(),
             $this->componentService = new ComponentService(),
@@ -81,7 +93,7 @@ final class Compiler implements ICompiler
     /**
      * @inheritDoc
      */
-    public function ParseFromSource(string $src): Assembly|false
+    public function CompileSource(string $src, string $exporter = 'serialized'): Assembly|false
     {
         $this->log->Enter(Level::Debug, 'Acidtumbleweed\Jetson\Compiler\Compiler::ParseFromSource()');
         {
@@ -90,6 +102,7 @@ final class Compiler implements ICompiler
             try
             {
                 $task = new CompilerTask(
+                    $this,
                     $this,
                     $this->inputParser,
                     $this->patternService,
@@ -132,6 +145,7 @@ final class Compiler implements ICompiler
             $this->log->Log(Level::Notice, "Compiling source markup into file: $file - length = $len");
             $this->jobs []= new CompilerJob($file,
                 new CompilerTask(
+                    $this,
                     $this,
                     $this->inputParser,
                     $this->patternService,
@@ -179,7 +193,7 @@ final class Compiler implements ICompiler
                     switch ($task->Run(false))
                     {
                         case InstructionResult::Pass:
-                            if (!$task->State()->Assembly()->ExportPhp($this->jobs[$i]->file))
+                            if (!$task->Exporter()->ExportAssembly($task->State()->Assembly(), $this->jobs[$i]->file))
                                 return $this->log->LogInstruction(Level::Error, false, "Failed to write to file {$this->jobs[$i]->file}");
                             else
                             {
@@ -200,5 +214,49 @@ final class Compiler implements ICompiler
             } while (!$progress);
         }
         return $this->log->Leave();
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function HasPipeline(string $key): bool
+    {
+        return array_key_exists($key, $this->pipelines);
+    }
+
+    /**
+     * @inheritDoc
+     * @throws ReflectionException
+     */
+    function RegisterPipeline(string $key, string $exporterClass, string $importerClass): bool
+    {
+        if ($this->HasPipeline($key))
+            return false;
+
+        $refExporter = new ReflectionClass($exporterClass);
+        $refImporter = new ReflectionClass($importerClass);
+
+        if (!($refImporter->implementsInterface(IAssemblyImporter::class) && $refExporter->implementsInterface(IAssemblyExporter::class)))
+        {
+            unset($refImporter);
+            unset($refExporter);
+
+            return false;
+        }
+
+        $this->pipelines[$key] = new PipelineEntry($refExporter->newInstance(), $refImporter->newInstance());
+
+        return true;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function GetPipeline(string $key): PipelineEntry|false
+    {
+        if (!$this->HasPipeline($key))
+            return false;
+
+        return $this->pipelines[$key];
     }
 }

@@ -59,7 +59,8 @@ interface IComponentRegistry
     /**
      * Attempts to initialize any component that isn't embedded so that they can be utilized.
      * @param IAssemblyContext $asm
+     * @param string $assemblyRoot
      * @return bool
      */
-    function Prime(IAssemblyContext $asm): bool;
+    function Prime(IAssemblyContext $asm, string $assemblyRoot): bool;
 }

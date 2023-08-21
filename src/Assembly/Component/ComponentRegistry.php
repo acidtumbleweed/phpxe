@@ -98,13 +98,13 @@ final class ComponentRegistry implements IComponentRegistry
      * @inheritDoc
      * @throws ReflectionException
      */
-    function Prime(IAssemblyContext $asm): bool
+    function Prime(IAssemblyContext $asm, string $assemblyRoot): bool
     {
-        $comRoot = $asm->AssemblyRoot() . 'com/';
+        $comRoot = $assemblyRoot . 'com/';
 
         for ($i=0; $i<$this->Count(); ++$i)
         {
-            // Typically, these should have already been covered however we won't require it
+            // Typically, these component instanced should have already been covered however we won't require it
             // in the event that we want a more lightweight file that omits these, being that they
             // could just be created at request time.
             if (!isset($this->components[$i]))
@@ -138,7 +138,7 @@ final class ComponentRegistry implements IComponentRegistry
     private function _ImportComponentAssembly(IAssemblyContext $asm, int $index, string $componentRoot, ComponentMetaData $meta): bool
     {
         // TODO: Attempt to load from the cache
-        $potential = Assembly::ImportPhp($componentRoot . $meta->GetName() . '.php');
+        $potential = $asm->Importer()->ImportAssembly($componentRoot . $meta->GetName());
         if ($potential === false)
             return false;
         $this->assemblies[$index] = $potential;
@@ -148,7 +148,7 @@ final class ComponentRegistry implements IComponentRegistry
     /**
      * @inheritDoc
      */
-    function PushComponentMetaData(ComponentMetaData $metadata): int
+    public function PushComponentMetaData(ComponentMetaData $metadata): int
     {
         $index = $this->Count();
         $this->metadata []= $metadata;
