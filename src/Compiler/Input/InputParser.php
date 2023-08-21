@@ -75,7 +75,7 @@ final class InputParser implements IInputParser
      * @inheritDoc
      * @throws ReflectionException
      */
-    function Register(string $name, string $type): bool
+    public function Register(string $name, string $type): bool
     {
         $class = new ReflectionClass($type);
 

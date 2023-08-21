@@ -3,6 +3,8 @@
 namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\Component\IComponentService;
+use Acidtumbleweed\Jetson\Assembly\Pipeline\Import\PhpImporter;
+use Acidtumbleweed\Jetson\Assembly\Pipeline\Import\SerializedImporter;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\Export\PhpExporter;
@@ -160,30 +162,28 @@ class CompilerConfiguration
     private function _ConfigurePipeline(array $data, IPipelineService $pipelineService): bool
     {
         // These are always registered by default
-        if (!($pipelineService->RegisterExporter('serialized', SerializedExporter::class)
-            && $pipelineService->RegisterExporter('php', PhpExporter::class)))
+        if (!($pipelineService->RegisterPipeline('serialized', SerializedExporter::class, SerializedImporter::class)
+            && $pipelineService->RegisterPipeline('php', PhpExporter::class, PhpImporter::class)))
             return false;
 
         if (!isset($data['pipeline']))
             return true;
 
-        $pipeline = $data['pipeline'];
+        $pipelines = $data['pipeline'];
 
-        if (!is_array($pipeline))
+        if (!is_array($pipelines))
             return false;
 
-        if (isset($pipeline['exporters']))
+        foreach ($pipelines as $key=>$pipeline)
         {
-            $exporters = $pipeline['exporters'];
-
-            if (!is_array($exporters))
+            if (!is_array($pipeline))
                 return false;
 
-            foreach ($exporters as $key=>$exporterClass)
-            {
-                if (!$pipelineService->RegisterExporter($key, $exporterClass))
-                    return false;
-            }
+            if (!(isset($pipeline['export']) && isset($pipeline['import'])))
+                return false;
+
+            if (!$pipelineService->RegisterPipeline($key, $pipeline['export'], $pipeline['import']))
+                return false;
         }
 
         return true;
