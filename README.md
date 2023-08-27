@@ -2,6 +2,7 @@
  Jetson is an open source Html parser & lightweight compiler that exports a series of instructions to an assembly that can be invoked.
 
 ## Compile an Assembly From a Source File
+The compiler breaks down the input source markup into individual instructions, packing them into an Assembly which can be later invoked.
 ```
 $compiler = new Compiler(ROOT, COMPILER_CONFIG);
 
@@ -14,11 +15,13 @@ $assembly = $compiler->CompileSource(
 (new SerializedExporter())->ExportAssembly($assembly, EXPORT_FILE);
 ```
 ## Export an Assembly
+To avoid needing to recompile the source every time it's requested, you can export an Assembly to a file to be imported later.
 ```
 // Export the assembly that was compiled
 (new SerializedExporter())->ExportAssembly($assembly, EXPORT_FILE);
 ```
 ## Load an Assembly (With APCu Caching)
+Import an assembly from a file or from a cache if available. This can reduce the request time as it will result in less imports from the disk.
 ```
 function apcuAvailable(): bool
 {
@@ -55,6 +58,7 @@ function loadAssembly(): Assembly|false
 }
 ```
 ## Execute an Assembly
+This is where all the magic happens.
 ```
 // Execute the assembly which should generate a response to the client
 $assembly->Execute(ASSEMBLY_ROOT);
