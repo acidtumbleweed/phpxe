@@ -46,7 +46,7 @@ final class HtmlInstruction implements IInstruction
      * @inheritDoc
      * @throws Exception
      */
-    function Process(IAssemblyContext $asm): InstructionResult
+    public function Process(IAssemblyContext $asm): InstructionResult
     {
         // If there are no dynamic inputs, this is all pure html
         if (count($this->inputs) == 0)
@@ -106,7 +106,7 @@ final class HtmlInstruction implements IInstruction
      * @param string $text
      * @return void
      */
-    function AppendText(string $text): void
+    public function AppendText(string $text): void
     {
         $this->html .= $text;
     }
@@ -120,7 +120,7 @@ final class HtmlInstruction implements IInstruction
      * @return void
      * @throws Exception
      */
-    function AppendParsedElement(IInput $nameInput, array $attributes, array $dynamicAttributes, ElementClosure $closure): void
+    public function AppendParsedElement(IInput $nameInput, array $attributes, array $dynamicAttributes, ElementClosure $closure): void
     {
         $this->html .= '<';
 

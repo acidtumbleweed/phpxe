@@ -14,6 +14,16 @@ final class ComponentMetaData
         private readonly bool $embedded = false
     ) {}
 
+    public static function __set_state($arr)
+    {
+        return new ComponentMetaData(
+            $arr['name'],
+            $arr['class'],
+            $arr['pattern'],
+            $arr['embedded'],
+        );
+    }
+
     /**
      * Returns the unique name that is used to identify a component in markup.
      * @return string

@@ -1,6 +1,9 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Assembly\Component;
+namespace Acidtumbleweed\Jetson\Compiler\Component;
+
+use Acidtumbleweed\Jetson\Assembly\Component\ComponentMetaData;
+use Acidtumbleweed\Jetson\Assembly\Component\IComponentService;
 
 /**
  * The component service is used by the compiler to

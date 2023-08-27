@@ -21,6 +21,11 @@ final class InputInstruction implements IInstruction
         private readonly IInput $input
     ) {}
 
+    public static function __set_state($arr)
+    {
+        return new InputInstruction($arr['input']);
+    }
+
     /**
      * @inheritDoc
      * @throws Exception

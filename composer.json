@@ -1,6 +1,6 @@
 {
     "name": "acidtumbleweed/jetson",
-    "description": "Jetson is a web framework that compiles your markup written in HTML to a custom assembly format that can later be executed on the server to provide a response to the client.",
+    "description": "Jetson is an open source Html parser & lightweight compiler that exports a series of instructions to an assembly that can be invoked.",
     "type": "library",
     "license": "MIT",
     "autoload": {
