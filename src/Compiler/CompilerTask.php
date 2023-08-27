@@ -57,7 +57,7 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
      * @param IComponentService $components
      * @param CompileLog $log
      * @param string|null $source
-     * @param string $exporter
+     * @param string $pipeline
      */
     public function __construct(
         // TODO: Can potentially just wrap up everything into ICompiler and remove the need for ICompilerTask & ICompilerContext

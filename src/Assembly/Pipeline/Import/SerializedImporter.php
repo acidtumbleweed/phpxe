@@ -15,7 +15,7 @@ final class SerializedImporter implements IAssemblyImporter
      */
     public function ImportAssembly(string $filePath): Assembly|false
     {
-        $filePath .= '.jet';
+        $filePath .= '.jam';
 
         if (!file_exists($filePath))
             return false;

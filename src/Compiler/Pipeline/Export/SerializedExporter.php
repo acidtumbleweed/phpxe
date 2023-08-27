@@ -15,7 +15,7 @@ final class SerializedExporter implements IAssemblyExporter
      */
     function ExportAssembly(Assembly $asm, string $filePath): bool
     {
-        $filePath .= '.jet';
+        $filePath .= '.jam';
 
         $potential = serialize($this);
 

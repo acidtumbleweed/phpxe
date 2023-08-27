@@ -77,7 +77,7 @@ final class Compiler implements ICompiler, IPipelineService
             $configurationFile
         );
 
-        $this->log = new CompileLog($this->configuration->ExportLogDirectory() . 'last.log');
+        $this->log = new CompileLog($this->configuration->ExportLogDirectory() . date('m-d-Y_hia') . '.log');
 
         $this->log->Log(Level::Alert, "Welcome to Jetson, prepare to take flight.");
     }
@@ -193,7 +193,7 @@ final class Compiler implements ICompiler, IPipelineService
                     switch ($task->Run(false))
                     {
                         case InstructionResult::Pass:
-                            if (!$task->Exporter()->ExportAssembly($task->State()->Assembly(), $this->jobs[$i]->file))
+                            if (!$task->PipelineEntry()->Exporter()->ExportAssembly($task->State()->Assembly(), $this->jobs[$i]->file))
                                 return $this->log->LogInstruction(Level::Error, false, "Failed to write to file {$this->jobs[$i]->file}");
                             else
                             {
@@ -245,6 +245,9 @@ final class Compiler implements ICompiler, IPipelineService
         }
 
         $this->pipelines[$key] = new PipelineEntry($refExporter->newInstance(), $refImporter->newInstance());
+
+        unset($refImporter);
+        unset($refExporter);
 
         return true;
     }

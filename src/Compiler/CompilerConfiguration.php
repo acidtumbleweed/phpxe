@@ -13,8 +13,8 @@ use Acidtumbleweed\Jetson\Compiler\Pipeline\IPipelineService;
 use Exception;
 
 /**********************************************************************************************
- * EXAMPLE JSON
- **********************************************************************************************
+* EXAMPLE JSON
+***********************************************************************************************
 {
     "settings":{
         "paths":{
@@ -46,14 +46,14 @@ use Exception;
         }
     }
 }
- */
+*/
 
 /**
  * A compiler configuration contains all the information required for a compilation task or
  * series of compilation jobs. This is how users can plug in their own patterns for instructions, inputs as
  * well as the components available to this Jetson instance.
  */
-class CompilerConfiguration
+final class CompilerConfiguration
 {
     private string $exportDir = 'bin/';
 
