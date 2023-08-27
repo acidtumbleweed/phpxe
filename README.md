@@ -1,7 +1,7 @@
 # Jetson
  Jetson is an open source Html parser & lightweight compiler that exports a series of instructions to an assembly that can be invoked.
 
-# Compile an Assembly From a Source File
+## Compile an Assembly From a Source File
 ```
 $compiler = new Compiler(ROOT, COMPILER_CONFIG);
 
@@ -12,4 +12,50 @@ $assembly = $compiler->CompileSource(
 
 // Export the assembly that was compiled
 (new SerializedExporter())->ExportAssembly($assembly, EXPORT_FILE);
+```
+## Export an Assembly
+```
+// Export the assembly that was compiled
+(new SerializedExporter())->ExportAssembly($assembly, EXPORT_FILE);
+```
+## Load an Assembly (With APCu Caching)
+```
+function apcuAvailable(): bool
+{
+    return function_exists('apcu_enabled') && apcu_enabled();
+}
+
+function loadAssembly(): Assembly|false
+{
+    $apcuAvailable = apcuAvailable();
+
+    // We can only attempt to load the assembly from the cache if the id exists
+    if ($apcuAvailable && apcu_exists(CACHE_ID))
+    {
+        $assembly = apcu_fetch(CACHE_ID);
+    }
+
+    // if the cache failed to hit, manually load it and then attempt to cache it
+    if (!(isset($assembly) && ($assembly instanceof Assembly)))
+    {
+        $assembly = (new SerializedImporter())->ImportAssembly(EXPORT_FILE);
+
+        // This can fail for whatever reason so it should be accounted for
+        if ($assembly === false)
+            return false;
+
+        if ($apcuAvailable)
+        {
+            if (apcu_store(CACHE_ID, $assembly) !== true)
+                echo '<h3 style="color: red">CACHE STORAGE FAILED!</h3>';
+        }
+    }
+
+    return $assembly;
+}
+```
+## Execute an Assembly
+```
+// Execute the assembly which should generate a response to the client
+$assembly->Execute(ASSEMBLY_ROOT);
 ```
