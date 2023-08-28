@@ -3,6 +3,8 @@
 namespace Acidtumbleweed\Jetson\Assembly\Input;
 
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
+use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StringVariable;
 use Exception;
 
 /**
@@ -19,21 +21,23 @@ final class InputFetcher
     public static function StaticOrHandle(IInput $input): string
     {
         if ($input instanceof IInputStatic)
-            return $input->GetStatic();
+            $variable = $input->GetStatic();
         elseif ($input instanceof IInputDynamic)
-            return $input->GetHandle();
+            $variable = $input->GetHandle();
+        else
+            throw new Exception('[FATAL] Invalid input type detected. Must be either an IInputStatic or IInputDynamic.');
 
-        throw new Exception('[FATAL] Invalid input type detected. Must be either an IInputStatic or IInputDynamic.');
+        return ($variable instanceof StringVariable) ? $variable->GetValue() : strval($variable->GetValue());
     }
 
     /**
      * Fetches the real value for an input and returns the contents.
      * @param IAssemblyContext $context
      * @param IInput $input
-     * @return string|false
+     * @return IVariable|string|false
      * @throws Exception
      */
-    public static function Fetch(IAssemblyContext $context, IInput $input): string|false
+    public static function Fetch(IAssemblyContext $context, IInput $input): IVariable|string|false
     {
         if ($input instanceof IInputStatic)
             return $input->GetStatic();

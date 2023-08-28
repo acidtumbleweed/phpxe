@@ -3,37 +3,30 @@
 namespace Acidtumbleweed\Jetson\Assembly\Input\Inputs;
 
 use Acidtumbleweed\Jetson\Assembly\Input\IInputStatic;
+use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
 
 /**
  * Text input is the most basic and common type, a simple static string.
  */
-final class TextInput implements IInputStatic
+final class GenericVariableInput implements IInputStatic
 {
     /**
-     * @param string|null $text The text value representing this input.
+     * @param IVariable $variable The variable represented by this static input.
      */
     public function __construct(
-        private readonly ?string $text = null
+        private readonly IVariable $variable
     ) {}
 
     public static function __set_state(array $arr): object
     {
-        return new TextInput($arr['text']);
+        return new GenericVariableInput($arr['variable']);
     }
 
     /**
      * @inheritDoc
      */
-    function IsValid(): bool
+    function GetStatic(): IVariable
     {
-        return !empty($this->text);
-    }
-
-    /**
-     * @inheritDoc
-     */
-    function GetStatic(): string
-    {
-        return $this->text;
+        return $this->variable;
     }
 }

@@ -3,7 +3,6 @@
 namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns;
 
 use Acidtumbleweed\Jetson\Assembly\Element\ElementClosure;
-use Acidtumbleweed\Jetson\Assembly\Input\IInputStatic;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\VariableGroupInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
@@ -17,14 +16,14 @@ use Monolog\Level;
  *
  * Pattern Usage:
  * - Assuming a variable has been defined, its value can be displayed like this
- *  <var_group path="path.to.another.nexted.group">
+ *  <vars path="path.to.another.nexted.group">
  *      <var name="MyVariable" />
- *  </var_group>
+ *  </vars>
  *
- *  <var_group path="top.level">
- *      <var_group path="bottom.level">
+ *  <vars path="top.level">
+ *      <vars path="bottom.level">
  *          <var name="BottomLevelVar" />
- *      </var_group>
+ *      </vars>
  *
  *      <p>
  *          Nesting allows you to control the usage of groups.
@@ -69,9 +68,6 @@ final class VariableGroupPattern implements IPattern
                 return $com->Log()->LeaveMessage(Level::Error, "Exactly (and only) one value may be authored for element - {$element->Name()}", false);
 
             $pathInput = $values[0];
-
-            if (!$pathInput instanceof IInputStatic)
-                return $com->Log()->LeaveMessage(Level::Error, "Only static attribute values are supported for element - {$element->Name()}", false);
         }
         return $com->Log()->Leave(
             new VariableGroupInstruction($pathInput)

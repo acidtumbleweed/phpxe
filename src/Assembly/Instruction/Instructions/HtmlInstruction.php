@@ -12,6 +12,8 @@ use Acidtumbleweed\Jetson\Assembly\Input\IInputStatic;
 use Acidtumbleweed\Jetson\Assembly\Input\InputFetcher;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StringVariable;
 use Exception;
 
 /**
@@ -75,6 +77,13 @@ final class HtmlInstruction implements IInstruction
 
                 if ($result === false)
                     return InstructionResult::Fail;
+                elseif ($result instanceof IVariable)
+                {
+                    if (!$result->HasValue())
+                        return InstructionResult::Fail;
+
+                    $result = ($result instanceof StringVariable) ? $result->GetValue() : strval($result->GetValue());
+                }
 
                 // First, render any leading html
                 if ($start > 0)

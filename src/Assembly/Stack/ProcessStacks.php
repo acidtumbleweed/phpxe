@@ -22,4 +22,9 @@ enum ProcessStacks: int
      * IVariableGroup
      */
     case VariableGroup = 2;
+
+    /**
+     * ICollection
+     */
+    case Collection = 3;
 }

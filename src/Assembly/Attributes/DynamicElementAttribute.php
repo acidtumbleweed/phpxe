@@ -18,4 +18,9 @@ final class DynamicElementAttribute
         public readonly IInput $name,
         public readonly ElementAttribute $attribute
     ) {}
+
+    public static function __set_state(array $arr): object
+    {
+        return new DynamicElementAttribute($arr['name'], $arr['attribute']);
+    }
 }

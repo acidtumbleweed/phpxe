@@ -17,6 +17,11 @@ final class ElementAttribute
         private readonly array|bool $value
     ) {}
 
+    public static function __set_state(array $arr): object
+    {
+        return new ElementAttribute($arr['value']);
+    }
+
     /**
      * Retrieves this attribute's value input array or true if it is only defined.
      * @return IInput[]|true

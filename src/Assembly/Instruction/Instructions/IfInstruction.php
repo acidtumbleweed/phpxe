@@ -7,6 +7,9 @@ use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 use Acidtumbleweed\Jetson\Assembly\Input\InputFetcher;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionArray;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\IntVariable;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StringVariable;
 use Exception;
 
 /**
@@ -45,6 +48,9 @@ final class IfInstruction extends InstructionArray
 
         if ($value === false)
             return InstructionResult::Fail;
+
+        if ($value instanceof IVariable)
+            $value = ($value instanceof StringVariable) ? $value->GetValue() : strval($value->GetValue());
 
         // If a condition doesn't evaluate to true, that isn't an error
         // However, this instruction only processes its children if it does.

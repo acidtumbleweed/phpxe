@@ -3,6 +3,7 @@
 namespace Acidtumbleweed\Jetson\Compiler\Pattern;
 
 use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\ChildrenPattern;
+use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\ForEachPattern;
 use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\IfPattern;
 use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\VariableGroupPattern;
 use ReflectionClass;
@@ -42,7 +43,8 @@ final class PatternService implements IPatternService
         // These are all the reserved keywords for jetson usage
         $this->patterns['if'] = new IfPattern();
         $this->patterns['children'] = new ChildrenPattern();
-        $this->patterns['var_group'] = new VariableGroupPattern();
+        $this->patterns['vars'] = new VariableGroupPattern();
+        $this->patterns['foreach'] = new ForEachPattern();
     }
 
     /**

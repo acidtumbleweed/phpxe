@@ -3,7 +3,8 @@
 namespace Acidtumbleweed\Jetson\Compiler\Input;
 
 use Acidtumbleweed\Jetson\Assembly\Input\IInput;
-use Acidtumbleweed\Jetson\Compiler\Input\Patterns\VariableInputPattern;
+use Acidtumbleweed\Jetson\Compiler\Input\Patterns\CollectionItemInputPattern;
+use Acidtumbleweed\Jetson\Compiler\Input\Patterns\NamedVariableInputPattern;
 use Exception;
 use ReflectionClass;
 use ReflectionException;
@@ -107,10 +108,10 @@ final class InputParser implements IInputParser
     private function _RegisterCorePatterns(): bool
     {
         // Reserved for variables
-        return $this->Register('{}', VariableInputPattern::class)
+        return $this->Register('{}', CollectionItemInputPattern::class)
         // Reserved for iterators
-            && $this->Register('()', VariableInputPattern::class)
+            && $this->Register('()', NamedVariableInputPattern::class)
         // Reserved for tables
-            && $this->Register('[]', VariableInputPattern::class);
+            && $this->Register('[]', NamedVariableInputPattern::class);
     }
 }

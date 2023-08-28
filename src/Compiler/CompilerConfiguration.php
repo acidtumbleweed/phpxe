@@ -90,6 +90,15 @@ final class CompilerConfiguration
     }
 
     /**
+     * Returns the path for the compiler export component directory, where all component assemblies will be built.
+     * @return string
+     */
+    public final function ExportComponentDirectory(): string
+    {
+        return $this->exportDir . 'com/';
+    }
+
+    /**
      * Returns the path for the compiler export log directory, where the user can reference historical compilation data.
      * @return string
      */

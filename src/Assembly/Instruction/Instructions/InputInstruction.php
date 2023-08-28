@@ -7,6 +7,8 @@ use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 use Acidtumbleweed\Jetson\Assembly\Input\InputFetcher;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StringVariable;
 use Exception;
 
 /**
@@ -32,12 +34,14 @@ final class InputInstruction implements IInstruction
      */
     function Process(IAssemblyContext $asm): InstructionResult
     {
-        $potential = InputFetcher::Fetch($asm, $this->input);
+        $input = InputFetcher::Fetch($asm, $this->input);
 
-        if ($potential === false)
+        if ($input === false)
             return InstructionResult::Fail;
+        elseif ($input instanceof IVariable)
+            $input = ($input instanceof StringVariable) ? $input->GetValue() : strval($input->GetValue());
 
-        echo $potential;
+        echo $input;
 
         return InstructionResult::Pass;
     }

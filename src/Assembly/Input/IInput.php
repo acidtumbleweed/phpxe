@@ -11,9 +11,5 @@ namespace Acidtumbleweed\Jetson\Assembly\Input;
  */
 interface IInput
 {
-    /**
-     * Checks to see if the underlying value is valid.
-     * @return bool
-     */
-    function IsValid(): bool;
+    /*  Used strictly for enforcing types  */
 }

@@ -2,6 +2,7 @@
 
 namespace Acidtumbleweed\Jetson\Assembly;
 
+use Acidtumbleweed\Jetson\Assembly\Collection\ICollectionRegistry;
 use Acidtumbleweed\Jetson\Assembly\Component\IComponentRegistry;
 use Acidtumbleweed\Jetson\Assembly\Condition\IConditionMap;
 use Acidtumbleweed\Jetson\Assembly\Pipeline\IAssemblyImporter;
@@ -43,4 +44,10 @@ interface IAssemblyContext
      * @return IVariableGroup
      */
     function Variables(): IVariableGroup;
+
+    /**
+     * Returns a handle to the assembly's collection registry.
+     * @return ICollectionRegistry
+     */
+    function Collections(): ICollectionRegistry;
 }

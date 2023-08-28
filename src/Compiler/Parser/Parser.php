@@ -8,9 +8,11 @@ use Acidtumbleweed\Jetson\Assembly\Element\ElementClosure;
 use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 use Acidtumbleweed\Jetson\Assembly\Input\IInputDynamic;
 use Acidtumbleweed\Jetson\Assembly\Input\IInputStatic;
-use Acidtumbleweed\Jetson\Assembly\Input\Inputs\TextInput;
+use Acidtumbleweed\Jetson\Assembly\Input\Inputs\GenericVariableInput;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StringVariable;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
+use Acidtumbleweed\Jetson\Compiler\Variable\VariableGuesser;
 
 /**
  * The primary implementation of the IParser interface
@@ -378,7 +380,7 @@ final class Parser implements IParser
         // If it's not, return the source as static text and assume that's what it was meant for
         // otherwise the included markup should indicate a bug with the input pattern not being defined
         if ($potential === false)
-            return new TextInput($source);
+            return new GenericVariableInput(VariableGuesser::Create($source));
 
         return $potential;
     }

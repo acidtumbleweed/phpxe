@@ -3,6 +3,7 @@
 namespace Acidtumbleweed\Jetson\Assembly\Input;
 
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
+use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
 
 /**
  * Dynamic inputs require a query into the Input Context to retrieve specific data
@@ -12,14 +13,14 @@ interface IInputDynamic extends IInput
 {
     /**
      * The handle represents the unique "thing" being requested by this dynamic input.
-     * @return string
+     * @return IVariable
      */
-    function GetHandle(): string;
+    function GetHandle(): IVariable;
 
     /**
      * Returns the value for this input (queried through the input context) or false if an error occurs.
      * @param IAssemblyContext $asm
-     * @return string|false
+     * @return IVariable|false
      */
-    function GetValue(IAssemblyContext $asm): string|false;
+    function GetValue(IAssemblyContext $asm): IVariable|false;
 }

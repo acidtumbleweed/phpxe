@@ -40,7 +40,7 @@ interface IPattern
     /**
      * @param ParsedElement $element
      * @param ICompilerContext $com
-     * @return bool
+     * @return IInstruction|bool
      */
-    function OnEndParse(ParsedElement $element, ICompilerContext $com): bool;
+    function OnEndParse(ParsedElement $element, ICompilerContext $com): IInstruction|bool;
 }

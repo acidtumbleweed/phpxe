@@ -8,7 +8,9 @@ use Acidtumbleweed\Jetson\Assembly\Input\InputFetcher;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
+use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StringVariable;
 use Exception;
 
 /**
@@ -36,6 +38,8 @@ final class VariableGroupInstruction implements IInstruction
 
         if ($path === false)
             return InstructionResult::Fail;
+        elseif ($path instanceof IVariable)
+            $path = ($path instanceof StringVariable) ? $path->GetValue() : strval($path->GetValue());
 
         $tokens = preg_split('/', $path);
 

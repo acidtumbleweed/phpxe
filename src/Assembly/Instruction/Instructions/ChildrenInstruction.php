@@ -9,6 +9,7 @@ use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstructionArray;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\IntVariable;
 use Exception;
 
 /**
@@ -36,15 +37,15 @@ final class ChildrenInstruction implements IInstruction
     {
         $value = InputFetcher::Fetch($asm, $this->level);
 
-        if ($value === false || !is_numeric($value))
-            return InstructionResult::Fail;
+        if ($value instanceof IntVariable && $value->HasValue())
+        {
+            $array = $asm->Stack()->PeekLevel(ProcessStacks::Array->value, $value->GetValue());
 
-        $level = intval($value);
+            if ($array instanceof IInstructionArray)
+                return $array->ProcessChildren($asm);
 
-        $array = $asm->Stack()->PeekLevel(ProcessStacks::Array->value, $level);
-
-        if ($array instanceof IInstructionArray)
-            return $array->ProcessChildren($asm);
+            return InstructionResult::Pass;
+        }
 
         return InstructionResult::Fail;
     }

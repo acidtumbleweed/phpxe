@@ -29,6 +29,12 @@ final class ComponentRegistry implements IComponentRegistry
      */
     private array $assemblies = [];
 
+    /**
+     * A runtime variable that determines if this registry has been primed or not.
+     * @var bool
+     */
+    private bool $primed = false;
+
     public static function __set_state(array $data): object
     {
         $registry = new ComponentRegistry();
@@ -98,8 +104,11 @@ final class ComponentRegistry implements IComponentRegistry
      * @inheritDoc
      * @throws ReflectionException
      */
-    function Prime(IAssemblyContext $asm, string $assemblyRoot): bool
+    public function Prime(IAssemblyContext $asm, string $assemblyRoot): bool
     {
+        if ($this->primed)
+            return true;
+
         $comRoot = $assemblyRoot . 'com/';
 
         for ($i=0; $i<$this->Count(); ++$i)
@@ -123,6 +132,8 @@ final class ComponentRegistry implements IComponentRegistry
                     return false;
             }
         }
+
+        $this->primed = true;
 
         return true;
     }

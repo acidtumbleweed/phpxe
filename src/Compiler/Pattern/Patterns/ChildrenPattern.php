@@ -3,10 +3,12 @@
 namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns;
 
 use Acidtumbleweed\Jetson\Assembly\Element\ElementClosure;
+use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 use Acidtumbleweed\Jetson\Assembly\Input\IInputStatic;
-use Acidtumbleweed\Jetson\Assembly\Input\Inputs\TextInput;
+use Acidtumbleweed\Jetson\Assembly\Input\Inputs\GenericVariableInput;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\ChildrenInstruction;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\IntVariable;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
@@ -71,14 +73,14 @@ final class ChildrenPattern implements IPattern
 
                 $levelInput = $values[0];
 
-                if (!$levelInput instanceof IInputStatic)
-                    return $com->Log()->LeaveMessage(Level::Error, "Only static attribute values are supported for element - {$element->Name()}", false);
+                if (!$levelInput instanceof IInput)
+                    return $com->Log()->LeaveMessage(Level::Error, "Invalid input type detected for element - {$element->Name()}", false);
             }
             else
             {
                 $com->Log()->Log(Level::Debug, "No 'level' attribute authored for this children element, ignoring");
 
-                $levelInput = new TextInput('0');
+                $levelInput = new GenericVariableInput(new IntVariable(0));
             }
         }
         return $com->Log()->Leave(

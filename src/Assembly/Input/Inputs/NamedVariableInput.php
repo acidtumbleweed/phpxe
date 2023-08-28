@@ -4,6 +4,9 @@ namespace Acidtumbleweed\Jetson\Assembly\Input\Inputs;
 
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Input\IInputDynamic;
+use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\IntVariable;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StringVariable;
 
 /**
  * A variable input retrieves the value of a variable as its own.
@@ -25,46 +28,38 @@ use Acidtumbleweed\Jetson\Assembly\Input\IInputDynamic;
  *      You can also just display them like so.
  *  </:col_type:>
  */
-final class VariableInput implements IInputDynamic
+final class NamedVariableInput implements IInputDynamic
 {
     /**
-     * @param string $variable The name of the variable to reference.
+     * @param IntVariable|StringVariable $handle
      */
     public function __construct(
-        private readonly string $variable
+        private readonly IntVariable|StringVariable $handle
     ) {}
 
     public static function __set_state(array $arr): object
     {
-        return new VariableInput($arr['variable']);
+        return new NamedVariableInput($arr['handle']);
     }
 
     /**
      * @inheritDoc
      */
-    function IsValid(): bool
+    public function GetHandle(): IVariable
     {
-        return !empty($this->text);
+        return $this->handle;
     }
 
     /**
      * @inheritDoc
      */
-    function GetValue(IAssemblyContext $asm): string|false
+    public function GetValue(IAssemblyContext $asm): IVariable|false
     {
-        $var = $asm->Variables()->GetVariable($this->variable);
+        $var = $asm->Variables()->GetVariable($this->handle->GetValue());
 
         if ($var === false)
             return false;
 
         return strval($var);
-    }
-
-    /**
-     * @inheritDoc
-     */
-    function GetHandle(): string
-    {
-        return $this->variable;
     }
 }

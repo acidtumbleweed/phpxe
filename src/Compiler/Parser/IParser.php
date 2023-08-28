@@ -122,7 +122,7 @@ interface IParser
 
     /**
      * Attempts to create an IInput from the input string source. If an input pattern isn't found, this should
-     * return the input string as a TextInput.
+     * return the input string as a GenericVariableInput.
      * @param string $source
      * @return IInput|false
      */

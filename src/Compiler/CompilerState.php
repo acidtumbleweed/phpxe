@@ -701,8 +701,12 @@ final class CompilerState implements ICompilerState
 
                 $pattern = $this->componentPatterns[$name];
 
-                if (!$pattern->OnEndParse($element, $com))
+                $result = $pattern->OnEndParse($element, $com);
+
+                if ($result === false)
                     return $com->Log()->LeaveMessage(Level::Error, "OnEndParse failed for the pattern on a component with the name - $name", false);
+                elseif ($result instanceof IInstruction)
+                    $this->_AddInstruction($result, $com);
 
                 $popped = $com->Stack()->Pop(ProcessStacks::Pattern->value);
 
@@ -811,8 +815,12 @@ final class CompilerState implements ICompilerState
             if (!$entry instanceof PatternStackEntry)
                 return $com->Log()->LeaveMessage(Level::Error, "Invalid PatternStackEntry found", false);
 
-            if (!$entry->pattern->OnEndParse($element, $com))
+            $result = $entry->pattern->OnEndParse($element, $com);
+
+            if ($result === false)
                 return $com->Log()->LeaveMessage(Level::Error, "Failed to invoke OnEndParse() for the pattern - {$element->Name()}", false);
+            elseif ($result instanceof IInstruction)
+                $this->_AddInstruction($result, $com);
 
             // Pop the pattern from the stack
             if ($com->Stack()->Pop(ProcessStacks::Pattern->value) === false)
@@ -847,7 +855,7 @@ final class CompilerState implements ICompilerState
             $count = $components->Count();
 
             // The root component export directory
-            $root = $com->Compiler()->Configuration()->ExportDirectory() . 'com/';
+            $root = $com->Compiler()->Configuration()->ExportComponentDirectory();
 
             for ($i=0; $i<$count; ++$i)
             {
