@@ -1,6 +1,8 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Assembly\Component;
+namespace Acidtumbleweed\Jetson\Compiler\Component;
+
+use Acidtumbleweed\Jetson\Assembly\Component\ComponentMetaData;
 
 /**
  * The core interface of the Component Service, a global service
@@ -10,6 +12,7 @@ namespace Acidtumbleweed\Jetson\Assembly\Component;
  */
 interface IComponentService
 {
+
     /**
      * Checks to see if the component with the specified name is registered to this service.
      * @param string $name
@@ -35,4 +38,25 @@ interface IComponentService
      * @return bool
      */
     function RegisterComponentMetaData(string $name, string $class, string|false $pattern = false, bool $embed = false): bool;
+
+    /**
+     * Attempts to instantiate an IComponentSource of the provided type so that it may be used
+     * to load component markup.
+     * @param string $componentSourceClass
+     * @return bool
+     */
+    function RegisterComponentSource(string $componentSourceClass): bool;
+
+    /**
+     * Attempts to retrieve the primary interface for retrieving component source markup.
+     * @return IComponentSource
+     */
+    function GetComponentSource(): IComponentSource;
+
+    /**
+     * Attempts to retrieve the source markup for the component with the given name.
+     * @param string $name
+     * @return string|false
+     */
+    function GetComponentSourceMarkup(string $name): string|false;
 }

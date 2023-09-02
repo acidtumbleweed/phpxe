@@ -2,9 +2,11 @@
 
 namespace Acidtumbleweed\Jetson\Compiler;
 
-use Acidtumbleweed\Jetson\Assembly\Component\IComponentService;
 use Acidtumbleweed\Jetson\Assembly\Pipeline\Import\PhpImporter;
 use Acidtumbleweed\Jetson\Assembly\Pipeline\Import\SerializedImporter;
+use Acidtumbleweed\Jetson\Compiler\Component\IComponentService;
+use Acidtumbleweed\Jetson\Compiler\Component\IComponentSource;
+use Acidtumbleweed\Jetson\Compiler\Component\Source\DefaultComponentSource;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\Export\PhpExporter;
@@ -20,6 +22,9 @@ use Exception;
         "paths":{
             "export":"/path/to/export/",
             "logs":"/path/to/logs/"
+        },
+        "components":{
+            "source":"Namespace/ComponentSource/ClassName"
         }
     },
     "pipeline":{
@@ -130,7 +135,7 @@ final class CompilerConfiguration
         if ($data == null || !is_array($data))
             return false;
 
-        $return = $this->_ConfigureSettings($data, $root);
+        $return = $this->_ConfigureSettings($data, $root, $components);
         $return = $return && $this->_ConfigurePipeline($data, $pipelineService);
         $return = $return && $this->_ConfigureInstructions($data, $patterns);
         $return = $return && $this->_ConfigureInputs($data, $inputs);
@@ -141,9 +146,10 @@ final class CompilerConfiguration
      * Configured this compiler instance with the user-inputted settings that can alter how the compiler behaves.
      * @param array $data
      * @param string $root
+     * @param IComponentService $componentSource
      * @return bool
      */
-    private function _ConfigureSettings(array $data, string $root): bool
+    private function _ConfigureSettings(array $data, string $root, IComponentService $componentSource): bool
     {
         // These aren't required so move on if they aren't defined
         if (!isset($data['settings']))
@@ -151,13 +157,28 @@ final class CompilerConfiguration
 
         $settings = $data['settings'];
 
-        if (!isset($settings['paths']))
-            return true;
+        if (isset($settings['paths']))
+        {
+            $paths = $settings['paths'];
 
-        $paths = $settings['paths'];
+            $this->exportDir = $root . $paths['export'] ?? $this->exportDir;
+            $this->exportLogDir = $root . $paths['logs'] ?? $this->exportLogDir;
+        }
 
-        $this->exportDir    = $root . $paths['export'] ?? $this->exportDir;
-        $this->exportLogDir = $root . $paths['logs'] ?? $this->exportLogDir;
+        if (isset($settings['components']))
+        {
+            $components = $settings['components'];
+
+            if (isset($components['source']))
+                if (!$componentSource->RegisterComponentSource($components['source']))
+                    return false;
+        }
+        else
+        {
+            // If there
+            if (!$componentSource->RegisterComponentSource(DefaultComponentSource::class))
+                return false;
+        }
 
         return true;
     }

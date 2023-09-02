@@ -2,16 +2,15 @@
 
 namespace Acidtumbleweed\Jetson\Compiler;
 
-use Acidtumbleweed\Jetson\Assembly\Component\IComponentService;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Stack\IProcessStack;
 use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStack;
+use Acidtumbleweed\Jetson\Compiler\Component\IComponentService;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
 use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
 use Acidtumbleweed\Jetson\Compiler\Parser\Parser;
 use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
-use Acidtumbleweed\Jetson\Compiler\Pipeline\IAssemblyExporter;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\IPipelineService;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\PipelineEntry;
 use Exception;

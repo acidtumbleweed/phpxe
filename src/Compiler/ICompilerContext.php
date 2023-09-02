@@ -2,8 +2,8 @@
 
 namespace Acidtumbleweed\Jetson\Compiler;
 
-use Acidtumbleweed\Jetson\Assembly\Component\IComponentService;
 use Acidtumbleweed\Jetson\Assembly\Stack\IProcessStack;
+use Acidtumbleweed\Jetson\Compiler\Component\IComponentService;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
 use Acidtumbleweed\Jetson\Compiler\Parser\IParser;

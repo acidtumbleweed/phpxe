@@ -202,7 +202,8 @@ final class CompilerState implements ICompilerState
 
             // This will generate an assembly for each unique component and either embed it to the assembly or export
             // it to a file suing the compiler task's exporter.
-            $this->_CompileComponents($com, $this->ComponentRegistry());
+            if (!$this->_CompileComponents($com, $this->ComponentRegistry()))
+                return $com->Log()->LeaveMessage(Level::Debug, "Failed to compile components for this assembly!", InstructionResult::Fail);
 
             // The importer will get included with the assembly so that when it is primed, it doesn't have to be fetched.
             // Users will still have to manually create and invoke importers to load and execute assemblies.
@@ -845,9 +846,9 @@ final class CompilerState implements ICompilerState
      * assembly can be compiled to its own file that can be cached and fetched later on.
      * @param ICompilerContext $com
      * @param IComponentRegistry $components
-     * @return void
+     * @return bool
      */
-    private function _CompileComponents(ICompilerContext $com, IComponentRegistry $components): void
+    private function _CompileComponents(ICompilerContext $com, IComponentRegistry $components): bool
     {
         $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_CompileComponents()");
         {
@@ -871,24 +872,26 @@ final class CompilerState implements ICompilerState
                 if ($component instanceof IComponent)
                 {
                     // First we will need to compile the markup into its own assembly
-                    $template = $component->Template();
+                    $template = $com->ComponentService()->GetComponentSourceMarkup($name);
+
+                    if ($template === false)
+                    {
+                        $com->Log()->Log(Level::Error, "Failed to retrieve markup for the component at index $i with the name $name");
+                    }
 
                     // Either way we will need to compile the component template first
                     $asm = $com->Compiler()->CompileSource($template);
 
                     // If it fails, we can move on but should log the error
                     if ($asm === false)
-                    {
-                        $com->Log()->Log(Level::Error, "Failed to compile the template for the component at index $i with the name $name");
-
-                        continue;
-                    }
+                        return $com->Log()->LeaveMessage(Level::Error, "Failed to retrieve the template for the component at index $i with the name $name", false);
 
                     if ($embedded)
                     {
                         $com->Log()->Log(Level::Debug, "Embedding component assembly at index $i with the name $name");
 
-                        $components->EmbedAssemblyAtIndex($i, $asm);
+                        if (!$components->EmbedAssemblyAtIndex($i, $asm))
+                            return $com->Log()->LeaveMessage(Level::Error, "Failed to embed the component at index $i with the name $name", false);
                     }
                     else
                     {
@@ -898,11 +901,7 @@ final class CompilerState implements ICompilerState
                             $com->Log()->Log(Level::Notice, "Need to create the component directory: $root");
 
                             if (!mkdir($root, 0777, true))
-                            {
-                                $com->Log()->Log(Level::Error, "Failed to create the component export directory!");
-
-                                continue;
-                            }
+                                return $com->Log()->LeaveMessage(Level::Error, "Failed to create the component export directory!", false);
                         }
 
                         $filename = $root . $name;
@@ -910,13 +909,13 @@ final class CompilerState implements ICompilerState
                         $com->Log()->Log(Level::Notice, "Attempting to export the component at index $i with the name $name to the file '$filename'");
 
                         if (!$com->Task()->PipelineEntry()->Exporter()->ExportAssembly($asm, $filename))
-                            $com->Log()->Log(Level::Error, "Failed to export the component at index $i with the name $name to the file '$filename'");
+                            return $com->Log()->LeaveMessage(Level::Error, "Failed to export the component at index $i with the name $name to the file '$filename'", false);
                     }
                 }
                 else
                     $com->Log()->Log(Level::Error, "Failed to find proper IComponent instance at index $i with the name $name");
             }
         }
-        $com->Log()->Leave();
+        return $com->Log()->Leave();
     }
 }

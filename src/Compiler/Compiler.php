@@ -3,10 +3,10 @@
 namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
-use Acidtumbleweed\Jetson\Assembly\Component\IComponentService;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Pipeline\IAssemblyImporter;
 use Acidtumbleweed\Jetson\Compiler\Component\ComponentService;
+use Acidtumbleweed\Jetson\Compiler\Component\IComponentService;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Input\InputParser;
 use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
