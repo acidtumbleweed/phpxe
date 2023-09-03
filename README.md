@@ -11,12 +11,16 @@ $assembly = $compiler->CompileSource(
     file_get_contents(TEMPLATE_FILE)
 );
 ```
+* ROOT: The root path for your Jetson project instance (typically "__DIR__" if from your index).
+* COMPILER_CONFIG: The full path to the compiler configuration file on your server.
+* TEMPLATE_FILE: The full path to a file that includes some HTML markup.
 ## Export an Assembly
 To avoid needing to recompile the source every time it's requested, you can export an Assembly to a file to be imported later.
 ```
 // Export the assembly that was compiled
 (new SerializedExporter())->ExportAssembly($assembly, EXPORT_FILE);
 ```
+* EXPORT_FILE: The file in which the generated assembly will be exported to on the server.
 ## Load an Assembly (With APCu Caching)
 Import an assembly from a file or from a cache if available. This can reduce the request time as it will result in less imports from the disk.
 ```
@@ -54,9 +58,11 @@ function loadAssembly(): Assembly|false
     return $assembly;
 }
 ```
+* CACHE_ID: The unique ID used to identify this assembly within the APCu cache.
 ## Execute an Assembly
 This is where all the magic happens.
 ```
 // Execute the assembly which should generate a response to the client
 $assembly->Execute(ASSEMBLY_ROOT);
 ```
+* ASSEMBLY_ROOT: This is the root path to where all the assemblies are exported to for a given project. When an assembly is executed, it uses this root path when referencing any other assemblies not embedded.
