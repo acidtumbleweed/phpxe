@@ -10,9 +10,6 @@ $compiler = new Compiler(ROOT, COMPILER_CONFIG);
 $assembly = $compiler->CompileSource(
     file_get_contents(TEMPLATE_FILE)
 );
-
-// Export the assembly that was compiled
-(new SerializedExporter())->ExportAssembly($assembly, EXPORT_FILE);
 ```
 ## Export an Assembly
 To avoid needing to recompile the source every time it's requested, you can export an Assembly to a file to be imported later.
