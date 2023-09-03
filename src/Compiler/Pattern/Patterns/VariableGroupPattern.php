@@ -22,7 +22,7 @@ use Monolog\Level;
  *
  *  <vars path="top.level">
  *      <vars path="bottom.level">
- *          <var name="BottomLevelVar" />
+ *          <[VariableName]>
  *      </vars>
  *
  *      <p>
@@ -30,7 +30,7 @@ use Monolog\Level;
  *      </p>
  *
  *      <var name="TopLevelVar" />
- *  </var_group>
+ *  </vars>
  *
  * ! When a variable group is pushed onto the stack, all var elements can only reference variables in the
  *   current group on the stack.

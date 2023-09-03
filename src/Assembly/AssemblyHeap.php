@@ -35,7 +35,12 @@ final class AssemblyHeap implements IConditionMap, IVariableGroup
             $this->variables = new VariableGroup();
     }
 
-    public static function __set_state($arr)
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
+    public static function __set_state(array $arr)
     {
         $heap = new AssemblyHeap();
         $heap->conditions   = $arr['conditions'];

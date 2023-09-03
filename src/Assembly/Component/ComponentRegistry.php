@@ -35,12 +35,17 @@ final class ComponentRegistry implements IComponentRegistry
      */
     private bool $primed = false;
 
-    public static function __set_state(array $data): object
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
+    public static function __set_state(array $arr): object
     {
         $registry = new ComponentRegistry();
-        $registry->metadata = $data['metadata'];
-        $registry->components = $data['components'];
-        $registry->assemblies = $data['assemblies'];
+        $registry->metadata = $arr['metadata'];
+        $registry->components = $arr['components'];
+        $registry->assemblies = $arr['assemblies'];
         return $registry;
     }
 

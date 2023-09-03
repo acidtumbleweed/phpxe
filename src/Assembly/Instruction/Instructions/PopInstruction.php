@@ -21,7 +21,12 @@ final class PopInstruction implements IInstruction
         private readonly ProcessStacks $stack
     ) {}
 
-    public static function __set_state($arr)
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
+    public static function __set_state(array $arr)
     {
         return new PopInstruction($arr['stack']);
     }

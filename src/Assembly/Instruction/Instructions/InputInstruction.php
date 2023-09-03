@@ -23,7 +23,12 @@ final class InputInstruction implements IInstruction
         private readonly IInput $input
     ) {}
 
-    public static function __set_state($arr)
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
+    public static function __set_state(array $arr)
     {
         return new InputInstruction($arr['input']);
     }

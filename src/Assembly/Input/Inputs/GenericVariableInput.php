@@ -17,6 +17,11 @@ final class GenericVariableInput implements IInputStatic
         private readonly IVariable $variable
     ) {}
 
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
     public static function __set_state(array $arr): object
     {
         return new GenericVariableInput($arr['variable']);

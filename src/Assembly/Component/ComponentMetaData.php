@@ -14,7 +14,12 @@ final class ComponentMetaData
         private readonly bool $embedded = false
     ) {}
 
-    public static function __set_state($arr)
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
+    public static function __set_state(array $arr)
     {
         return new ComponentMetaData(
             $arr['name'],

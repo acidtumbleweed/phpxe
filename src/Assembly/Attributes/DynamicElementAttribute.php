@@ -19,6 +19,11 @@ final class DynamicElementAttribute
         public readonly ElementAttribute $attribute
     ) {}
 
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
     public static function __set_state(array $arr): object
     {
         return new DynamicElementAttribute($arr['name'], $arr['attribute']);

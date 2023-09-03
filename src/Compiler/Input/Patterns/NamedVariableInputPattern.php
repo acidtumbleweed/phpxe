@@ -12,7 +12,13 @@ use Acidtumbleweed\Jetson\Compiler\Variable\VariableGuesser;
 /**
  * Allows the user to reference variables on the heap for the request. This is the most common way to present
  * data from the backend to the frontend.
- * Example usage: <[Variable]>
+ * Example usage:
+ * <[VariableName]>
+ *
+ * You can also use variable groups to access nested variables by name:
+ * <vars path="Nested.Variables">
+ *  <[VariableName]>
+ * </vars>
  */
 final class NamedVariableInputPattern implements IInputPattern
 {

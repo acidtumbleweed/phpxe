@@ -27,7 +27,12 @@ final class IfInstruction extends InstructionArray
         private readonly bool $not = false
     ) {}
 
-    public static function __set_state($arr)
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
+    public static function __set_state(array $arr)
     {
         $inst = new IfInstruction($arr['condition'], $arr['not']);
         $inst->__set_state_parent($arr);

@@ -13,7 +13,7 @@ use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
 use Exception;
 
 /**
- *
+ * A ForEach instruction processes all of its
  */
 final class ForEachInstruction extends InstructionArray
 {
@@ -21,7 +21,12 @@ final class ForEachInstruction extends InstructionArray
         private readonly IInput $handle
     ) {}
 
-    public static function __set_state($arr)
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
+    public static function __set_state(array $arr)
     {
         return new ForEachInstruction($arr['handle']);
     }
@@ -46,18 +51,23 @@ final class ForEachInstruction extends InstructionArray
         if (!$asm->Collections()->HasCollection($input))
             return InstructionResult::Fail;
 
-        // We will need to push a collection on to the stack so that the children for this
-        // element can access its items.
-        $entry = new CollectionStackEntry($asm->Collections()->GetCollection($input));
+        $collection = $asm->Collections()->GetCollection($input);
 
-        if (!$asm->Stack()->Push(ProcessStacks::Collection->value, 0, $entry))
+        if ($collection === false)
             return InstructionResult::Fail;
 
         // If there's nothing in the collection, don't need to do anything
-        $count = $entry->Collection()->Count();
+        $count = $collection->Count();
 
         if ($count == 0)
             return InstructionResult::Pass;
+
+        // We will need to push a collection on to the stack so that the children for this
+        // element can access its items.
+        $entry = new CollectionStackEntry($collection);
+
+        if (!$asm->Stack()->Push(ProcessStacks::Collection->value, 0, $entry))
+            return InstructionResult::Fail;
 
         // For each item in the collection, process the children
         for ($i=0; $i<$count; ++$i)
@@ -65,23 +75,18 @@ final class ForEachInstruction extends InstructionArray
             if (!$entry->Next())
                 return InstructionResult::Fail;
 
-            $result = $this->ProcessChildren($asm);
-
-            switch ($result)
+            // Process the children for each item in the collection
+            if (($result = $this->ProcessChildren($asm)) != InstructionResult::Pass)
             {
-                case InstructionResult::Pass:
-                    break;
+                // Something went wrong, pop the collection and return the current result
+                $asm->Stack()->Pop(ProcessStacks::Collection->value);
 
-                default:
-                {
-                    $asm->Stack()->Pop(ProcessStacks::Collection->value);
-
-                    return $result;
-                }
+                return $result;
             }
         }
 
-        $asm->Stack()->Pop(ProcessStacks::Collection->value);
+        if ($asm->Stack()->Pop(ProcessStacks::Collection->value) === false)
+            return InstructionResult::Fail;
 
         return InstructionResult::Pass;
     }

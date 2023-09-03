@@ -2,6 +2,8 @@
 
 namespace Acidtumbleweed\Jetson\Assembly;
 
+use Acidtumbleweed\Jetson\Assembly\Collection\CollectionRegistry;
+use Acidtumbleweed\Jetson\Assembly\Collection\ICollectionRegistry;
 use Acidtumbleweed\Jetson\Assembly\Component\ComponentRegistry;
 use Acidtumbleweed\Jetson\Assembly\Component\IComponentRegistry;
 use Acidtumbleweed\Jetson\Assembly\Condition\IConditionMap;
@@ -10,6 +12,7 @@ use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Pipeline\IAssemblyImporter;
 use Acidtumbleweed\Jetson\Assembly\Stack\IProcessStack;
 use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStack;
+use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
 use ReflectionException;
 
@@ -32,6 +35,12 @@ final class Assembly implements IAssemblyContext
     private ?AssemblyHeap $heap;
 
     /**
+     * Keeps track of the collections available to this assembly (must be registered at request time externally).
+     * @var CollectionRegistry|null
+     */
+    private ?CollectionRegistry $collections;
+
+    /**
      * The primary constructor for the Assembly class requiring and array of instructions
      * and a component registry. Use the static load methods to create assemblies from a file
      * or from the cache.
@@ -47,9 +56,15 @@ final class Assembly implements IAssemblyContext
     {
         $this->heap = new AssemblyHeap();
         $this->stack = new ProcessStack();
+        $this->collections = new CollectionRegistry();
     }
 
-    public static function __set_state($arr)
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
+    public static function __set_state(array $arr)
     {
         return new Assembly(
             $arr['instructions'],
@@ -95,7 +110,20 @@ final class Assembly implements IAssemblyContext
      */
     public function Variables(): IVariableGroup
     {
+        $group = $this->Stack()->Peek(ProcessStacks::VariableGroup->value);
+
+        if ($group !== false && $group->value instanceof IVariableGroup)
+            return $group->value;
+
         return $this->heap;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function Collections(): ICollectionRegistry
+    {
+        return $this->collections;
     }
 
     /**

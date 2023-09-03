@@ -34,8 +34,15 @@ final class ProcessStack implements IProcessStack
         $this->_InitializeMap();
     }
 
-    public static function __set_state($arr)
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
+    public static function __set_state(array $arr)
     {
+        // We should never actually save a stack to the assembly.
+        // This is just a failsafe so that our exports work without this breaking it.
         return new ProcessStack();
     }
 

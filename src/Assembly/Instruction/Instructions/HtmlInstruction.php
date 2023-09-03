@@ -36,7 +36,12 @@ final class HtmlInstruction implements IInstruction
      */
     private array $inputs = [];
 
-    public static function __set_state($arr)
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
+    public static function __set_state(array $arr)
     {
         $inst = new HtmlInstruction();
         $inst->html = $arr['html'];
@@ -66,7 +71,7 @@ final class HtmlInstruction implements IInstruction
             // Where on the backend, you could set them to: NameInput ("class"
             foreach ($this->inputs as $entry)
             {
-                $type = $entry[0];
+                $type  = $entry[0];
                 $start = $entry[1];
                 $input = $entry[2];
 
@@ -77,7 +82,8 @@ final class HtmlInstruction implements IInstruction
 
                 if ($result === false)
                     return InstructionResult::Fail;
-                elseif ($result instanceof IVariable)
+
+                if ($result instanceof IVariable)
                 {
                     if (!$result->HasValue())
                         return InstructionResult::Fail;

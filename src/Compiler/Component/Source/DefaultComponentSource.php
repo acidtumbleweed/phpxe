@@ -13,12 +13,11 @@ use ReflectionException;
  */
 final class DefaultComponentSource implements IComponentSource
 {
-
     /**
      * @inheritDoc
      * @throws ReflectionException
      */
-    function GetSource(ComponentMetaData $metaData): string|false
+    public function GetSource(ComponentMetaData $metaData): string|false
     {
         $refClass = new ReflectionClass($metaData->GetClass());
 

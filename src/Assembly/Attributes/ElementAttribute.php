@@ -17,6 +17,11 @@ final class ElementAttribute
         private readonly array|bool $value
     ) {}
 
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
     public static function __set_state(array $arr): object
     {
         return new ElementAttribute($arr['value']);

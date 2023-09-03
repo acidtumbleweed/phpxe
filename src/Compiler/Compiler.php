@@ -93,6 +93,53 @@ final class Compiler implements ICompiler, IPipelineService
     /**
      * @inheritDoc
      */
+    function HasPipeline(string $key): bool
+    {
+        return array_key_exists($key, $this->pipelines);
+    }
+
+    /**
+     * @inheritDoc
+     * @throws ReflectionException
+     */
+    public function RegisterPipeline(string $key, string $exporterClass, string $importerClass): bool
+    {
+        if ($this->HasPipeline($key))
+            return false;
+
+        $refExporter = new ReflectionClass($exporterClass);
+        $refImporter = new ReflectionClass($importerClass);
+
+        if (!($refImporter->implementsInterface(IAssemblyImporter::class) && $refExporter->implementsInterface(IAssemblyExporter::class)))
+        {
+            unset($refImporter);
+            unset($refExporter);
+
+            return false;
+        }
+
+        $this->pipelines[$key] = new PipelineEntry($refExporter->newInstance(), $refImporter->newInstance());
+
+        unset($refImporter);
+        unset($refExporter);
+
+        return true;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function GetPipeline(string $key): PipelineEntry|false
+    {
+        if (!$this->HasPipeline($key))
+            return false;
+
+        return $this->pipelines[$key];
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function CompileSource(string $src, string $exporter = 'serialized'): Assembly|false
     {
         $this->log->Enter(Level::Debug, 'Acidtumbleweed\Jetson\Compiler\Compiler::ParseFromSource()');
@@ -214,52 +261,5 @@ final class Compiler implements ICompiler, IPipelineService
             } while (!$progress);
         }
         return $this->log->Leave();
-    }
-
-    /**
-     * @inheritDoc
-     */
-    function HasPipeline(string $key): bool
-    {
-        return array_key_exists($key, $this->pipelines);
-    }
-
-    /**
-     * @inheritDoc
-     * @throws ReflectionException
-     */
-    function RegisterPipeline(string $key, string $exporterClass, string $importerClass): bool
-    {
-        if ($this->HasPipeline($key))
-            return false;
-
-        $refExporter = new ReflectionClass($exporterClass);
-        $refImporter = new ReflectionClass($importerClass);
-
-        if (!($refImporter->implementsInterface(IAssemblyImporter::class) && $refExporter->implementsInterface(IAssemblyExporter::class)))
-        {
-            unset($refImporter);
-            unset($refExporter);
-
-            return false;
-        }
-
-        $this->pipelines[$key] = new PipelineEntry($refExporter->newInstance(), $refImporter->newInstance());
-
-        unset($refImporter);
-        unset($refExporter);
-
-        return true;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    function GetPipeline(string $key): PipelineEntry|false
-    {
-        if (!$this->HasPipeline($key))
-            return false;
-
-        return $this->pipelines[$key];
     }
 }

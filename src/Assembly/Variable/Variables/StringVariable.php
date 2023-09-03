@@ -13,7 +13,12 @@ final class StringVariable implements IVariable
         private ?string $value = null
     ) {}
 
-    public static function __set_state($arr)
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
+    public static function __set_state(array $arr)
     {
         return new StringVariable($arr['value']);
     }
@@ -43,6 +48,10 @@ final class StringVariable implements IVariable
         return true;
     }
 
+    /**
+     * Returns this variable's string form.
+     * @return string
+     */
     public function __toString(): string
     {
         return $this->HasValue() ? $this->value : 'null';

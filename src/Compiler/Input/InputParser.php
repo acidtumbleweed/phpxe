@@ -107,11 +107,11 @@ final class InputParser implements IInputParser
      */
     private function _RegisterCorePatterns(): bool
     {
-        // Reserved for variables
+        // Reserved for collections
         return $this->Register('{}', CollectionItemInputPattern::class)
-        // Reserved for iterators
+        // Reserved for -
             && $this->Register('()', NamedVariableInputPattern::class)
-        // Reserved for tables
+        // Reserved for named variables
             && $this->Register('[]', NamedVariableInputPattern::class);
     }
 }

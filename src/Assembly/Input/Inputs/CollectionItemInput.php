@@ -23,6 +23,11 @@ final class CollectionItemInput implements IInputDynamic
         private readonly IntVariable|StringVariable $handle
     ) {}
 
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
     public static function __set_state(array $arr): object
     {
         return new CollectionItemInput($arr['handle']);

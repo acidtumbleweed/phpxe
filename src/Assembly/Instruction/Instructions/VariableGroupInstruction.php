@@ -6,7 +6,9 @@ use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 use Acidtumbleweed\Jetson\Assembly\Input\InputFetcher;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
+use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionArray;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStackEntry;
 use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
@@ -17,13 +19,18 @@ use Exception;
  * The variable group instruction pushes the specified group onto the stack
  * so that variable instructions can reference the new group instead.
  */
-final class VariableGroupInstruction implements IInstruction
+final class VariableGroupInstruction extends InstructionArray
 {
     public function __construct(
         private readonly IInput $path
     ) {}
 
-    public static function __set_state($arr)
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
+    public static function __set_state(array $arr)
     {
         return new VariableGroupInstruction($arr['path']);
     }
@@ -32,19 +39,42 @@ final class VariableGroupInstruction implements IInstruction
      * @inheritDoc
      * @throws Exception
      */
-    function Process(IAssemblyContext $asm): InstructionResult
+    public function Process(IAssemblyContext $asm): InstructionResult
+    {
+        if (($group = $this->_RetrieveVariableGroup($asm)) === false)
+            return InstructionResult::Fail;
+
+        // Once we have our selected group, push it onto the stack.
+        // Whenever the variable group is requested, it will pull the last one on the stack or
+        // the assembly will provide the root by default.
+        if ($asm->Stack()->Push(ProcessStacks::VariableGroup->value, 0, $group) === false)
+            return InstructionResult::Fail;
+
+        // Process our children with the group on the stack
+        $result = $this->ProcessChildren($asm);
+
+        if ($asm->Stack()->Pop(ProcessStacks::VariableGroup->value) === false)
+            return InstructionResult::Fail;
+
+        return $result;
+    }
+
+    /**
+     * @throws Exception
+     */
+    private function _RetrieveVariableGroup(IAssemblyContext $asm): IVariableGroup|false
     {
         $path = InputFetcher::Fetch($asm, $this->path);
 
         if ($path === false)
-            return InstructionResult::Fail;
+            return false;
         elseif ($path instanceof IVariable)
             $path = ($path instanceof StringVariable) ? $path->GetValue() : strval($path->GetValue());
 
         $tokens = preg_split('/', $path);
 
         if (!is_array($tokens))
-            return InstructionResult::Fail;
+            return false;
 
         $count = count($tokens);
 
@@ -56,7 +86,7 @@ final class VariableGroupInstruction implements IInstruction
         {
             // Need to path to something other than the root if nothing else is on the stack!
             if ($count == 0)
-                return InstructionResult::Fail;
+                return false;
 
             $vars = $asm->Variables();
         }
@@ -65,7 +95,7 @@ final class VariableGroupInstruction implements IInstruction
             $vars = $entry->value;
 
             if (!($vars instanceof IVariableGroup))
-                return InstructionResult::Fail;
+                return false;
         }
 
         $selected = $vars;
@@ -76,13 +106,9 @@ final class VariableGroupInstruction implements IInstruction
 
             // We detected an invalid link in the token path for this group instruction
             if ($selected === false)
-                return InstructionResult::Fail;
+                return false;
         }
 
-        // Once we have our selected group, push it onto the stack
-        if ($asm->Stack()->Push(ProcessStacks::VariableGroup->value, $tokens[$count-1], $selected) === false)
-            return InstructionResult::Fail;
-
-        return InstructionResult::Pass;
+        return $selected;
     }
 }

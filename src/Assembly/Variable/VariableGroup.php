@@ -18,7 +18,12 @@ final class VariableGroup implements IVariableGroup
      */
     private array $variables = [];
 
-    public static function __set_state($arr)
+    /**
+     * Static constructor for serialization.
+     * @param array $arr
+     * @return object
+     */
+    public static function __set_state(array $arr)
     {
         $group = new VariableGroup();
         $group->groups = $arr['groups'];
