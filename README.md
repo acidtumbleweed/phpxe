@@ -105,7 +105,7 @@ Users may also define their own variable types in the configuration. Variables a
 <h2><[SubTitle]></h2>
 <h3>User Information</h3>
 <p>Full Name: <[FirstName]> <[LastName]></p>
-<a href="[MailToURL]"><[Email]></a>
+<a href="mailto:[Email]"><[Email]></a>
 ```
 Above, you can see it's as easy as using the Named Variable Input syntax: "<[VARIABLE_NAME]>". For the email link, notice how the attributes can also support the Named Variable Input via the syntax "attribute="[VARIABLE_NAME]"".
 
