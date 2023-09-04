@@ -2,7 +2,7 @@
  Jetson is an open source Html parser & lightweight compiler that exports a series of instructions to an assembly that can be invoked.
 
 ## Compile an Assembly From a Source File
-The compiler breaks down the input source markup into individual instructions, packing them into an Assembly which can be later invoked.
+The compiler breaks down the input source markup into individual instructions, packing them into an Assembly which can be later invoked. Jetson also provides users with the ability to define their own custom components and instructions that can be reused at a low cost.
 ```
 $compiler = new Compiler(ROOT, COMPILER_CONFIG);
 
