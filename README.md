@@ -101,7 +101,7 @@ This requires that you pass in a type of IVariable. Out of the box, Jetson suppo
 Users may also define their own variable types in the configuration. Variables are a serializable type that Jetson uses when communicating between its components & modules. This allows users to use real data types instead of converting to strings for everything. For example, if a variable represents an index, you can use an 'IntVariable' so that its true type and form will be exported rather than a string. That variable can be referenced by the component at request-time without the need to convert it from a string if unnecessary.
 ### Front End
 ```
-<h1><[SitTitle]></h1>
+<h1><[SiteTitle]></h1>
 <h2><[SubTitle]></h2>
 <h3>User Information</h3>
 <p>Full Name: <[FirstName]> <[LastName]></p>
