@@ -25,21 +25,21 @@ final class ForEachPattern implements IPattern
     function OnBeginParse(ParsedElement $element, ICompilerContext $com, mixed $data = null): IInstruction|false
     {
         // Requires this one attribute so that we can determine which collection to reference.
-        if (!$element->HasAttribute('id'))
+        if (!$element->HasAttribute('collection'))
             return false;
 
-        $id = $element->GetAttribute('id');
+        $collection = $element->GetAttribute('collection');
 
         // If we failed to retrieve the ID, this failed!
-        if ($id === false)
+        if ($collection === false)
             return false;
 
         // There can be a number of potential values (because of html syntax) so we will always use
         // the first available one in the list.
-        if (!is_array($id->Values()) || count($id->Values()) == 0)
+        if (!is_array($collection->Values()) || count($collection->Values()) == 0)
             return false;
 
-        $value = $id->Values()[0];
+        $value = $collection->Values()[0];
 
         return new ForEachInstruction($value);
     }

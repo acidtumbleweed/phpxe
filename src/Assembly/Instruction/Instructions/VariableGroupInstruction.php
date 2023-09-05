@@ -5,10 +5,8 @@ namespace Acidtumbleweed\Jetson\Assembly\Instruction\Instructions;
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 use Acidtumbleweed\Jetson\Assembly\Input\InputFetcher;
-use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionArray;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
-use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStackEntry;
 use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
@@ -32,7 +30,9 @@ final class VariableGroupInstruction extends InstructionArray
      */
     public static function __set_state(array $arr)
     {
-        return new VariableGroupInstruction($arr['path']);
+        $inst = new VariableGroupInstruction($arr['path']);
+        $inst->__set_state_parent($arr);
+        return $inst;
     }
 
     /**
@@ -41,7 +41,9 @@ final class VariableGroupInstruction extends InstructionArray
      */
     public function Process(IAssemblyContext $asm): InstructionResult
     {
-        if (($group = $this->_RetrieveVariableGroup($asm)) === false)
+        $group = $this->_RetrieveVariableGroup($asm);
+
+        if ($group === false)
             return InstructionResult::Fail;
 
         // Once we have our selected group, push it onto the stack.
@@ -55,6 +57,8 @@ final class VariableGroupInstruction extends InstructionArray
 
         if ($asm->Stack()->Pop(ProcessStacks::VariableGroup->value) === false)
             return InstructionResult::Fail;
+
+        // echo '<pre>'; print_r($this->instructions); echo '</pre>';
 
         return $result;
     }
@@ -71,12 +75,12 @@ final class VariableGroupInstruction extends InstructionArray
         elseif ($path instanceof IVariable)
             $path = ($path instanceof StringVariable) ? $path->GetValue() : strval($path->GetValue());
 
-        $tokens = preg_split('/', $path);
+        if (!str_contains($path, '/'))
+            $tokens = [$path];
+        else
+            $tokens = preg_split('/', $path);
 
-        if (!is_array($tokens))
-            return false;
-
-        $count = count($tokens);
+        $count = is_array($tokens) ? count($tokens) : 0;
 
         // First grab the variable group on the stack
         $entry = $asm->Stack()->Peek(ProcessStacks::VariableGroup->value);

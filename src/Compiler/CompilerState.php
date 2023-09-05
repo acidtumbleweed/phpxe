@@ -666,11 +666,11 @@ final class CompilerState implements ICompilerState
             {
                 $com->Log()->Log(Level::Debug, "Creating a component instruction via pattern for a component with the name - $name");
                 $pattern = $this->componentPatterns[$name];
-                if (!$com->Stack()->Push(ProcessStacks::Pattern->value, $name, $pattern))
-                    return $com->Log()->LeaveMessage(Level::Error, "Failed to push component pattern onto the stack with the name - $name", false);
                 $instruction = $pattern->OnBeginParse($element, $com, $index);
-                if ($instruction instanceof ComponentInstruction)
+                if (!$instruction instanceof ComponentInstruction)
                     return $com->Log()->LeaveMessage(Level::Error, "The pattern for a component did not properly return a ComponentInstruction, which is required - $name", false);
+                if (!$com->Stack()->Push(ProcessStacks::Pattern->value, $name, new PatternStackEntry($pattern, $instruction)))
+                    return $com->Log()->LeaveMessage(Level::Error, "Failed to push component pattern onto the stack with the name - $name", false);
             }
             // Otherwise, with no pattern defined, do not pass any data onto the instruction
             else

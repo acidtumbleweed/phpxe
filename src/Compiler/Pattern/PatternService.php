@@ -2,11 +2,16 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Pattern;
 
+use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
 use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\ChildrenPattern;
+use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\Collection\IsAtPattern;
+use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\Collection\IsFirstPattern;
+use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\Collection\IsLastPattern;
 use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\ForEachPattern;
 use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\IfPattern;
 use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\VariableGroupPattern;
 use Exception;
+use Monolog\Level;
 use ReflectionClass;
 use ReflectionException;
 
@@ -17,16 +22,6 @@ final class PatternService implements IPatternService
      * @var array
      */
     private array $patterns = [];
-
-    /**
-     * @throws ReflectionException
-     * @throws Exception
-     */
-    public function __construct()
-    {
-        if ($this->_RegisterCorePatterns())
-            throw new Exception('[Jetson] Failed to register core instruction patterns.');
-    }
 
     /**
      * @inheritDoc
@@ -48,40 +43,44 @@ final class PatternService implements IPatternService
      * @inheritDoc
      * @throws ReflectionException
      */
-    public function Register(string $key, string $type): bool
+    public function Register(string $key, string $type, CompileLog $log): bool
     {
-        $class = new ReflectionClass($type);
-
-        if (!$class->implementsInterface(IPattern::class))
+        $log->Enter(Level::Debug, 'Acidtumbleweed\Jetson\Compiler\Pattern\PatternService::Register()');
         {
+            $class = new ReflectionClass($type);
+
+            if (!$class->implementsInterface(IPattern::class))
+            {
+                unset($class);
+
+                return $log->LeaveMessage(Level::Error, "The class of type $type does not properly implement IPattern", false);
+            }
+
+            $potential = $class->newInstance();
+
             unset($class);
-            return false;
-        }
 
-        $potential = $class->newInstance();
+            if (!$potential instanceof IPattern)
+                return $log->LeaveMessage(Level::Error, "The instance of type $type does not properly implement IPattern, something went wrong", false);
 
-        unset($class);
-
-        if ($potential instanceof IPattern)
-        {
             $this->patterns[$key] = $potential;
-
-            return true;
         }
-
-        return false;
+        return $log->Leave();
     }
 
     /**
      * Registers Jetson's core instruction patterns that are supported by default.
      * @throws ReflectionException
      */
-    private function _RegisterCorePatterns(): bool
+    public function RegisterCorePatterns(CompileLog $log): bool
     {
         // These are all the reserved keywords for jetson usage
-        return $this->Register('if', IfPattern::class) &&
-            $this->Register('children', ChildrenPattern::class) &&
-            $this->Register('vars', VariableGroupPattern::class) &&
-            $this->Register('foreach', ForEachPattern::class);
+        return $this->Register('if', IfPattern::class, $log) &&
+            $this->Register('children', ChildrenPattern::class, $log) &&
+            $this->Register('vars', VariableGroupPattern::class, $log) &&
+            $this->Register('foreach', ForEachPattern::class, $log) &&
+            $this->Register('is_first', IsFirstPattern::class, $log) &&
+            $this->Register('is_last', IsLastPattern::class, $log) &&
+            $this->Register('is_at', IsAtPattern::class, $log);
     }
 }

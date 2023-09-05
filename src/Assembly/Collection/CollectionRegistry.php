@@ -39,4 +39,14 @@ final class CollectionRegistry implements ICollectionRegistry
 
         return $this->collections[$handle];
     }
+
+    /**
+     * @inheritDoc
+     */
+    function AddCollection(string $handle, ICollection $collection): bool
+    {
+        $this->collections[$handle] = $collection;
+
+        return true;
+    }
 }

@@ -80,6 +80,8 @@ final class Compiler implements ICompiler, IPipelineService
         $this->log = new CompileLog($this->configuration->ExportLogDirectory() . date('m-d-Y_hia') . '.log');
 
         $this->log->Log(Level::Alert, "Welcome to Jetson, prepare to take flight.");
+
+        $this->patternService->RegisterCorePatterns($this->log);
     }
 
     /**

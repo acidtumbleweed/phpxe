@@ -65,6 +65,15 @@ final class AssemblyHeap implements IConditionMap, IVariableGroup
     }
 
     /**
+     * Retrieves this heap's root variable group.
+     * @return IVariableGroup
+     */
+    function Variables(): IVariableGroup
+    {
+        return $this->variables;
+    }
+
+    /**
      * @inheritDoc
      */
     function HasVariable(int|string $key): bool

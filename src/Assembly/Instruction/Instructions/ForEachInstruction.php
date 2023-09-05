@@ -28,7 +28,9 @@ final class ForEachInstruction extends InstructionArray
      */
     public static function __set_state(array $arr)
     {
-        return new ForEachInstruction($arr['handle']);
+        $inst = new ForEachInstruction($arr['handle']);
+        $inst->__set_state_parent($arr);
+        return $inst;
     }
 
     /**

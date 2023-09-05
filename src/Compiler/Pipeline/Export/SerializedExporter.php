@@ -17,7 +17,7 @@ final class SerializedExporter implements IAssemblyExporter
     {
         $filePath .= '.jam';
 
-        $potential = serialize($this);
+        $potential = serialize($asm);
 
         if (file_put_contents($filePath, $potential) !== false)
             return true;

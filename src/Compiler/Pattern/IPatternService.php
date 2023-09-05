@@ -2,6 +2,8 @@
 
 namespace Acidtumbleweed\Jetson\Compiler\Pattern;
 
+use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
+
 interface IPatternService
 {
     /**
@@ -23,7 +25,8 @@ interface IPatternService
      * Attempts to register the pattern of the given type to the specified key.
      * @param string $key
      * @param string $type
+     * @param CompileLog $log
      * @return bool
      */
-    function Register(string $key, string $type): bool;
+    function Register(string $key, string $type, CompileLog $log): bool;
 }

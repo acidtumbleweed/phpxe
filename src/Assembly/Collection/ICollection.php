@@ -2,6 +2,7 @@
 
 namespace Acidtumbleweed\Jetson\Assembly\Collection;
 
+use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\IntVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StringVariable;

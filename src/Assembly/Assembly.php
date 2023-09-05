@@ -115,7 +115,7 @@ final class Assembly implements IAssemblyContext
         if ($group !== false && $group->value instanceof IVariableGroup)
             return $group->value;
 
-        return $this->heap;
+        return $this->heap->Variables();
     }
 
     /**

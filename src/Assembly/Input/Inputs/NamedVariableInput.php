@@ -60,11 +60,20 @@ final class NamedVariableInput implements IInputDynamic
      */
     public function GetValue(IAssemblyContext $asm): IVariable|false
     {
-        $var = $asm->Variables()->GetVariable($this->handle->GetValue());
+        //echo '<pre>'; print_r($this->handle); echo '</pre>';
+
+        $var = $this->handle->GetValue();
+
+        if (!(is_integer($var) || is_string($var)))
+            return false;
+
+        $vars = $asm->Variables();
+
+        $var = $vars->GetVariable($var);
 
         if ($var === false)
             return false;
 
-        return strval($var);
+        return $var;
     }
 }

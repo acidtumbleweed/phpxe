@@ -79,7 +79,11 @@ final class VariableGroup implements IVariableGroup
         if ($this->HasGroup($key))
             return $this->groups[$key];
 
-        return ($this->groups[$key] = new VariableGroup());
+        $group = new VariableGroup();
+
+        $this->groups[$key] = $group;
+
+        return $group;
     }
 
     /**
