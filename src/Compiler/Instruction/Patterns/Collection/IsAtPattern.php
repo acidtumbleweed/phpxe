@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\Collection;
+namespace Acidtumbleweed\Jetson\Compiler\Instruction\Patterns\Collection;
 
 use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
@@ -8,16 +8,18 @@ use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\Collection\IsAtInstr
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\IntVariable;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
-use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
+use Acidtumbleweed\Jetson\Compiler\Instruction\IPattern;
 use Monolog\Level;
 
+/**
+ * Parses IsAtInstruction for use in <foreach> elements.
+ */
 final class IsAtPattern implements IPattern
 {
-
     /**
      * @inheritDoc
      */
-    function OnBeginParse(ParsedElement $element, ICompilerContext $com, mixed $data = null): IInstruction|false
+    public function OnBeginParse(ParsedElement $element, ICompilerContext $com, mixed $data = null): IInstruction|false
     {
         $com->Log()->Enter(Level::Debug, 'Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\Collection\IsAtPattern::()');
         {
@@ -40,7 +42,7 @@ final class IsAtPattern implements IPattern
     /**
      * @inheritDoc
      */
-    function OnBeginChildElement(ParsedElement $element, ICompilerContext $com): bool
+    public function OnBeginChildElement(ParsedElement $element, ICompilerContext $com): bool
     {
         return true;
     }
@@ -48,7 +50,7 @@ final class IsAtPattern implements IPattern
     /**
      * @inheritDoc
      */
-    function OnEndChildElement(ParsedElement $element, ICompilerContext $com): bool
+    public function OnEndChildElement(ParsedElement $element, ICompilerContext $com): bool
     {
         return true;
     }
@@ -56,7 +58,7 @@ final class IsAtPattern implements IPattern
     /**
      * @inheritDoc
      */
-    function OnEndParse(ParsedElement $element, ICompilerContext $com): IInstruction|bool
+    public function OnEndParse(ParsedElement $element, ICompilerContext $com): IInstruction|bool
     {
         return true;
     }

@@ -1,13 +1,13 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns;
+namespace Acidtumbleweed\Jetson\Compiler\Instruction\Patterns;
 
 use Acidtumbleweed\Jetson\Assembly\Element\ElementClosure;
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\VariableGroupInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
-use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
+use Acidtumbleweed\Jetson\Compiler\Instruction\IPattern;
 use Exception;
 use Monolog\Level;
 
@@ -41,7 +41,7 @@ final class VariableGroupPattern implements IPattern
      * @inheritDoc
      * @throws Exception
      */
-    function OnBeginParse(ParsedElement $element, ICompilerContext $com, mixed $data = null): IInstruction|false
+    public function OnBeginParse(ParsedElement $element, ICompilerContext $com, mixed $data = null): IInstruction|false
     {
         $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\IfPattern::OnBeginParse()");
         {
@@ -77,15 +77,15 @@ final class VariableGroupPattern implements IPattern
     /**
      * @inheritDoc
      */
-    function OnBeginChildElement(ParsedElement $element, ICompilerContext $com): bool { return true; }
+    public function OnBeginChildElement(ParsedElement $element, ICompilerContext $com): bool { return true; }
 
     /**
      * @inheritDoc
      */
-    function OnEndChildElement(ParsedElement $element, ICompilerContext $com): bool { return true; }
+    public function OnEndChildElement(ParsedElement $element, ICompilerContext $com): bool { return true; }
 
     /**
      * @inheritDoc
      */
-    function OnEndParse(ParsedElement $element, ICompilerContext $com): bool { return true; }
+    public function OnEndParse(ParsedElement $element, ICompilerContext $com): bool { return true; }
 }

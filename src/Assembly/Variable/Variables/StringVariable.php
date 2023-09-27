@@ -26,7 +26,7 @@ final class StringVariable implements IVariable
     /**
      * @inheritDoc
      */
-    function HasValue(): bool
+    public function HasValue(): bool
     {
         return $this->value != null;
     }
@@ -34,7 +34,7 @@ final class StringVariable implements IVariable
     /**
      * @inheritDoc
      */
-    function GetValue(): ?string
+    public function GetValue(): ?string
     {
         return $this->value;
     }
@@ -42,7 +42,7 @@ final class StringVariable implements IVariable
     /**
      * @inheritDoc
      */
-    function TrySet(string $input): bool
+    public function TrySet(string $input): bool
     {
         $this->value = $input;
         return true;

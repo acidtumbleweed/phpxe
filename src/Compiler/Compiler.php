@@ -10,8 +10,8 @@ use Acidtumbleweed\Jetson\Compiler\Component\IComponentService;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Input\InputParser;
 use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
-use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
-use Acidtumbleweed\Jetson\Compiler\Pattern\PatternService;
+use Acidtumbleweed\Jetson\Compiler\Instruction\IPatternService;
+use Acidtumbleweed\Jetson\Compiler\Instruction\PatternService;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\IAssemblyExporter;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\IPipelineService;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\PipelineEntry;
@@ -244,11 +244,8 @@ final class Compiler implements ICompiler, IPipelineService
                         case InstructionResult::Pass:
                             if (!$task->PipelineEntry()->Exporter()->ExportAssembly($task->State()->Assembly(), $this->jobs[$i]->file))
                                 return $this->log->LogInstruction(Level::Error, false, "Failed to write to file {$this->jobs[$i]->file}");
-                            else
-                            {
-                                $this->log->Log(Level::Notice, "Completed the task and exported for index $i");
-                                $completed |= $mask;
-                            }
+                            $this->log->Log(Level::Notice, "Completed the task and exported for index $i");
+                            $completed |= $mask;
                             break;
 
                         case InstructionResult::Fail:

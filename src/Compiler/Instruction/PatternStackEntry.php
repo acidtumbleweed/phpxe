@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Pattern;
+namespace Acidtumbleweed\Jetson\Compiler\Instruction;
 
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 

@@ -16,8 +16,8 @@ interface IComponent
      * Processes this component at request time, which may have an impact on
      * the result of this component's display.
      * @param IInstruction $instruction
-     * @param mixed|null $data
+     * @param IComponentAttributes $attributes
      * @return bool
      */
-    function Process(IInstruction $instruction, mixed $data = null): bool;
+    function Process(IInstruction $instruction, IComponentAttributes $attributes): bool;
 }

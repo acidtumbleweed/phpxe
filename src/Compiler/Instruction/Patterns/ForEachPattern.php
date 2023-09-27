@@ -1,12 +1,12 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns;
+namespace Acidtumbleweed\Jetson\Compiler\Instruction\Patterns;
 
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\ForEachInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
-use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
+use Acidtumbleweed\Jetson\Compiler\Instruction\IPattern;
 
 /**
  * The ForEachPattern and ForEachInstruction combo allows the user to perform a series of instructions
@@ -22,7 +22,7 @@ final class ForEachPattern implements IPattern
     /**
      * @inheritDoc
      */
-    function OnBeginParse(ParsedElement $element, ICompilerContext $com, mixed $data = null): IInstruction|false
+    public function OnBeginParse(ParsedElement $element, ICompilerContext $com, mixed $data = null): IInstruction|false
     {
         // Requires this one attribute so that we can determine which collection to reference.
         if (!$element->HasAttribute('collection'))
@@ -47,7 +47,7 @@ final class ForEachPattern implements IPattern
     /**
      * @inheritDoc
      */
-    function OnBeginChildElement(ParsedElement $element, ICompilerContext $com): bool
+    public function OnBeginChildElement(ParsedElement $element, ICompilerContext $com): bool
     {
         return true;
     }
@@ -55,7 +55,7 @@ final class ForEachPattern implements IPattern
     /**
      * @inheritDoc
      */
-    function OnEndChildElement(ParsedElement $element, ICompilerContext $com): bool
+    public function OnEndChildElement(ParsedElement $element, ICompilerContext $com): bool
     {
         return true;
     }
@@ -63,7 +63,7 @@ final class ForEachPattern implements IPattern
     /**
      * @inheritDoc
      */
-    function OnEndParse(ParsedElement $element, ICompilerContext $com): IInstruction|bool
+    public function OnEndParse(ParsedElement $element, ICompilerContext $com): IInstruction|bool
     {
         return true;
     }

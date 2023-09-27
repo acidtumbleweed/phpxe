@@ -30,7 +30,7 @@ final class GenericVariableInput implements IInputStatic
     /**
      * @inheritDoc
      */
-    function GetStatic(): IVariable
+    public function GetStatic(): IVariable
     {
         return $this->variable;
     }

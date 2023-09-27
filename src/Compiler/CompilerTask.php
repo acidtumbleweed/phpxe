@@ -10,7 +10,7 @@ use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
 use Acidtumbleweed\Jetson\Compiler\Parser\IParser;
 use Acidtumbleweed\Jetson\Compiler\Parser\Parser;
-use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
+use Acidtumbleweed\Jetson\Compiler\Instruction\IPatternService;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\IPipelineService;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\PipelineEntry;
 use Exception;

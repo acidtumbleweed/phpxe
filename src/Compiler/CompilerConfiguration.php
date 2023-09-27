@@ -8,7 +8,7 @@ use Acidtumbleweed\Jetson\Compiler\Component\IComponentService;
 use Acidtumbleweed\Jetson\Compiler\Component\IComponentSource;
 use Acidtumbleweed\Jetson\Compiler\Component\Source\DefaultComponentSource;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
-use Acidtumbleweed\Jetson\Compiler\Pattern\IPatternService;
+use Acidtumbleweed\Jetson\Compiler\Instruction\IPatternService;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\Export\PhpExporter;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\Export\SerializedExporter;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\IPipelineService;

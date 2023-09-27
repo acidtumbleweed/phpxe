@@ -3,26 +3,32 @@
 namespace Acidtumbleweed\Jetson\Assembly\Instruction\Instructions;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
+use Acidtumbleweed\Jetson\Assembly\Attributes\DynamicElementAttribute;
+use Acidtumbleweed\Jetson\Assembly\Attributes\ElementAttribute;
 use Acidtumbleweed\Jetson\Assembly\Component\IComponent;
+use Acidtumbleweed\Jetson\Assembly\Component\IComponentAttributes;
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
+use Acidtumbleweed\Jetson\Assembly\Input\IInput;
+use Acidtumbleweed\Jetson\Assembly\Input\IInputDynamic;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionArray;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
+use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
 
 /**
  * A ComponentInstruction uses an index mapping to the component registry so that
  * we can optimize component usage and use individual assemblies for each one.
  */
-final class ComponentInstruction extends InstructionArray
+final class ComponentInstruction extends InstructionArray implements IComponentAttributes
 {
     /**
      * The primary constructor for the ComponentInstruction object, requiring its index
      * into the component registry.
      * @param int $component The index into the component registry representing this instruction's instance.
-     * @param mixed|null $data Potential data for this component, if a data service was able to provide any.
+     * @param ElementAttribute[] $attributes An associative array where each attribute is mapped by its name.
      */
     public function __construct(
         private readonly int $component,
-        private readonly mixed $data = null
+        private readonly mixed $attributes = null
     ) {}
 
     /**
@@ -34,7 +40,7 @@ final class ComponentInstruction extends InstructionArray
     {
         $inst = new ComponentInstruction(
             $arr['component'],
-            $arr['data'],
+            $arr['attributes'],
         );
         $inst->__set_state_parent($arr);
         return $inst;
@@ -45,6 +51,8 @@ final class ComponentInstruction extends InstructionArray
      */
     public function Process(IAssemblyContext $asm): InstructionResult
     {
+        $asm->Stack()->Push(ProcessStacks::ComponentAttributes->value, 0, $this);
+
         // Grab the component from our global instance list
         // and then process its assembly using the data stored here.
         // Its children will be processed once a <children level="1" /> tag is processed.
@@ -52,7 +60,7 @@ final class ComponentInstruction extends InstructionArray
 
         if ($component instanceof IComponent)
         {
-            if (!$component->Process($this, $this->data))
+            if (!$component->Process($this, $this))
                 return InstructionResult::Fail;
 
             $componentAsm = $asm->Components()->GetAssemblyAtIndex($this->component);
@@ -60,9 +68,31 @@ final class ComponentInstruction extends InstructionArray
             if (!$componentAsm instanceof Assembly)
                 return InstructionResult::Fail;
 
-            return $componentAsm->ExecuteChild($asm);
+            $return = $componentAsm->ExecuteLinkedAssembly($asm);
+        }
+        else
+        {
+            $return = InstructionResult::Fail;
         }
 
-        return InstructionResult::Fail;
+        $asm->Stack()->Pop(ProcessStacks::ComponentAttributes->value);
+
+        return $return;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function HasAttribute(string $name): bool
+    {
+        return $this->attributes != null && array_key_exists($name, $this->attributes);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function GetAttribute(string $name): IInput
+    {
+        return $this->attributes[$name];
     }
 }

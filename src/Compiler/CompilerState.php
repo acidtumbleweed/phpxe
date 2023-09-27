@@ -18,8 +18,8 @@ use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\PopInstruction;
 use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStackEntry;
 use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
-use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
-use Acidtumbleweed\Jetson\Compiler\Pattern\PatternStackEntry;
+use Acidtumbleweed\Jetson\Compiler\Instruction\IPattern;
+use Acidtumbleweed\Jetson\Compiler\Instruction\PatternStackEntry;
 use Exception;
 use Monolog\Level;
 use ReflectionClass;
@@ -676,7 +676,9 @@ final class CompilerState implements ICompilerState
             else
             {
                 $com->Log()->Log(Level::Debug, "Creating a component instruction for a component with the name - $name");
-                $instruction = new ComponentInstruction($index);
+                if (count($element->DynamicAttributes()) > 0)
+                    $com->Log()->Log(Level::Warning, "Components can not support dynamic attribute names, only static - $name");
+                $instruction = new ComponentInstruction($index, $element->Attributes()); //, $element->DynamicAttributes());
             }
         }
         return $com->Log()->Leave($instruction);

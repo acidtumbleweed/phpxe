@@ -143,11 +143,12 @@ final class Assembly implements IAssemblyContext
     }
 
     /**
-     * Executes this assembly as the child of another, meaning that it will process using the same stack.
+     * Executes this assembly as the child of another, meaning that it will process using the same stack. This is how
+     * you can nest & link assemblies within each other. Use carefully if you are manually invoking this method.
      * @param IAssemblyContext $parent
      * @return InstructionResult
      */
-    public function ExecuteChild(IAssemblyContext $parent): InstructionResult
+    public function ExecuteLinkedAssembly(IAssemblyContext $parent): InstructionResult
     {
         return InstructionProcessor::Execute($this->instructions, $parent);
     }

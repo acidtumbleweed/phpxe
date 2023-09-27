@@ -36,7 +36,7 @@ final class CollectionItemInput implements IInputDynamic
     /**
      * @inheritDoc
      */
-    function GetHandle(): IVariable
+    public function GetHandle(): IVariable
     {
         return $this->handle;
     }
@@ -44,7 +44,7 @@ final class CollectionItemInput implements IInputDynamic
     /**
      * @inheritDoc
      */
-    function GetValue(IAssemblyContext $asm): IVariable|false
+    public function GetValue(IAssemblyContext $asm): IVariable|false
     {
         $collectionEntry = $asm->Stack()->Peek(ProcessStacks::Collection->value);
 

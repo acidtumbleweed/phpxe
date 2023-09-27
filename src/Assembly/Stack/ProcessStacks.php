@@ -27,4 +27,9 @@ enum ProcessStacks: int
      * ICollection
      */
     case Collection = 3;
+
+    /**
+     * IComponentAttributes
+     */
+    case ComponentAttributes = 4;
 }

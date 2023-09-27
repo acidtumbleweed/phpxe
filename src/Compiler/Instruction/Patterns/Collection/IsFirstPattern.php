@@ -1,20 +1,22 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\Collection;
+namespace Acidtumbleweed\Jetson\Compiler\Instruction\Patterns\Collection;
 
 use Acidtumbleweed\Jetson\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\Collection\IsFirstInstruction;
 use Acidtumbleweed\Jetson\Compiler\ICompilerContext;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
-use Acidtumbleweed\Jetson\Compiler\Pattern\IPattern;
+use Acidtumbleweed\Jetson\Compiler\Instruction\IPattern;
 
+/**
+ * Parses IsFirstInstruction for use in <foreach> elements.
+ */
 final class IsFirstPattern implements IPattern
 {
-
     /**
      * @inheritDoc
      */
-    function OnBeginParse(ParsedElement $element, ICompilerContext $com, mixed $data = null): IInstruction|false
+    public function OnBeginParse(ParsedElement $element, ICompilerContext $com, mixed $data = null): IInstruction|false
     {
         return new IsFirstInstruction($element->HasAttribute('not'));
     }
@@ -22,7 +24,7 @@ final class IsFirstPattern implements IPattern
     /**
      * @inheritDoc
      */
-    function OnBeginChildElement(ParsedElement $element, ICompilerContext $com): bool
+    public function OnBeginChildElement(ParsedElement $element, ICompilerContext $com): bool
     {
         return true;
     }
@@ -30,7 +32,7 @@ final class IsFirstPattern implements IPattern
     /**
      * @inheritDoc
      */
-    function OnEndChildElement(ParsedElement $element, ICompilerContext $com): bool
+    public function OnEndChildElement(ParsedElement $element, ICompilerContext $com): bool
     {
         return true;
     }
@@ -38,7 +40,7 @@ final class IsFirstPattern implements IPattern
     /**
      * @inheritDoc
      */
-    function OnEndParse(ParsedElement $element, ICompilerContext $com): IInstruction|bool
+    public function OnEndParse(ParsedElement $element, ICompilerContext $com): IInstruction|bool
     {
         return true;
     }

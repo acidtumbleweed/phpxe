@@ -32,17 +32,17 @@ final class InputFetcher
 
     /**
      * Fetches the real value for an input and returns the contents.
-     * @param IAssemblyContext $context
+     * @param IAssemblyContext $asm
      * @param IInput $input
      * @return IVariable|string|false
      * @throws Exception
      */
-    public static function Fetch(IAssemblyContext $context, IInput $input): IVariable|string|false
+    public static function Fetch(IAssemblyContext $asm, IInput $input): IVariable|string|false
     {
         if ($input instanceof IInputStatic)
             return $input->GetStatic();
         elseif ($input instanceof IInputDynamic)
-            return $input->GetValue($context);
+            return $input->GetValue($asm);
 
         throw new Exception('[FATAL] Invalid input type detected. Must be either an IInputStatic or IInputDynamic.');
     }

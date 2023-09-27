@@ -26,7 +26,7 @@ final class BoolVariable implements IVariable
     /**
      * @inheritDoc
      */
-    function HasValue(): bool
+    public function HasValue(): bool
     {
         return $this->value != null;
     }
@@ -34,7 +34,7 @@ final class BoolVariable implements IVariable
     /**
      * @inheritDoc
      */
-    function GetValue(): ?bool
+    public function GetValue(): ?bool
     {
         return $this->value;
     }
@@ -42,7 +42,7 @@ final class BoolVariable implements IVariable
     /**
      * @inheritDoc
      */
-    function TrySet(string $input): bool
+    public function TrySet(string $input): bool
     {
         if (empty($input))
             $this->value = false;

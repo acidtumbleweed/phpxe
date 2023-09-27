@@ -1,15 +1,15 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Pattern;
+namespace Acidtumbleweed\Jetson\Compiler\Instruction;
 
 use Acidtumbleweed\Jetson\Compiler\Logging\CompileLog;
-use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\ChildrenPattern;
-use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\Collection\IsAtPattern;
-use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\Collection\IsFirstPattern;
-use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\Collection\IsLastPattern;
-use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\ForEachPattern;
-use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\IfPattern;
-use Acidtumbleweed\Jetson\Compiler\Pattern\Patterns\VariableGroupPattern;
+use Acidtumbleweed\Jetson\Compiler\Instruction\Patterns\ChildrenPattern;
+use Acidtumbleweed\Jetson\Compiler\Instruction\Patterns\Collection\IsAtPattern;
+use Acidtumbleweed\Jetson\Compiler\Instruction\Patterns\Collection\IsFirstPattern;
+use Acidtumbleweed\Jetson\Compiler\Instruction\Patterns\Collection\IsLastPattern;
+use Acidtumbleweed\Jetson\Compiler\Instruction\Patterns\ForEachPattern;
+use Acidtumbleweed\Jetson\Compiler\Instruction\Patterns\IfPattern;
+use Acidtumbleweed\Jetson\Compiler\Instruction\Patterns\VariableGroupPattern;
 use Exception;
 use Monolog\Level;
 use ReflectionClass;
