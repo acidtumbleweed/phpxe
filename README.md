@@ -1,6 +1,17 @@
 # Jetson
  Jetson is an open-source Html parser & lightweight compiler that exports a series of instructions to an assembly that can be invoked. Jetson also provides users with the ability to define their own custom components and instructions that can be reused at a low cost.
-
+ Here is Jetson markup at a quick glance. These examples showcase the different ways you can interact with your backend:
+```
+<!-- Named Variables are defined on the back-end but can be presented through the markup using the '[var]' syntax. -->
+<site_article style="[article.style]" author_id="[article.author]">
+ <!-- These article elements are not known by HTML, they are custom instructions designed in Jetson, allowing you the freedom to create your own additions to the language. -->
+	<article_title><[article.title]></article_title>
+	<article_contents>
+		<[article.contents]>
+	</article_contents>
+</site_article>
+```
+Jetson is built with a compiler at its foundation, which allows a vast majority of processing to be offloaded to a compilation step, so that when the assembly is executed, it can perform its exact tasks at hand without having to deduce the markup each time.
 ## Compile an Assembly from a Source File
 The compiler breaks down the input source markup into individual instructions, packing them into an Assembly which can be later invoked.
 ```
