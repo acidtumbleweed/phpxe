@@ -8,6 +8,8 @@ use Acidtumbleweed\Jetson\Assembly\Input\InputFetcher;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionArray;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\BoolVariable;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\FloatVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\IntVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StringVariable;
 use Exception;
@@ -55,24 +57,30 @@ final class IfInstruction extends InstructionArray
             return InstructionResult::Fail;
 
         if ($value instanceof IVariable)
-            $value = ($value instanceof StringVariable) ? $value->GetValue() : strval($value->GetValue());
-
-        // If a condition doesn't evaluate to true, that isn't an error
-        // However, this instruction only processes its children if it does.
-        // If 'not' is true, it means, we want the condition to evaluate to false.
-        if ($asm->Conditions()->Evaluate($value) != $this->not)
         {
-            if (!$this->PushArrayStack($asm))
-                return InstructionResult::Fail;
+            $evaluation = false;
 
-            $result = $this->ProcessChildren($asm);
+            if ($value instanceof BoolVariable)
+                $evaluation = $value->GetValue();
+            elseif ($value instanceof IntVariable || $value instanceof FloatVariable)
+                $evaluation = $value->GetValue() > 0;
 
-            if (!$this->PopArrayStack($asm))
-                return InstructionResult::Fail;
+            if ($evaluation)
+            {
+                if (!$this->PushArrayStack($asm))
+                    return InstructionResult::Fail;
 
-            return $result;
+                $result = $this->ProcessChildren($asm);
+
+                if (!$this->PopArrayStack($asm))
+                    return InstructionResult::Fail;
+
+                return $result;
+            }
+
+            return InstructionResult::Pass;
         }
 
-        return InstructionResult::Pass;
+        return InstructionResult::Fail;
     }
 }

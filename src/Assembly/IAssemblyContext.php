@@ -4,7 +4,6 @@ namespace Acidtumbleweed\Jetson\Assembly;
 
 use Acidtumbleweed\Jetson\Assembly\Collection\ICollectionRegistry;
 use Acidtumbleweed\Jetson\Assembly\Component\IComponentRegistry;
-use Acidtumbleweed\Jetson\Assembly\Condition\IConditionMap;
 use Acidtumbleweed\Jetson\Assembly\Pipeline\IAssemblyImporter;
 use Acidtumbleweed\Jetson\Assembly\Stack\IProcessStack;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariableGroup;
@@ -32,12 +31,6 @@ interface IAssemblyContext
      * @return IComponentRegistry
      */
     function Components(): IComponentRegistry;
-
-    /**
-     * Returns a handle to this assembly's condition host.
-     * @return IConditionMap
-     */
-    function Conditions(): IConditionMap;
 
     /**
      * Returns a handle to this assembly's root variable group.

@@ -6,7 +6,6 @@ use Acidtumbleweed\Jetson\Assembly\Collection\CollectionRegistry;
 use Acidtumbleweed\Jetson\Assembly\Collection\ICollectionRegistry;
 use Acidtumbleweed\Jetson\Assembly\Component\ComponentRegistry;
 use Acidtumbleweed\Jetson\Assembly\Component\IComponentRegistry;
-use Acidtumbleweed\Jetson\Assembly\Condition\IConditionMap;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionProcessor;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Pipeline\IAssemblyImporter;
@@ -95,14 +94,6 @@ final class Assembly implements IAssemblyContext
     public function Components(): IComponentRegistry
     {
         return $this->components;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function Conditions(): IConditionMap
-    {
-        return $this->heap;
     }
 
     /**

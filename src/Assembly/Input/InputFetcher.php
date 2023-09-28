@@ -34,10 +34,10 @@ final class InputFetcher
      * Fetches the real value for an input and returns the contents.
      * @param IAssemblyContext $asm
      * @param IInput $input
-     * @return IVariable|string|false
+     * @return IVariable|false
      * @throws Exception
      */
-    public static function Fetch(IAssemblyContext $asm, IInput $input): IVariable|string|false
+    public static function Fetch(IAssemblyContext $asm, IInput $input): IVariable|false
     {
         if ($input instanceof IInputStatic)
             return $input->GetStatic();
