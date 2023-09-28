@@ -66,6 +66,12 @@ final class CompilerState implements ICompilerState
     private array $isHtmlMap = [];
 
     /**
+     * Maps instructions by name to know if they are an array.
+     * @var array
+     */
+    private array $isArrayMap = [];
+
+    /**
      * Maps a component name to an index in the component registry
      * @var int[]
      */
@@ -295,7 +301,7 @@ final class CompilerState implements ICompilerState
                 {
                     $com->Log()->Log(Level::Debug, "HtmlInstruction detected - <$name>");
 
-                    // Only Html elements will be stored as true, so we can differentiate easily
+                    // Keep track of all our Html elements by name so that we can determine how to handle them
                     if (!array_key_exists($name, $this->isHtmlMap))
                         $this->isHtmlMap[$name] = true;
                 }
@@ -309,6 +315,10 @@ final class CompilerState implements ICompilerState
                     {
                         $com->Log()->Log(Level::Debug, "IInstructionArray detected - <$name>");
 
+                        // Keep track of all our Html elements by name so that we can determine how to handle them
+                        if (!array_key_exists($name, $this->isArrayMap))
+                            $this->isArrayMap[$name] = true;
+
                         // If this is a beginning element, we need to push it onto the stack
                         if ($element->Closure() == ElementClosure::Open)
                         {
@@ -316,13 +326,6 @@ final class CompilerState implements ICompilerState
 
                             if (!$com->Stack()->Push(ProcessStacks::Array->value, $name, $instruction))
                                 $com->Log()->LeaveMessage(Level::Error, "Failed to push instruction onto the stack (Array) - $name", InstructionResult::Fail);
-                        }
-                        elseif ($element->Closure() == ElementClosure::End)
-                        {
-                            $com->Log()->Log(Level::Debug, "Popping this instruction array off the stack");
-
-                            if (!$com->Stack()->Pop(ProcessStacks::Array->value))
-                                $com->Log()->LeaveMessage(Level::Error, "Failed to pop instruction onto the stack (Array) - $name", InstructionResult::Fail);
                         }
                     }
                     else
@@ -358,6 +361,25 @@ final class CompilerState implements ICompilerState
             if (!$this->_AttemptPatternOnEndChildElement($element, $com))
                 return $com->Log()->LeaveMessage(Level::Error, "_AttemptPatternOnEndChildElement failed for instruction at element - {$element->Name()}", InstructionResult::Fail);
 
+            // If this was a Html instruction, ignore it
+            if (array_key_exists($element->Name(), $this->isHtmlMap))
+            {
+                $com->Log()->Log(Level::Debug, "Appending html for end element - {$element->Name()}");
+
+                $this->_AppendHtml($element, $com);
+
+                return $com->Log()->Leave(InstructionResult::Pass);
+            }
+
+            // If this is an array type, we need to pop it from the stack
+            if (array_key_exists($element->Name(), $this->isArrayMap))
+            {
+                $com->Log()->Log(Level::Debug, "Popping this instruction array off the stack - {$element->Name()}");
+
+                if (!$com->Stack()->Pop(ProcessStacks::Array->value))
+                    $com->Log()->LeaveMessage(Level::Error, "Failed to pop instruction onto the stack (Array) - {$element->Name()}", InstructionResult::Fail);
+            }
+
             // If this element represents a pattern, handle ending and popping it
             if ($com->Patterns()->HasPattern($element->Name()))
             {
@@ -368,21 +390,14 @@ final class CompilerState implements ICompilerState
 
                 return $com->Log()->Leave(InstructionResult::Pass);
             }
+
             // Otherwise check if this is a component element ending
-            elseif ($this->_IsComponent($com, $element->Name()))
+            if ($this->_IsComponent($com, $element->Name()))
             {
                 $com->Log()->Log(Level::Debug, "Attempting to end the component for - {$element->Name()}");
 
                 if ($this->_AttemptComponentEnd($element, $com) === false)
                     return $com->Log()->LeaveMessage(Level::Error, "_AttemptComponentEnd failed - {$element->Name()}", InstructionResult::Fail);
-
-                return $com->Log()->Leave(InstructionResult::Pass);
-            }
-
-            // If this was a Html instruction, ignore it
-            if (array_key_exists($element->Name(), $this->isHtmlMap))
-            {
-                $this->_AppendHtml($element, $com);
 
                 return $com->Log()->Leave(InstructionResult::Pass);
             }
@@ -794,11 +809,6 @@ final class CompilerState implements ICompilerState
             // Pop the pattern from the stack
             if ($com->Stack()->Pop(ProcessStacks::Pattern->value) === false)
                 return $com->Log()->LeaveMessage(Level::Error, "Failed to pop a pattern from the stack", false);
-
-            // Pop from the array stack if this is an array
-            if ($entry->instruction instanceof IInstructionArray)
-                if ($com->Stack()->Pop(ProcessStacks::Array->value) === false)
-                    return $com->Log()->LeaveMessage(Level::Error, "Failed to pop an array from the stack", false);
         }
         return $com->Log()->Leave();
     }
