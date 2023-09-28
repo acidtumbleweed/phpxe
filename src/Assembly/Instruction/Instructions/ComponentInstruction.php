@@ -47,11 +47,32 @@ final class ComponentInstruction extends InstructionArray implements IComponentA
     }
 
     /**
+     * Pushes any required entries onto the stack before processing the children of this element.
+     * @param IAssemblyContext $asm
+     * @return bool
+     */
+    private function _PushStacks(IAssemblyContext $asm): bool
+    {
+        return $this->PushArrayStack($asm)
+            && $asm->Stack()->Push(ProcessStacks::ComponentAttributes->value, 0, $this);
+    }
+
+    /**
+     * Pops any entries from the stack that have been pushed by this element.
+     * @param IAssemblyContext $asm
+     * @return bool
+     */
+    private function _PopStacks(IAssemblyContext $asm): bool
+    {
+        return $this->PopArrayStack($asm)
+            && $asm->Stack()->Pop(ProcessStacks::ComponentAttributes->value);
+    }
+
+    /**
      * @inheritDoc
      */
     public function Process(IAssemblyContext $asm): InstructionResult
     {
-        $asm->Stack()->Push(ProcessStacks::ComponentAttributes->value, 0, $this);
 
         // Grab the component from our global instance list
         // and then process its assembly using the data stored here.
@@ -60,22 +81,34 @@ final class ComponentInstruction extends InstructionArray implements IComponentA
 
         if ($component instanceof IComponent)
         {
-            if (!$component->Process($this, $this))
+            if (!$this->_PushStacks($asm))
                 return InstructionResult::Fail;
+
+            if (!$component->Process($this, $this))
+            {
+                $this->_PopStacks($asm);
+
+                return InstructionResult::Fail;
+            }
 
             $componentAsm = $asm->Components()->GetAssemblyAtIndex($this->component);
 
             if (!$componentAsm instanceof Assembly)
+            {
+                $this->_PopStacks($asm);
+
                 return InstructionResult::Fail;
+            }
 
             $return = $componentAsm->ExecuteLinkedAssembly($asm);
+
+            if (!$this->_PopStacks($asm))
+                return InstructionResult::Fail;
         }
         else
         {
             $return = InstructionResult::Fail;
         }
-
-        $asm->Stack()->Pop(ProcessStacks::ComponentAttributes->value);
 
         return $return;
     }

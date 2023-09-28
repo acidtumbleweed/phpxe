@@ -3,6 +3,7 @@
 namespace Acidtumbleweed\Jetson\Assembly\Instruction;
 
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
+use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
 
 /**
  * An abstract base class to help facilitate the implementation of
@@ -30,7 +31,7 @@ abstract class InstructionArray implements IInstructionArray
     /**
      * @inheritDoc
      */
-    function ProcessChildren(IAssemblyContext $asm): InstructionResult
+    public function ProcessChildren(IAssemblyContext $asm): InstructionResult
     {
         return InstructionProcessor::Execute($this->instructions, $asm);
     }
@@ -38,7 +39,7 @@ abstract class InstructionArray implements IInstructionArray
     /**
      * @inheritDoc
      */
-    function InstructionCount(): int
+    public function InstructionCount(): int
     {
         return count($this->instructions);
     }
@@ -46,7 +47,7 @@ abstract class InstructionArray implements IInstructionArray
     /**
      * @inheritDoc
      */
-    function InstructionAtIndex(int $index): IInstruction|false
+    public function InstructionAtIndex(int $index): IInstruction|false
     {
         return $this->instructions[$index];
     }
@@ -54,9 +55,29 @@ abstract class InstructionArray implements IInstructionArray
     /**
      * @inheritDoc
      */
-    function AppendInstruction(IInstruction $i): bool
+    public function AppendInstruction(IInstruction $i): bool
     {
         $this->instructions []= $i;
         return true;
+    }
+
+    /**
+     * Invoked by inheriting classes so that it can be properly used on the stack.
+     * @param IAssemblyContext $asm
+     * @return bool
+     */
+    protected function PushArrayStack(IAssemblyContext $asm): bool
+    {
+        return $asm->Stack()->Push(ProcessStacks::Array->value, 0, $this);
+    }
+
+    /**
+     * Invoked by inheriting classes so that it can be removed from the stack.
+     * @param IAssemblyContext $asm
+     * @return bool
+     */
+    protected function PopArrayStack(IAssemblyContext $asm): bool
+    {
+        return $asm->Stack()->Pop(ProcessStacks::Array->value) !== false;
     }
 }

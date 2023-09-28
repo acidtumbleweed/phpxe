@@ -61,7 +61,17 @@ final class IfInstruction extends InstructionArray
         // However, this instruction only processes its children if it does.
         // If 'not' is true, it means, we want the condition to evaluate to false.
         if ($asm->Conditions()->Evaluate($value) != $this->not)
-            return $this->ProcessChildren($asm);
+        {
+            if (!$this->PushArrayStack($asm))
+                return InstructionResult::Fail;
+
+            $result = $this->ProcessChildren($asm);
+
+            if (!$this->PopArrayStack($asm))
+                return InstructionResult::Fail;
+
+            return $result;
+        }
 
         return InstructionResult::Pass;
     }

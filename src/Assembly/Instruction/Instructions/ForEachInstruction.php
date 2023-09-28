@@ -34,6 +34,29 @@ final class ForEachInstruction extends InstructionArray
     }
 
     /**
+     * Pushes any required entries onto the stack before processing the children of this element.
+     * @param IAssemblyContext $asm
+     * @param CollectionStackEntry $entry
+     * @return bool
+     */
+    private function _PushStacks(IAssemblyContext $asm, CollectionStackEntry $entry): bool
+    {
+        return $this->PushArrayStack($asm)
+            && $asm->Stack()->Push(ProcessStacks::Collection->value, 0, $entry);
+    }
+
+    /**
+     * Pops any entries from the stack that have been pushed by this element.
+     * @param IAssemblyContext $asm
+     * @return bool
+     */
+    private function _PopStacks(IAssemblyContext $asm): bool
+    {
+        return $this->PopArrayStack($asm)
+            && $asm->Stack()->Pop(ProcessStacks::Collection->value);
+    }
+
+    /**
      * @inheritDoc
      * @throws Exception
      */
@@ -68,26 +91,31 @@ final class ForEachInstruction extends InstructionArray
         // element can access its items.
         $entry = new CollectionStackEntry($collection);
 
-        if (!$asm->Stack()->Push(ProcessStacks::Collection->value, 0, $entry))
+        //if (!$asm->Stack()->Push(ProcessStacks::Collection->value, 0, $entry))
+        if (!$this->_PushStacks($asm, $entry))
             return InstructionResult::Fail;
 
         // For each item in the collection, process the children
         for ($i=0; $i<$count; ++$i)
         {
             if (!$entry->Next())
+            {
+                $this->_PopStacks($asm);
+
                 return InstructionResult::Fail;
+            }
 
             // Process the children for each item in the collection
             if (($result = $this->ProcessChildren($asm)) != InstructionResult::Pass)
             {
                 // Something went wrong, pop the collection and return the current result
-                $asm->Stack()->Pop(ProcessStacks::Collection->value);
+                $this->_PopStacks($asm);
 
                 return $result;
             }
         }
 
-        if ($asm->Stack()->Pop(ProcessStacks::Collection->value) === false)
+        if (!$this->_PopStacks($asm))
             return InstructionResult::Fail;
 
         return InstructionResult::Pass;

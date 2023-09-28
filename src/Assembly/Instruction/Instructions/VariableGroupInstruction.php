@@ -36,6 +36,29 @@ final class VariableGroupInstruction extends InstructionArray
     }
 
     /**
+     * Pushes any required entries onto the stack before processing the children of this element.
+     * @param IAssemblyContext $asm
+     * @param IVariableGroup $group
+     * @return bool
+     */
+    private function _PushStacks(IAssemblyContext $asm, IVariableGroup $group): bool
+    {
+        return $this->PushArrayStack($asm)
+            && $asm->Stack()->Push(ProcessStacks::VariableGroup->value, 0, $group);
+    }
+
+    /**
+     * Pops any entries from the stack that have been pushed by this element.
+     * @param IAssemblyContext $asm
+     * @return bool
+     */
+    private function _PopStacks(IAssemblyContext $asm): bool
+    {
+        return $this->PopArrayStack($asm)
+            && $asm->Stack()->Pop(ProcessStacks::VariableGroup->value);
+    }
+
+    /**
      * @inheritDoc
      * @throws Exception
      */
@@ -49,13 +72,13 @@ final class VariableGroupInstruction extends InstructionArray
         // Once we have our selected group, push it onto the stack.
         // Whenever the variable group is requested, it will pull the last one on the stack or
         // the assembly will provide the root by default.
-        if ($asm->Stack()->Push(ProcessStacks::VariableGroup->value, 0, $group) === false)
+        if (!$this->_PushStacks($asm, $group))
             return InstructionResult::Fail;
 
         // Process our children with the group on the stack
         $result = $this->ProcessChildren($asm);
 
-        if ($asm->Stack()->Pop(ProcessStacks::VariableGroup->value) === false)
+        if (!$this->_PopStacks($asm))
             return InstructionResult::Fail;
 
         // echo '<pre>'; print_r($this->instructions); echo '</pre>';

@@ -26,9 +26,6 @@ final class InstructionProcessor
             {
                 $result = InstructionResult::Pending;
 
-                if ($instruction instanceof IInstructionArray)
-                    $asm->Stack()->Push(ProcessStacks::Array->value, 0, $instruction);
-
                 while ($result == InstructionResult::Pending)
                     $result = $instruction->Process($asm);
 

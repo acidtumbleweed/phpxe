@@ -14,7 +14,6 @@ use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\ComponentInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\HtmlInstruction;
 use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\InputInstruction;
-use Acidtumbleweed\Jetson\Assembly\Instruction\Instructions\PopInstruction;
 use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStackEntry;
 use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
@@ -61,10 +60,10 @@ final class CompilerState implements ICompilerState
     private ?Assembly $assembly = null;
 
     /**
-     * Maps instructions to their types.
+     * Maps instructions by name to know if they are pure html.
      * @var array
      */
-    private array $instructionTypeMap = [];
+    private array $isHtmlMap = [];
 
     /**
      * Maps a component name to an index in the component registry
@@ -297,8 +296,8 @@ final class CompilerState implements ICompilerState
                     $com->Log()->Log(Level::Debug, "HtmlInstruction detected - <$name>");
 
                     // Only Html elements will be stored as true, so we can differentiate easily
-                    if (!array_key_exists($name, $this->instructionTypeMap))
-                        $this->instructionTypeMap[$name] = true;
+                    if (!array_key_exists($name, $this->isHtmlMap))
+                        $this->isHtmlMap[$name] = true;
                 }
                 else
                 {
@@ -310,10 +309,6 @@ final class CompilerState implements ICompilerState
                     {
                         $com->Log()->Log(Level::Debug, "IInstructionArray detected - <$name>");
 
-                        // Register this element's type in case we haven't yet, this way we can easily reference it later
-                        if (!array_key_exists($element->Name(), $this->instructionTypeMap))
-                            $this->instructionTypeMap[$name] = ProcessStacks::Array->value;
-
                         // If this is a beginning element, we need to push it onto the stack
                         if ($element->Closure() == ElementClosure::Open)
                         {
@@ -322,12 +317,12 @@ final class CompilerState implements ICompilerState
                             if (!$com->Stack()->Push(ProcessStacks::Array->value, $name, $instruction))
                                 $com->Log()->LeaveMessage(Level::Error, "Failed to push instruction onto the stack (Array) - $name", InstructionResult::Fail);
                         }
-                        else
+                        elseif ($element->Closure() == ElementClosure::End)
                         {
                             $com->Log()->Log(Level::Debug, "Popping this instruction array off the stack");
 
-                            // Otherwise, add a pop instruction for the compiler for singular elements, since we don't need them on the stack
-                            $this->_AddInstruction(new PopInstruction(ProcessStacks::Array), $com);
+                            if (!$com->Stack()->Pop(ProcessStacks::Array->value))
+                                $com->Log()->LeaveMessage(Level::Error, "Failed to pop instruction onto the stack (Array) - $name", InstructionResult::Fail);
                         }
                     }
                     else
@@ -382,46 +377,17 @@ final class CompilerState implements ICompilerState
                     return $com->Log()->LeaveMessage(Level::Error, "_AttemptComponentEnd failed - {$element->Name()}", InstructionResult::Fail);
 
                 return $com->Log()->Leave(InstructionResult::Pass);
-                /*
-
-                return $com->Log()->Leave(InstructionResult::Pass);
-                */
             }
-            // The type should be appended at this point
-            elseif (!array_key_exists($element->Name(), $this->instructionTypeMap))
-                return $com->Log()->LeaveMessage(Level::Error, "Popping an element that hasn't been pushed - {$element->Name()}", InstructionResult::Fail);
-
-            // Retrieve the compiler stack for this element
-            $compilerStack = $this->instructionTypeMap[$element->Name()];
 
             // If this was a Html instruction, ignore it
-            if ($compilerStack === true)
+            if (array_key_exists($element->Name(), $this->isHtmlMap))
             {
                 $this->_AppendHtml($element, $com);
 
                 return $com->Log()->Leave(InstructionResult::Pass);
             }
-            // Otherwise, we need to update the stack and pop the appropriate type
-            elseif ($compilerStack instanceof ProcessStacks)
-            {
-                $com->Log()->Log(Level::Debug, "Popping the stack $compilerStack->name for the element - {$element->Name()}");
-
-                // Attempt to pop the last entry off the stack for this element type
-                $entry = $com->Stack()->Pop($compilerStack->value);
-
-                if ($entry === false)
-                    return $com->Log()->LeaveMessage(Level::Error, "The instruction failed to be retrieved on the stack when we are popping from it - {$element->Name()}", InstructionResult::Fail);
-
-                if (strstr($entry->id, $element->Name()) != 0)
-                    return $com->Log()->LeaveMessage(Level::Error, "Popping mismatched elements - Element: {$element->Name()} Stack: $entry->id", InstructionResult::Fail);
-
-                // Add a pop instruction for the compiler
-                $this->_AddInstruction(new PopInstruction($compilerStack), $com);
-
-                return $com->Log()->Leave(InstructionResult::Pass);
-            }
         }
-        return $com->Log()->LeaveMessage(Level::Error, "Invalid compiler stack type on end element detected - Element: {$element->Name()}", InstructionResult::Fail);
+        return $com->Log()->LeaveMessage(Level::Error, "Invalid element type on end element detected - Element: {$element->Name()}", InstructionResult::Fail);
     }
 
     /**
@@ -831,13 +797,8 @@ final class CompilerState implements ICompilerState
 
             // Pop from the array stack if this is an array
             if ($entry->instruction instanceof IInstructionArray)
-            {
                 if ($com->Stack()->Pop(ProcessStacks::Array->value) === false)
                     return $com->Log()->LeaveMessage(Level::Error, "Failed to pop an array from the stack", false);
-
-                // Push a pop instruction so the request can be properly executed
-                $this->_AddInstruction(new PopInstruction(ProcessStacks::Array), $com);
-            }
         }
         return $com->Log()->Leave();
     }

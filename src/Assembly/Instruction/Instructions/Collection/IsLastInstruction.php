@@ -46,7 +46,17 @@ final class IsLastInstruction extends InstructionArray
             $collection = $entry->value;
 
             if (($collection->Index() == ($collection->Collection()->Count()-1)) != $this->not)
-                return $this->ProcessChildren($asm);
+            {
+                if (!$this->PushArrayStack($asm))
+                    return InstructionResult::Fail;
+
+                $result = $this->ProcessChildren($asm);
+
+                if (!$this->PopArrayStack($asm))
+                    return InstructionResult::Fail;
+
+                return $result;
+            }
 
             return InstructionResult::Pass;
         }
