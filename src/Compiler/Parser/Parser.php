@@ -12,6 +12,7 @@ use Acidtumbleweed\Jetson\Assembly\Input\Inputs\GenericVariableInput;
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StringVariable;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
+use Acidtumbleweed\Jetson\Compiler\Stats\CompileTaskStats;
 use Acidtumbleweed\Jetson\Compiler\Variable\VariableGuesser;
 
 /**
@@ -225,7 +226,7 @@ final class Parser implements IParser
     /**
      * @inheritDoc
      */
-    public function NextParsedElement(bool $fromCurrent): ParsedElement|false
+    public function NextParsedElement(bool $fromCurrent, CompileTaskStats $stats): ParsedElement|false
     {
         $start = $this->ToNext('<', $fromCurrent);
 
@@ -327,7 +328,7 @@ final class Parser implements IParser
                                 return false;
 
                             // Store the value for the attribute
-                            if (!$this->_AddAttribute($attributes, $attributesDynamic, $attribute, $valContent))
+                            if (!$this->_AddAttribute($attributes, $attributesDynamic, $attribute, $valContent, $stats))
                                 return false;
                         }
                         break;
@@ -339,7 +340,7 @@ final class Parser implements IParser
                             $elementEnd = $this->ToNext('>', false);
                             if ($elementEnd === false)
                                 return false;
-                            if (!$this->_AddAttribute($attributes, $attributesDynamic, $attribute, true))
+                            if (!$this->_AddAttribute($attributes, $attributesDynamic, $attribute, true, $stats))
                                 return false;
                             $end = $this->Head();
                         }
@@ -347,7 +348,7 @@ final class Parser implements IParser
 
                     // We reached the end of the tag
                     case '>':
-                        if (!$this->_AddAttribute($attributes, $attributesDynamic, $attribute, true))
+                        if (!$this->_AddAttribute($attributes, $attributesDynamic, $attribute, true, $stats))
                             return false;
                         $end = $this->Head();
                         break 2;
@@ -365,6 +366,11 @@ final class Parser implements IParser
 
         if (!($nameInput instanceof IInput))
             return false;
+
+        if ($nameInput instanceof IInputStatic)
+            $stats->AddStaticInput();
+        else
+            $stats->AddDynamicInput();
 
         return new ParsedElement($nameInput, $type, $attributes, $attributesDynamic, $start, $end);
     }
@@ -392,11 +398,17 @@ final class Parser implements IParser
      * @param array $arrDynamic
      * @param string $name
      * @param string|true $value
+     * @param CompileTaskStats $stats
      * @return bool
      */
-    private function _AddAttribute(array& $arrStatic, array& $arrDynamic, string $name, string|bool $value): bool
+    private function _AddAttribute(array& $arrStatic, array& $arrDynamic, string $name, string|bool $value, CompileTaskStats $stats): bool
     {
         $nameInput = $this->GetInputFromString($name);
+
+        if ($nameInput instanceof IInputStatic)
+            $stats->AddStaticInput();
+        else
+            $stats->AddDynamicInput();
 
         if ($nameInput === false)
             return false;
@@ -415,7 +427,16 @@ final class Parser implements IParser
             // Foreach token, parse it into an input, this is how Jetson allows you to string
             // multiple inputs in an attribute value
             foreach ($valueTokens as $token)
-                $valueInput []= $this->GetInputFromString($token);
+            {
+                $tokenInput = $this->GetInputFromString($token);
+
+                if ($tokenInput instanceof IInputStatic)
+                    $stats->AddStaticInput();
+                else
+                    $stats->AddDynamicInput();
+
+                $valueInput []= $tokenInput;
+            }
         }
 
         // If static, we will never need to process the element input

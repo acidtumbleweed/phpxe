@@ -70,9 +70,6 @@ final class IfPattern implements IPattern
                 return $com->Log()->LeaveMessage(Level::Error, "Exactly (and only) one value may be authored for element - {$element->Name()}", false);
 
             $conditionInput = $values[0];
-
-            if (!$conditionInput instanceof IInputStatic)
-                return $com->Log()->LeaveMessage(Level::Error, "Only static attribute values are supported for element - {$element->Name()}", false);
         }
         return $com->Log()->Leave(
             new IfInstruction($conditionInput, $element->HasAttribute('not'))

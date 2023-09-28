@@ -3,6 +3,7 @@
 namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
+use Acidtumbleweed\Jetson\Compiler\Stats\CompileTaskStats;
 
 interface ICompiler
 {
@@ -12,6 +13,12 @@ interface ICompiler
      * @return CompilerConfiguration
      */
     function Configuration(): CompilerConfiguration;
+
+    /**
+     * A handle to this compile task's stats, which keep track of certain aspects of this process.
+     * @return CompileTaskStats
+     */
+    function Stats(): CompileTaskStats;
 
     /**
      * Attempts to parse the provided source into an assembly object. Returns the Assembly if it

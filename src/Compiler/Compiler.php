@@ -15,6 +15,7 @@ use Acidtumbleweed\Jetson\Compiler\Instruction\PatternService;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\IAssemblyExporter;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\IPipelineService;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\PipelineEntry;
+use Acidtumbleweed\Jetson\Compiler\Stats\CompileTaskStats;
 use Exception;
 use Monolog\Level;
 use ReflectionClass;
@@ -30,6 +31,11 @@ final class Compiler implements ICompiler, IPipelineService
      * @var CompilerConfiguration
      */
     private CompilerConfiguration $configuration;
+
+    /**
+     * @var CompileTaskStats
+     */
+    private CompileTaskStats $stats;
 
     /**
      * @var IInputParser
@@ -81,6 +87,8 @@ final class Compiler implements ICompiler, IPipelineService
 
         $this->log->Log(Level::Alert, "Welcome to Jetson, prepare to take flight.");
 
+        $this->stats = new CompileTaskStats();
+
         $this->patternService->RegisterCorePatterns($this->log);
     }
 
@@ -90,6 +98,14 @@ final class Compiler implements ICompiler, IPipelineService
     public function Configuration(): CompilerConfiguration
     {
         return $this->configuration;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function Stats(): CompileTaskStats
+    {
+        return $this->stats;
     }
 
     /**

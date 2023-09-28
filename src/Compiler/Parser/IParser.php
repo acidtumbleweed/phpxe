@@ -4,6 +4,7 @@ namespace Acidtumbleweed\Jetson\Compiler\Parser;
 
 use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 use Acidtumbleweed\Jetson\Compiler\Parser\Elements\ParsedElement;
+use Acidtumbleweed\Jetson\Compiler\Stats\CompileTaskStats;
 
 /**
  * The core interface for a text/HTML parsing class
@@ -116,9 +117,10 @@ interface IParser
      * Reads the next element within expected HTML markup. Returns a valid ParsedElement
      * or false if it failed to parse one.
      * @param bool $fromCurrent
+     * @param CompileTaskStats $stats
      * @return ParsedElement|false
      */
-    function NextParsedElement(bool $fromCurrent): ParsedElement|false;
+    function NextParsedElement(bool $fromCurrent, CompileTaskStats $stats): ParsedElement|false;
 
     /**
      * Attempts to create an IInput from the input string source. If an input pattern isn't found, this should

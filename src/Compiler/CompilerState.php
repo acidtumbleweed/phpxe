@@ -136,7 +136,7 @@ final class CompilerState implements ICompilerState
                 return $com->Log()->LeaveMessage(Level::Debug, "Parsing already complete for this task state", InstructionResult::Pass);
 
             // Attempt to read the next element in the markup
-            $element = $com->Parser()->NextParsedElement(false);
+            $element = $com->Parser()->NextParsedElement(false, $com->Compiler()->Stats());
 
             // If there are any gaps between elements, include it as raw text
             $this->_EchoElementGap($this->lastElement, $element === false ? null : $element, $com);
@@ -280,6 +280,8 @@ final class CompilerState implements ICompilerState
     {
         $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_OnNewElement()");
         {
+            $com->Compiler()->Stats()->AddElement();
+
             $name = $element->Name();
 
             // If a pattern is currently on the stack, it should process this as a child
@@ -516,7 +518,12 @@ final class CompilerState implements ICompilerState
             {
                 $com->Log()->Log(Level::Debug, "Found a pattern for the element - {$element->Name()}");
 
+                $com->Compiler()->Stats()->AddPattern();
+
                 $instruction = $pattern->OnBeginParse($element, $com);
+
+                if ($instruction === false)
+                    return $com->Log()->LeaveMessage(Level::Error, "OnBeginParse failed for pattern element with name - {$element->Name()}", false);
 
                 // Push the current pattern onto the stack
                 if (!$com->Stack()->Push(ProcessStacks::Pattern->value, $element->Name(), new PatternStackEntry($pattern, $instruction)))
@@ -543,6 +550,8 @@ final class CompilerState implements ICompilerState
 
             if ($instruction === false)
                 return $com->Log()->LeaveMessage(Level::Error, "Failed to register a component instruction for the element - {$element->Name()}", false);
+
+            $com->Compiler()->Stats()->AddComponent();
         }
         return $com->Log()->Leave($instruction);
     }
@@ -557,6 +566,8 @@ final class CompilerState implements ICompilerState
     {
         $com->Log()->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerState::_AddInstruction()");
         {
+            $com->Compiler()->Stats()->AddInstruction();
+
             if (!($instruction instanceof HtmlInstruction))
             {
                 $com->Log()->Log(Level::Debug, "Ending Html, not an HtmlInstruction");
