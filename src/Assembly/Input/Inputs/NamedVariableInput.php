@@ -35,7 +35,7 @@ final class NamedVariableInput implements IInputDynamic
      */
     public function __construct(
         private readonly IntVariable|StringVariable $handle
-    ) {}
+    ) { }
 
     /**
      * Static constructor for serialization.

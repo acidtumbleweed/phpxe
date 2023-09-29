@@ -13,6 +13,8 @@ use Acidtumbleweed\Jetson\Assembly\Input\IInputDynamic;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionArray;
 use Acidtumbleweed\Jetson\Assembly\Instruction\InstructionResult;
 use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\ArrayVariable;
+use Exception;
 
 /**
  * A ComponentInstruction uses an index mapping to the component registry so that
@@ -21,27 +23,42 @@ use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
 final class ComponentInstruction extends InstructionArray implements IComponentAttributes
 {
     /**
+     * @var IInput[]|null
+     */
+    private ?array $attributes = null;
+
+    /**
      * The primary constructor for the ComponentInstruction object, requiring its index
      * into the component registry.
      * @param int $component The index into the component registry representing this instruction's instance.
-     * @param ElementAttribute[] $attributes An associative array where each attribute is mapped by its name.
+     * @param ElementAttribute[] $elementAttributes An associative array where each attribute is mapped by its name.
+     * @throws Exception
      */
     public function __construct(
         private readonly int $component,
-        private readonly mixed $attributes = null
-    ) {}
+        mixed $elementAttributes = null
+    )
+    {
+        if (!empty($elementAttributes))
+        {
+            $this->attributes = [];
+            if (!$this->_CreateAttributeInputs($elementAttributes))
+                throw new Exception('');
+        }
+    }
 
     /**
      * Static constructor for serialization.
      * @param array $arr
      * @return object
+     * @throws Exception
      */
     public static function __set_state(array $arr)
     {
         $inst = new ComponentInstruction(
             $arr['component'],
-            $arr['attributes'],
         );
+        $inst->attributes = $arr['attributes'];
         $inst->__set_state_parent($arr);
         return $inst;
     }
@@ -73,7 +90,6 @@ final class ComponentInstruction extends InstructionArray implements IComponentA
      */
     public function Process(IAssemblyContext $asm): InstructionResult
     {
-
         // Grab the component from our global instance list
         // and then process its assembly using the data stored here.
         // Its children will be processed once a <children level="1" /> tag is processed.
@@ -93,14 +109,20 @@ final class ComponentInstruction extends InstructionArray implements IComponentA
 
             $componentAsm = $asm->Components()->GetAssemblyAtIndex($this->component);
 
-            if (!$componentAsm instanceof Assembly)
+            if ($componentAsm instanceof Assembly)
+            {
+                $return = $componentAsm->ExecuteLinkedAssembly($asm);
+            }
+            elseif ($componentAsm instanceof ArrayVariable)
+            {
+                $return = $asm->ExecuteLinkedInstructions($componentAsm->GetValue());
+            }
+            else
             {
                 $this->_PopStacks($asm);
 
                 return InstructionResult::Fail;
             }
-
-            $return = $componentAsm->ExecuteLinkedAssembly($asm);
 
             if (!$this->_PopStacks($asm))
                 return InstructionResult::Fail;
@@ -118,7 +140,7 @@ final class ComponentInstruction extends InstructionArray implements IComponentA
      */
     public function HasAttribute(string $name): bool
     {
-        return $this->attributes != null && array_key_exists($name, $this->attributes);
+        return !empty($this->attributes) && array_key_exists($name, $this->attributes);
     }
 
     /**
@@ -127,5 +149,27 @@ final class ComponentInstruction extends InstructionArray implements IComponentA
     public function GetAttribute(string $name): IInput
     {
         return $this->attributes[$name];
+    }
+
+    /**
+     * @param ElementAttribute[] $elementAttributes
+     * @return bool
+     */
+    private function _CreateAttributeInputs(array $elementAttributes): bool
+    {
+        foreach ($elementAttributes as $name=>$elementAttribute)
+        {
+            $sequentialInput = $elementAttribute->GenerateInputSequential();
+
+            if ($sequentialInput === true)
+                continue;
+
+            if ($sequentialInput === false)
+                return false;
+
+            $this->attributes[$name] = $sequentialInput;
+        }
+
+        return true;
     }
 }

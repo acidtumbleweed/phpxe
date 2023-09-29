@@ -91,10 +91,11 @@ final class CompilerState implements ICompilerState
 
     /**
      * The primary constructor for a CompilerState object which primes it for the task.
+     * @param string $componentExportDirectory
      */
-    public function __construct()
+    public function __construct(string $componentExportDirectory)
     {
-        $this->components = new ComponentRegistry();
+        $this->components = new ComponentRegistry($componentExportDirectory);
     }
 
     /**
@@ -842,26 +843,31 @@ final class CompilerState implements ICompilerState
             // The root component export directory
             $root = $com->Compiler()->Configuration()->ExportComponentDirectory();
 
+            $importer = $com->Task()->PipelineEntry()->Importer();
+
             for ($i=0; $i<$count; ++$i)
             {
                 // Keep a handle to this component's name
                 $name = $this->componentNames[$i];
 
+                $metadata = $components->GetComponentMetaDataAtIndex($i);
+
+                $com->Log()->Log(Level::Debug, "Compiling component with the name - $name and class {$metadata->GetClass()}");
+
+                // Prime the component so it can be referenced
+                $components->PrimeComponentAtIndex($i, $importer, $root);
+
                 // Grab a reference to component instance which will process our request
                 $component = $components->GetComponentAtIndex($i);
 
                 // Lets us know if this component is meant to be embedded into the assembly or not
-                $embedded = $components->GetComponentMetaDataAtIndex($i)->IsEmbedded();
+                $embedded = $metadata->IsEmbedded();
 
                 if ($component instanceof IComponent)
                 {
                     // First we will need to compile the markup into its own assembly
-                    $template = $com->ComponentService()->GetComponentSourceMarkup($name);
-
-                    if ($template === false)
-                    {
+                    if (($template = $com->ComponentService()->GetComponentSourceMarkup($name)) === false)
                         $com->Log()->Log(Level::Error, "Failed to retrieve markup for the component at index $i with the name $name");
-                    }
 
                     // Either way we will need to compile the component template first
                     $asm = $com->Compiler()->CompileSource($template);

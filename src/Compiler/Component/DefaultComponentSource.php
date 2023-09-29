@@ -1,9 +1,9 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Component\Source;
+namespace Acidtumbleweed\Jetson\Compiler\Component;
 
 use Acidtumbleweed\Jetson\Assembly\Component\ComponentMetaData;
-use Acidtumbleweed\Jetson\Compiler\Component\IComponentSource;
+use Acidtumbleweed\Jetson\Compiler\Component\Sources\FileComponentSource;
 use ReflectionClass;
 use ReflectionException;
 

@@ -83,6 +83,14 @@ final class Assembly implements IAssemblyContext
     /**
      * @inheritDoc
      */
+    public function Instructions(): array
+    {
+        return $this->instructions;
+    }
+
+    /**
+     * @inheritDoc
+     */
     public function Stack(): IProcessStack
     {
         return $this->stack;
@@ -121,26 +129,33 @@ final class Assembly implements IAssemblyContext
      * Attempts to execute and process all the instructions maintained by this assembly
      * It assumes that all of its children will return a passing result, otherwise a failure
      * status will be returned to the user.
-     * @param string $assemblyRoot
      * @return InstructionResult
      * @throws ReflectionException
      */
-    public function Execute(string $assemblyRoot): InstructionResult
+    public function Execute(): InstructionResult
     {
-        if (!$this->components->Prime($this, $assemblyRoot))
+        if (!$this->components->Prime($this))
             return InstructionResult::Fail;
 
         return InstructionProcessor::Execute($this->instructions, $this);
     }
 
     /**
-     * Executes this assembly as the child of another, meaning that it will process using the same stack. This is how
+     * Executes an assembly as a child of this one, meaning that it will process using the same stack. This is how
      * you can nest & link assemblies within each other. Use carefully if you are manually invoking this method.
-     * @param IAssemblyContext $parent
+     * @param Assembly $child
      * @return InstructionResult
      */
-    public function ExecuteLinkedAssembly(IAssemblyContext $parent): InstructionResult
+    public function ExecuteLinkedAssembly(Assembly $child): InstructionResult
     {
-        return InstructionProcessor::Execute($this->instructions, $parent);
+        return InstructionProcessor::Execute($child->instructions, $this);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function ExecuteLinkedInstructions(array $instructions): InstructionResult
+    {
+        return InstructionProcessor::Execute($instructions, $this);
     }
 }

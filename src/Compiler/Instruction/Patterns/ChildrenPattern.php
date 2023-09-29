@@ -52,7 +52,7 @@ final class ChildrenPattern implements IPattern
         {
             // Enforce that all children elements are singular
             if ($element->Closure() != ElementClosure::Single)
-                return $com->Log()->LeaveMessage(Level::Error, "All children elements must be closed", false);
+                return $com->Log()->LeaveMessage(Level::Error, "All children elements must be closed, it is currently {$element->Closure()->name}", false);
 
             if ($element->HasAttribute('level'))
             {

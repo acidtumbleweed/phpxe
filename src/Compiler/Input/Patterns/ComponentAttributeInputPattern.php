@@ -5,8 +5,10 @@ namespace Acidtumbleweed\Jetson\Compiler\Input\Patterns;
 use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 use Acidtumbleweed\Jetson\Assembly\Input\Inputs\ComponentAttributeInput;
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\ArrayVariable;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StaticArrayVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StringVariable;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputPattern;
+use Acidtumbleweed\Jetson\Compiler\Parser\Parser;
 
 /**
  * A special feature for components is the ability to use its authored attributes within its children's elements.
@@ -25,7 +27,10 @@ final class ComponentAttributeInputPattern implements IInputPattern
 
         $array = [];
 
-        $tokens = preg_split(',', $handle);
+        if (!str_contains($handle, ','))
+            $tokens = false;
+        else
+            $tokens = preg_split(',', $handle, -1, PREG_SPLIT_NO_EMPTY);
 
         if ($tokens !== false)
         {
@@ -36,9 +41,9 @@ final class ComponentAttributeInputPattern implements IInputPattern
         }
         else
         {
-            $array []= new StringVariable($handle);
+            $array []= new StringVariable(trim($handle));
         }
 
-        return new ComponentAttributeInput(new ArrayVariable($array));
+        return new ComponentAttributeInput(new StaticArrayVariable($array), !Parser::ParsingAttributeQuotes());
     }
 }

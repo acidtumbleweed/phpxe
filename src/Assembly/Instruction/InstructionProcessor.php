@@ -3,7 +3,6 @@
 namespace Acidtumbleweed\Jetson\Assembly\Instruction;
 
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
-use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
 
 /**
  * A static helper class used to process an array of instructions.

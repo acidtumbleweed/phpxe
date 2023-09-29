@@ -1,6 +1,6 @@
 <?php
 
-namespace Acidtumbleweed\Jetson\Compiler\Component\Source;
+namespace Acidtumbleweed\Jetson\Compiler\Component\Sources;
 
 use Attribute;
 

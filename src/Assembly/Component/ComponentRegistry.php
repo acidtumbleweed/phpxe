@@ -4,6 +4,9 @@ namespace Acidtumbleweed\Jetson\Assembly\Component;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
+use Acidtumbleweed\Jetson\Assembly\Pipeline\IAssemblyImporter;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\ArrayVariable;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\GenericArrayVariable;
 use ReflectionClass;
 use ReflectionException;
 
@@ -25,7 +28,7 @@ final class ComponentRegistry implements IComponentRegistry
     private array $components = [];
 
     /**
-     * @var Assembly[]
+     * @var array
      */
     private array $assemblies = [];
 
@@ -36,13 +39,21 @@ final class ComponentRegistry implements IComponentRegistry
     private bool $primed = false;
 
     /**
+     * Keeps track of where components are exported at the time this assembly was built. It will not work if they move.
+     * @param string $root
+     */
+    public function __construct(
+        private readonly string $root
+    ) { }
+
+    /**
      * Static constructor for serialization.
      * @param array $arr
      * @return object
      */
     public static function __set_state(array $arr): object
     {
-        $registry = new ComponentRegistry();
+        $registry = new ComponentRegistry($arr['root']);
         $registry->metadata = $arr['metadata'];
         $registry->components = $arr['components'];
         $registry->assemblies = $arr['assemblies'];
@@ -52,9 +63,17 @@ final class ComponentRegistry implements IComponentRegistry
     /**
      * @inheritDoc
      */
-    function Count(): int
+    public function Count(): int
     {
         return count($this->metadata);
+    }
+
+    /**
+     * @inheritDoc
+     */
+    function ExportRoot(): string
+    {
+        return $this->root;
     }
 
     /**
@@ -88,7 +107,7 @@ final class ComponentRegistry implements IComponentRegistry
     /**
      * @inheritDoc
      */
-    public function GetAssemblyAtIndex(int $index): Assembly|false
+    public function GetAssemblyAtIndex(int $index): Assembly|ArrayVariable|false
     {
         return $this->IsIndexValid($index) ? $this->assemblies[$index] : false;
     }
@@ -101,7 +120,7 @@ final class ComponentRegistry implements IComponentRegistry
         if (!$this->IsIndexValid($index))
             return false;
 
-        $this->assemblies[$index] = $asm;
+        $this->assemblies[$index] = new GenericArrayVariable($asm->Instructions());
         return true;
     }
 
@@ -109,33 +128,14 @@ final class ComponentRegistry implements IComponentRegistry
      * @inheritDoc
      * @throws ReflectionException
      */
-    public function Prime(IAssemblyContext $asm, string $assemblyRoot): bool
+    public function Prime(IAssemblyContext $asm): bool
     {
         if ($this->primed)
             return true;
 
-        $comRoot = $assemblyRoot . 'com/';
-
         for ($i=0; $i<$this->Count(); ++$i)
         {
-            // Typically, these component instanced should have already been covered however we won't require it
-            // in the event that we want a more lightweight file that omits these, being that they
-            // could just be created at request time.
-            if (!isset($this->components[$i]))
-            {
-                $class = $this->metadata[$i]->GetClass();
-                $refClass = new ReflectionClass($class);
-                if (!$refClass->implementsInterface(IComponent::class))
-                    return false;
-                $this->components[$i] = $refClass->newInstance();
-            }
-
-            // Any assemblies that aren't embedded will need to be loaded manually or from the cache.
-            if (!isset($this->assemblies[$i]))
-            {
-                if (!$this->_ImportComponentAssembly($asm, $i, $comRoot, $this->metadata[$i]))
-                    return false;
-            }
+            $this->PrimeComponentAtIndex($i, $asm->Importer(), $this->root);
         }
 
         $this->primed = true;
@@ -145,16 +145,16 @@ final class ComponentRegistry implements IComponentRegistry
 
     /**
      * Imports an assembly for a component internally or fails. It will attempt to use a cache if enabled.
-     * @param IAssemblyContext $asm
+     * @param IAssemblyImporter $importer
      * @param int $index
      * @param string $componentRoot
      * @param ComponentMetaData $meta
      * @return bool
      */
-    private function _ImportComponentAssembly(IAssemblyContext $asm, int $index, string $componentRoot, ComponentMetaData $meta): bool
+    private function _ImportComponentAssembly(IAssemblyImporter $importer, int $index, string $componentRoot, ComponentMetaData $meta): bool
     {
         // TODO: Attempt to load from the cache
-        $potential = $asm->Importer()->ImportAssembly($componentRoot . $meta->GetName());
+        $potential = $importer->ImportAssembly($componentRoot . $meta->GetName());
         if ($potential === false)
             return false;
         $this->assemblies[$index] = $potential;
@@ -169,5 +169,33 @@ final class ComponentRegistry implements IComponentRegistry
         $index = $this->Count();
         $this->metadata []= $metadata;
         return $index;
+    }
+
+    /**
+     * @inheritDoc
+     * @throws ReflectionException
+     */
+    public function PrimeComponentAtIndex(int $index, IAssemblyImporter $importer, string $comRoot): bool
+    {
+        // Typically, these component instanced should have already been covered however we won't require it
+        // in the event that we want a more lightweight file that omits these, being that they
+        // could just be created at request time.
+        if (!isset($this->components[$index]))
+        {
+            $class = $this->metadata[$index]->GetClass();
+            $refClass = new ReflectionClass($class);
+            if (!$refClass->implementsInterface(IComponent::class))
+                return false;
+            $this->components[$index] = $refClass->newInstance();
+        }
+
+        // Any assemblies that aren't embedded will need to be loaded manually or from the cache.
+        if (!isset($this->assemblies[$index]))
+        {
+            if (!$this->_ImportComponentAssembly($importer, $index, $comRoot, $this->metadata[$index]))
+                return false;
+        }
+
+        return true;
     }
 }

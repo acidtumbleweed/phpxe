@@ -12,6 +12,7 @@ use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\ArrayVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\IntVariable;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StaticArrayVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StringVariable;
 use Exception;
 
@@ -32,10 +33,12 @@ use Exception;
 final class ComponentAttributeInput implements IInputDynamic
 {
     /**
-     * @param ArrayVariable $handle
+     * @param StaticArrayVariable $handle
+     * @param bool $includeName
      */
     public function __construct(
-        private readonly ArrayVariable $handle
+        private readonly StaticArrayVariable $handle,
+        private readonly bool $includeName = true
     ) {}
 
     /**
@@ -76,9 +79,9 @@ final class ComponentAttributeInput implements IInputDynamic
 
         if ($attributes instanceof IComponentAttributes)
         {
-            $last = $this->handle->Count()-1;
+            $lastI = $this->handle->Count()-1;
 
-            for ($i=0;$i<$this->handle->Count();++$i)
+            for ($i=0; $i<$this->handle->Count(); ++$i)
             {
                 $e = $this->handle->ElementAt($i);
 
@@ -86,17 +89,29 @@ final class ComponentAttributeInput implements IInputDynamic
                 {
                     $attributeName = $e->GetValue();
 
-                    $compiled .= $attributeName;
+                    if ($this->includeName)
+                        $compiled .= $attributeName;
 
                     if ($attributes->HasAttribute($attributeName))
                     {
                         $potential = InputFetcher::Fetch($asm, $attributes->GetAttribute($attributeName));
+
                         if ($potential === false)
                             return false;
-                        $compiled .= "=\"$potential\"";
+
+                        if ($this->includeName)
+                        {
+                            $compiled .= '="';
+                            $compiled .= $potential->Compile($asm);
+                            $compiled .= '"';
+                        }
+                        else
+                        {
+                            $compiled .= $potential->Compile($asm);
+                        }
                     }
 
-                    if ($i < $last)
+                    if ($i < $lastI)
                         $compiled .= ' ';
                 }
             }

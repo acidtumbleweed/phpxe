@@ -4,6 +4,8 @@ namespace Acidtumbleweed\Jetson\Assembly\Component;
 
 use Acidtumbleweed\Jetson\Assembly\Assembly;
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
+use Acidtumbleweed\Jetson\Assembly\Pipeline\IAssemblyImporter;
+use Acidtumbleweed\Jetson\Assembly\Variable\Variables\ArrayVariable;
 
 /**
  * The core interface for any component registry. A component registry
@@ -17,6 +19,12 @@ interface IComponentRegistry
      * @return int
      */
     function Count(): int;
+
+    /**
+     * The path in which exported components are exported to and imported from.
+     * @return string
+     */
+    function ExportRoot(): string;
 
     /**
      * Pushes a new component type into the registry by using the metadata representing it.
@@ -34,6 +42,15 @@ interface IComponentRegistry
     function GetComponentMetaDataAtIndex(int $index): ComponentMetaData|false;
 
     /**
+     * Primes a specific component in the collection if available.
+     * @param int $index
+     * @param IAssemblyImporter $importer
+     * @param string $comRoot
+     * @return bool
+     */
+    function PrimeComponentAtIndex(int $index, IAssemblyImporter $importer, string $comRoot): bool;
+
+    /**
      * Retrieves the IComponent instance for the component at the specified index or false
      * if it doesn't exist or an error occurred.
      * @param int $index
@@ -44,9 +61,9 @@ interface IComponentRegistry
     /**
      * Retrieves the Assembly for the component at the specified index.
      * @param int $index
-     * @return Assembly|false
+     * @return Assembly|array|false
      */
-    function GetAssemblyAtIndex(int $index): Assembly|false;
+    function GetAssemblyAtIndex(int $index): Assembly|ArrayVariable|false;
 
     /**
      * Attempts to store the assembly for the component at the specified index.
@@ -59,8 +76,7 @@ interface IComponentRegistry
     /**
      * Attempts to initialize any component that isn't embedded so that they can be utilized.
      * @param IAssemblyContext $asm
-     * @param string $assemblyRoot
      * @return bool
      */
-    function Prime(IAssemblyContext $asm, string $assemblyRoot): bool;
+    function Prime(IAssemblyContext $asm): bool;
 }

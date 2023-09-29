@@ -4,9 +4,8 @@ namespace Acidtumbleweed\Jetson\Compiler;
 
 use Acidtumbleweed\Jetson\Assembly\Pipeline\Import\PhpImporter;
 use Acidtumbleweed\Jetson\Assembly\Pipeline\Import\SerializedImporter;
+use Acidtumbleweed\Jetson\Compiler\Component\DefaultComponentSource;
 use Acidtumbleweed\Jetson\Compiler\Component\IComponentService;
-use Acidtumbleweed\Jetson\Compiler\Component\IComponentSource;
-use Acidtumbleweed\Jetson\Compiler\Component\Source\DefaultComponentSource;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Instruction\IPatternService;
 use Acidtumbleweed\Jetson\Compiler\Pipeline\Export\PhpExporter;
@@ -281,7 +280,7 @@ final class CompilerConfiguration
         // For each input parser type, map it to the input parser
         foreach ($components as $name=>$metadata)
         {
-            if (isset($metadata['class']))
+            if (!isset($metadata['class']))
                 return false;
 
             // Retrieve all the data associated with the component

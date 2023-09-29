@@ -2,6 +2,8 @@
 
 namespace Acidtumbleweed\Jetson\Assembly\Variable;
 
+use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
+
 /**
  * The core interface for all variables.
  */
@@ -31,4 +33,11 @@ interface IVariable
      * @return string
      */
     public function __toString(): string;
+
+    /**
+     * Compiles this variable into a string.
+     * @param IAssemblyContext $asm
+     * @return string
+     */
+    function Compile(IAssemblyContext $asm): string;
 }

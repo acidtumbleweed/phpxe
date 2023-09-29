@@ -141,17 +141,20 @@ final class Parser implements IParser
      */
     public function ToNextNonWhitespace(bool $fromCurrent, ?string $escape = null): int|false
     {
+        $useEscape = !empty($escape);
+
         if ($fromCurrent)
         {
             if (!ctype_space($this->Current())) return $this->Head();
             if ($escape != null && strstr($escape, $this->Current())) return $this->Head();
         }
+
         do
         {
             $next = $this->Next();
             if ($next === false) return false;
             if (!ctype_space($next)) return $this->Head();
-            if ($escape != null && strstr($escape, $next)) return $this->Head();
+            if ($useEscape && strstr($escape, $next)) return $this->Head();
         }
         while(true);
     }
@@ -223,6 +226,13 @@ final class Parser implements IParser
         while(true);
     }
 
+    private static bool $parsingAttributeQuotes = false;
+
+    public static function ParsingAttributeQuotes(): bool
+    {
+        return Parser::$parsingAttributeQuotes;
+    }
+
     /**
      * @inheritDoc
      */
@@ -260,6 +270,7 @@ final class Parser implements IParser
                 if ($elementEnd === false)
                     return false;
                 $end = $this->Head();
+                $type = ElementClosure::Single;
                 break;
 
             case '>':
@@ -270,7 +281,6 @@ final class Parser implements IParser
 
         $attributes = [];
         $attributesDynamic = [];
-
         $firstAttribute = false;
 
         // Then read in any tags and their values
@@ -283,6 +293,15 @@ final class Parser implements IParser
                     $firstAttribute = true;
 
                     $attribute = $this->NextWord(false, "=/>");
+
+                    if (strcmp('/', trim($attribute)) == 0)
+                    {
+                        $type = ElementClosure::Single;
+                        if ($this->ToNext('>', true) === false)
+                            return false;
+                        $end = $this->Head();
+                        break;
+                    }
                 }
                 else
                 {
@@ -308,7 +327,7 @@ final class Parser implements IParser
                 }
 
                 if ($attribute === false)
-                    return false;
+                    break;
 
                 switch ($this->Current())
                 {
@@ -321,6 +340,8 @@ final class Parser implements IParser
                             if ($valStart === false)
                                 return false;
 
+                            Parser::$parsingAttributeQuotes = true;
+
                             // Then read in the content
                             $valContent = $this->TextUntil(false, '"');
 
@@ -330,6 +351,8 @@ final class Parser implements IParser
                             // Store the value for the attribute
                             if (!$this->_AddAttribute($attributes, $attributesDynamic, $attribute, $valContent, $stats))
                                 return false;
+
+                            Parser::$parsingAttributeQuotes = false;
                         }
                         break;
 

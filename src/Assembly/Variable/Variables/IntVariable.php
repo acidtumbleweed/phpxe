@@ -2,6 +2,7 @@
 
 namespace Acidtumbleweed\Jetson\Assembly\Variable\Variables;
 
+use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
 
 /**
@@ -58,5 +59,13 @@ final class IntVariable implements IVariable
     public function __toString(): string
     {
         return $this->HasValue() ? strval($this->value) : 'null';
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function Compile(IAssemblyContext $asm): string
+    {
+        return $this->__toString();
     }
 }

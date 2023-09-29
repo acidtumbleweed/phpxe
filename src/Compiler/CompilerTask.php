@@ -72,14 +72,14 @@ final class CompilerTask implements ICompilerTask, ICompilerContext
     {
         $log->Enter(Level::Debug, "Acidtumbleweed\Jetson\Compiler\CompilerTask::__construct()");
         {
-            $this->parser = new Parser($source, $inputs);
-            $this->stack = new ProcessStack();
-            $this->state = new CompilerState();
-
             if (!$this->pipelineService->HasPipeline($pipeline))
                 return $log->LeaveMessage(Level::Error, "Failed to find an pipeline with the key $pipeline", false);
             else
                 $this->pipelineEntry = $this->pipelineService->GetPipeline($pipeline);
+
+            $this->parser = new Parser($source, $inputs);
+            $this->stack = new ProcessStack();
+            $this->state = new CompilerState($compiler->Configuration()->ExportComponentDirectory());
         }
         $log->Leave();
     }

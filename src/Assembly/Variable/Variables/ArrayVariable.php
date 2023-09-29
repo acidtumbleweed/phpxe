@@ -2,25 +2,24 @@
 
 namespace Acidtumbleweed\Jetson\Assembly\Variable\Variables;
 
+use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
 
 /**
  * A variable represented by an array.
  */
-final class ArrayVariable implements IVariable
+abstract class ArrayVariable implements IVariable
 {
-    public function __construct(
-        private ?array $value = null
-    ) {}
+    protected ?array $value;
 
     /**
      * Static constructor for serialization.
      * @param array $arr
-     * @return object
+     * @return void
      */
-    public static function __set_state(array $arr)
+    protected function __set_state_parent(array $arr): void
     {
-        return new ArrayVariable($arr['value']);
+        $this->value = $arr['value'];
     }
 
     /**
@@ -60,7 +59,10 @@ final class ArrayVariable implements IVariable
      */
     public function __toString(): string
     {
-        return $this->HasValue() ? strval($this->value) : 'null';
+        if (!$this->HasValue())
+            return '';
+
+        return strval($this->value);
     }
 
     /**
@@ -105,5 +107,13 @@ final class ArrayVariable implements IVariable
         }
 
         return true;
+    }
+
+    /**
+     * @inheritDoc
+     */
+    public function Compile(IAssemblyContext $asm): string
+    {
+        return implode('', $this->value);
     }
 }
