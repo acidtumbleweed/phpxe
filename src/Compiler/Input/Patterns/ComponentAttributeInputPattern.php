@@ -28,11 +28,43 @@ final class ComponentAttributeInputPattern implements IInputPattern
 
         if (str_starts_with($handle, '*'))
         {
-            $parser = new Parser($handle, $inputParser);
+            $exclusions = null;
 
+            $exclusionSearch = strpos($handle, '-');
 
+            if ($exclusionSearch !== false)
+            {
+                $exclusionString = trim(substr($handle, $exclusionSearch+1));
 
-            return new ComponentAttributeAllInput(null, !Parser::ParsingAttributeQuotes());
+                if (!empty($exclusionString))
+                {
+                    if (str_contains($exclusionString, ','))
+                        $tokens = preg_split(',', $exclusionString, -1, PREG_SPLIT_NO_EMPTY);
+                    else
+                        $tokens = null;
+
+                    if ($tokens == null && strlen($exclusionString) > 0)
+                        $tokens = [ $exclusionString ];
+
+                    if (is_array($tokens))
+                    {
+                        $exclusionArray = [];
+
+                        foreach ($tokens as $token)
+                        {
+                            $potential = trim($token);
+
+                            if (!empty($potential))
+                                $exclusionArray []= $potential;
+                        }
+
+                        if (count($exclusionArray) > 0)
+                            $exclusions = $exclusionArray;
+                    }
+                }
+            }
+
+            return new ComponentAttributeAllInput($exclusions, !Parser::ParsingAttributeQuotes());
         }
         else
         {

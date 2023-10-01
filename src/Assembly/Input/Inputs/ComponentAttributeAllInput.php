@@ -2,17 +2,13 @@
 
 namespace Acidtumbleweed\Jetson\Assembly\Input\Inputs;
 
-use Acidtumbleweed\Jetson\Assembly\Collection\CollectionStackEntry;
-use Acidtumbleweed\Jetson\Assembly\Collection\ICollection;
 use Acidtumbleweed\Jetson\Assembly\Component\IComponentAttributes;
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Input\IInputDynamic;
 use Acidtumbleweed\Jetson\Assembly\Input\InputFetcher;
 use Acidtumbleweed\Jetson\Assembly\Stack\ProcessStacks;
 use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
-use Acidtumbleweed\Jetson\Assembly\Variable\Variables\ArrayVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\IntVariable;
-use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StaticArrayVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StringVariable;
 use Exception;
 

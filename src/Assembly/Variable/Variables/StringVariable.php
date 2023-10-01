@@ -29,7 +29,7 @@ final class StringVariable implements IVariable
      */
     public function HasValue(): bool
     {
-        return $this->value != null;
+        return !($this->value === null);
     }
 
     /**
