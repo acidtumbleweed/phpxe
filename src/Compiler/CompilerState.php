@@ -22,6 +22,7 @@ use Acidtumbleweed\Jetson\Compiler\Instruction\PatternStackEntry;
 use Exception;
 use Monolog\Level;
 use ReflectionClass;
+use ReflectionException;
 
 /**
  * A CompilerState represents a CompilerTask's current state and its data. This allows
@@ -832,6 +833,7 @@ final class CompilerState implements ICompilerState
      * @param ICompilerContext $com
      * @param IComponentRegistry $components
      * @return bool
+     * @throws ReflectionException
      */
     private function _CompileComponents(ICompilerContext $com, IComponentRegistry $components): bool
     {
@@ -855,7 +857,7 @@ final class CompilerState implements ICompilerState
                 $com->Log()->Log(Level::Debug, "Compiling component with the name - $name and class {$metadata->GetClass()}");
 
                 // Prime the component so it can be referenced
-                $components->PrimeComponentAtIndex($i, $importer, $root);
+                $components->RegisterComponentAtIndex($i);
 
                 // Grab a reference to component instance which will process our request
                 $component = $components->GetComponentAtIndex($i);

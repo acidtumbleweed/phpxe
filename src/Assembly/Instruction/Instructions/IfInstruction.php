@@ -65,7 +65,7 @@ final class IfInstruction extends InstructionArray
             elseif ($value instanceof IntVariable || $value instanceof FloatVariable)
                 $evaluation = $value->GetValue() > 0;
 
-            if ($evaluation)
+            if ($evaluation == !$this->not)
             {
                 if (!$this->PushArrayStack($asm))
                     return InstructionResult::Fail;

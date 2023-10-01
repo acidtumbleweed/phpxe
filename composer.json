@@ -17,6 +17,7 @@
     "minimum-stability": "dev",
     "require": {
         "monolog/monolog": "^3.0@dev",
-      "ext-ctype": "*"
+      "ext-ctype": "*",
+      "ext-zlib": "*"
     }
 }

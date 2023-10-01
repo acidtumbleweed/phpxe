@@ -135,7 +135,7 @@ final class ComponentRegistry implements IComponentRegistry
 
         for ($i=0; $i<$this->Count(); ++$i)
         {
-            $this->PrimeComponentAtIndex($i, $asm->Importer(), $this->root);
+            $this->_PrimeComponentAtIndex($i, $asm->Importer(), $this->root);
         }
 
         $this->primed = true;
@@ -172,10 +172,26 @@ final class ComponentRegistry implements IComponentRegistry
     }
 
     /**
-     * @inheritDoc
+     * Registers a component for an assembly in the process of being compiled.
+     * @param int $index
+     * @return bool
      * @throws ReflectionException
      */
-    public function PrimeComponentAtIndex(int $index, IAssemblyImporter $importer, string $comRoot): bool
+    public function RegisterComponentAtIndex(int $index): bool
+    {
+        $class = $this->metadata[$index]->GetClass();
+        $refClass = new ReflectionClass($class);
+        if (!$refClass->implementsInterface(IComponent::class))
+            return false;
+        $this->components[$index] = $refClass->newInstance();
+        $this->assemblies[$index] = null;
+        return true;
+    }
+
+    /**
+     * @throws ReflectionException
+     */
+    private function _PrimeComponentAtIndex(int $index, IAssemblyImporter $importer, string $comRoot): bool
     {
         // Typically, these component instanced should have already been covered however we won't require it
         // in the event that we want a more lightweight file that omits these, being that they

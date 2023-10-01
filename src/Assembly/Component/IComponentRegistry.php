@@ -42,15 +42,6 @@ interface IComponentRegistry
     function GetComponentMetaDataAtIndex(int $index): ComponentMetaData|false;
 
     /**
-     * Primes a specific component in the collection if available.
-     * @param int $index
-     * @param IAssemblyImporter $importer
-     * @param string $comRoot
-     * @return bool
-     */
-    function PrimeComponentAtIndex(int $index, IAssemblyImporter $importer, string $comRoot): bool;
-
-    /**
      * Retrieves the IComponent instance for the component at the specified index or false
      * if it doesn't exist or an error occurred.
      * @param int $index

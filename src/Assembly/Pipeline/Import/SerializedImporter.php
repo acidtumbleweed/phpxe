@@ -15,17 +15,12 @@ final class SerializedImporter implements IAssemblyImporter
      */
     public function ImportAssembly(string $filePath): Assembly|false
     {
-        $filePath .= '.jam';
-
-        if (!file_exists($filePath))
-            return false;
-
-        $contents = file_get_contents($filePath);
+        $contents = file_get_contents($filePath . '.jam');
 
         if ($contents === false)
             return false;
 
-        $potential = unserialize($contents);
+        $potential = unserialize(gzdecode($contents));
 
         if ($potential instanceof Assembly)
             return $potential;

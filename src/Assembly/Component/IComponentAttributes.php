@@ -10,6 +10,12 @@ use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 interface IComponentAttributes
 {
     /**
+     * Returns an array of attribute keys that are available for a given component.
+     * @return array
+     */
+    function AttributeKeys(): array;
+
+    /**
      * Checks to see if this component has an attribute with the specified name.
      * @param string $name
      * @return bool

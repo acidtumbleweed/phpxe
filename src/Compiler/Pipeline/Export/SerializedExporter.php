@@ -15,13 +15,9 @@ final class SerializedExporter implements IAssemblyExporter
      */
     function ExportAssembly(Assembly $asm, string $filePath): bool
     {
-        $filePath .= '.jam';
-
-        $potential = serialize($asm);
-
-        if (file_put_contents($filePath, $potential) !== false)
-            return true;
-
-        return false;
+        $encoded = gzencode(serialize($asm));
+        if($encoded === false)
+            return false;
+        return file_put_contents($filePath . '.jam', $encoded) !== false;
     }
 }

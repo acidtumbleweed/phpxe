@@ -37,6 +37,7 @@ final class ComponentAttributeInput implements IInputDynamic
      * @param bool $includeName
      */
     public function __construct(
+        // TODO: We should be able to support inputs here
         private readonly StaticArrayVariable $handle,
         private readonly bool $includeName = true
     ) {}
@@ -48,7 +49,7 @@ final class ComponentAttributeInput implements IInputDynamic
      */
     public static function __set_state(array $arr): object
     {
-        return new CollectionItemInput($arr['handle']);
+        return new ComponentAttributeInput($arr['handle'], $arr['includeName']);
     }
 
     /**
@@ -89,18 +90,14 @@ final class ComponentAttributeInput implements IInputDynamic
                 {
                     $attributeName = $e->GetValue();
 
-                    if ($this->includeName)
-                        $compiled .= $attributeName;
-
                     if ($attributes->HasAttribute($attributeName))
                     {
-                        $potential = InputFetcher::Fetch($asm, $attributes->GetAttribute($attributeName));
-
-                        if ($potential === false)
+                        if (($potential = InputFetcher::Fetch($asm, $attributes->GetAttribute($attributeName))) === false)
                             return false;
 
                         if ($this->includeName)
                         {
+                            $compiled .= $attributeName;
                             $compiled .= '="';
                             $compiled .= $potential->Compile($asm);
                             $compiled .= '"';
@@ -109,10 +106,10 @@ final class ComponentAttributeInput implements IInputDynamic
                         {
                             $compiled .= $potential->Compile($asm);
                         }
-                    }
 
-                    if ($i < $lastI)
-                        $compiled .= ' ';
+                        if ($i < $lastI)
+                            $compiled .= ' ';
+                    }
                 }
             }
 

@@ -12,8 +12,9 @@ interface IInputPattern
 {
     /**
      * Attempts to create an input with the provided handle.
+     * @param IInputParser $inputParser
      * @param string $handle
      * @return IInput|false
      */
-    function Create(string $handle): IInput|false;
+    function Create(IInputParser $inputParser, string $handle): IInput|false;
 }

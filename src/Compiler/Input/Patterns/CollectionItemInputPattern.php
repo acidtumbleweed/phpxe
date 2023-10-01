@@ -6,6 +6,7 @@ use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 use Acidtumbleweed\Jetson\Assembly\Input\Inputs\CollectionItemInput;
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\IntVariable;
 use Acidtumbleweed\Jetson\Assembly\Variable\Variables\StringVariable;
+use Acidtumbleweed\Jetson\Compiler\Input\IInputParser;
 use Acidtumbleweed\Jetson\Compiler\Input\IInputPattern;
 use Acidtumbleweed\Jetson\Compiler\Variable\VariableGuesser;
 
@@ -26,7 +27,7 @@ final class CollectionItemInputPattern implements IInputPattern
     /**
      * @inheritDoc
      */
-    public function Create(string|int $handle): IInput|false
+    public function Create(IInputParser $inputParser, string|int $handle): IInput|false
     {
         $potential = VariableGuesser::Create($handle);
 

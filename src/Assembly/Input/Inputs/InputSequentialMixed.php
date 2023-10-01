@@ -21,7 +21,10 @@ final class InputSequentialMixed implements IInputDynamic
      */
     public function __construct(
         private readonly array $inputs
-    ) { }
+    )
+    {
+        $this->handle = new IntVariable();
+    }
 
     /**
      * Static constructor for serialization.

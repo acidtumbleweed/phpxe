@@ -172,4 +172,12 @@ final class ComponentInstruction extends InstructionArray implements IComponentA
 
         return true;
     }
+
+    /**
+     * @inheritDoc
+     */
+    function AttributeKeys(): array
+    {
+        return array_keys($this->attributes);
+    }
 }

@@ -50,7 +50,7 @@ final class InputParser implements IInputParser
         {
             $handle = substr($input, 1, $lastIndex-1);
 
-            return $pattern->Create($handle);
+            return $pattern->Create($this, $handle);
         }
 
         return false;
