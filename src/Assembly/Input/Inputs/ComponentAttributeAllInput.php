@@ -73,7 +73,7 @@ final class ComponentAttributeAllInput implements IInputDynamic
      * @inheritDoc
      * @throws Exception
      */
-    public function GetValue(IAssemblyContext $asm): IVariable|false
+    public function GetValue(IAssemblyContext $asm): IVariable|bool
     {
         $collectionEntry = $asm->Stack()->Peek(ProcessStacks::ComponentAttributes->value);
 
@@ -88,6 +88,11 @@ final class ComponentAttributeAllInput implements IInputDynamic
             $first = false;
             $keys = $attributes->AttributeKeys();
 
+            // It's okay, just means that the component doesn't have this authored
+            // This is one of the few places this is okay.
+            if ($keys === false)
+                return true;
+
             foreach ($keys as $attributeKey)
             {
                 // If the attribute has been excluded, then we should not append it to the text
@@ -96,8 +101,8 @@ final class ComponentAttributeAllInput implements IInputDynamic
 
                 $potential = InputFetcher::Fetch($asm, $attributes->GetAttribute($attributeKey));
 
-                if ($potential === false)
-                    return false;
+                if ($potential === false || $potential === true)
+                    continue;
 
                 if ($first)
                     $compiled .= ' ';

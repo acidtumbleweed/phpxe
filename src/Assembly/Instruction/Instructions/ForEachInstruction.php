@@ -65,6 +65,10 @@ final class ForEachInstruction extends InstructionArray
         // First, we need to fetch the input to determine the collection ID
         $input = InputFetcher::Fetch($asm, $this->handle);
 
+        // This input is being ignored
+        if ($input === true)
+            return InstructionResult::Pass;
+
         // The input may be dynamic/return a variable, so validate the return type and
         // retrieve the variable as a string
         if ($input === false)

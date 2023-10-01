@@ -176,8 +176,10 @@ final class ComponentInstruction extends InstructionArray implements IComponentA
     /**
      * @inheritDoc
      */
-    function AttributeKeys(): array
+    public function AttributeKeys(): array|false
     {
+        if (empty($this->attributes))
+            return false;
         return array_keys($this->attributes);
     }
 }

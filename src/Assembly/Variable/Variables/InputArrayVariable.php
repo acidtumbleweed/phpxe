@@ -5,6 +5,7 @@ namespace Acidtumbleweed\Jetson\Assembly\Variable\Variables;
 use Acidtumbleweed\Jetson\Assembly\IAssemblyContext;
 use Acidtumbleweed\Jetson\Assembly\Input\IInput;
 use Acidtumbleweed\Jetson\Assembly\Input\InputFetcher;
+use Acidtumbleweed\Jetson\Assembly\Variable\IVariable;
 use Exception;
 
 /**
@@ -54,7 +55,12 @@ class InputArrayVariable extends ArrayVariable
         foreach ($this->value as $input)
         {
             if ($input instanceof IInput)
-                $compiled .= InputFetcher::Fetch($asm, $input)->Compile($asm);
+            {
+                $variable = InputFetcher::Fetch($asm, $input);
+
+                if ($variable instanceof IVariable)
+                    $compiled .= $variable->Compile($asm);
+            }
         }
         return $compiled;
     }

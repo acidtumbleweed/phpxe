@@ -11,9 +11,9 @@ interface IComponentAttributes
 {
     /**
      * Returns an array of attribute keys that are available for a given component.
-     * @return array
+     * @return array|bool
      */
-    function AttributeKeys(): array;
+    function AttributeKeys(): array|bool;
 
     /**
      * Checks to see if this component has an attribute with the specified name.

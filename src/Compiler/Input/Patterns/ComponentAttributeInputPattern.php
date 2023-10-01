@@ -39,7 +39,7 @@ final class ComponentAttributeInputPattern implements IInputPattern
                 if (!empty($exclusionString))
                 {
                     if (str_contains($exclusionString, ','))
-                        $tokens = preg_split(',', $exclusionString, -1, PREG_SPLIT_NO_EMPTY);
+                        $tokens = explode(',', $exclusionString);
                     else
                         $tokens = null;
 
@@ -73,7 +73,7 @@ final class ComponentAttributeInputPattern implements IInputPattern
             if (!str_contains($handle, ','))
                 $tokens = false;
             else
-                $tokens = preg_split(',', $handle, -1, PREG_SPLIT_NO_EMPTY);
+                $tokens = explode(',', $handle);
 
             if ($tokens !== false)
             {

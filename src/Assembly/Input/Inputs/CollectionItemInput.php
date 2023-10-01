@@ -44,7 +44,7 @@ final class CollectionItemInput implements IInputDynamic
     /**
      * @inheritDoc
      */
-    public function GetValue(IAssemblyContext $asm): IVariable|false
+    public function GetValue(IAssemblyContext $asm): IVariable|bool
     {
         $collectionEntry = $asm->Stack()->Peek(ProcessStacks::Collection->value);
 

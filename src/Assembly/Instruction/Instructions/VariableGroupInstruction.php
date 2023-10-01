@@ -93,15 +93,15 @@ final class VariableGroupInstruction extends InstructionArray
     {
         $path = InputFetcher::Fetch($asm, $this->path);
 
-        if ($path === false)
-            return false;
-        elseif ($path instanceof IVariable)
+        if ($path instanceof IVariable)
             $path = ($path instanceof StringVariable) ? $path->GetValue() : strval($path->GetValue());
+        else
+            return false;
 
         if (!str_contains($path, '/'))
             $tokens = [$path];
         else
-            $tokens = preg_split('/', $path);
+            $tokens = explode('/', $path);
 
         $count = is_array($tokens) ? count($tokens) : 0;
 

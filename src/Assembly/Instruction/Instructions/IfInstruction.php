@@ -53,6 +53,10 @@ final class IfInstruction extends InstructionArray
 
         $value = InputFetcher::Fetch($asm, $this->condition);
 
+        // This input is being ignored
+        if ($value === true)
+            return InstructionResult::Pass;
+
         if ($value === false)
             return InstructionResult::Fail;
 

@@ -64,7 +64,7 @@ final class ComponentAttributeInput implements IInputDynamic
      * @inheritDoc
      * @throws Exception
      */
-    public function GetValue(IAssemblyContext $asm): IVariable|false
+    public function GetValue(IAssemblyContext $asm): IVariable|bool
     {
         if (!$this->handle->HasValue())
             return false;
@@ -93,7 +93,7 @@ final class ComponentAttributeInput implements IInputDynamic
                     if ($attributes->HasAttribute($attributeName))
                     {
                         if (($potential = InputFetcher::Fetch($asm, $attributes->GetAttribute($attributeName))) === false)
-                            return false;
+                            continue;
 
                         if ($this->includeName)
                         {

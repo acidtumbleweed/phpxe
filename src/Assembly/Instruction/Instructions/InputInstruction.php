@@ -41,6 +41,10 @@ final class InputInstruction implements IInstruction
     {
         $input = InputFetcher::Fetch($asm, $this->input);
 
+        // This input can be ignored
+        if ($input === true)
+            return InstructionResult::Pass;
+
         if ($input === false)
             return InstructionResult::Fail;
         elseif ($input instanceof IVariable)

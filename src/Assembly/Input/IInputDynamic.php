@@ -22,5 +22,5 @@ interface IInputDynamic extends IInput
      * @param IAssemblyContext $asm
      * @return IVariable|false
      */
-    function GetValue(IAssemblyContext $asm): IVariable|false;
+    function GetValue(IAssemblyContext $asm): IVariable|bool;
 }

@@ -47,7 +47,7 @@ final class InputSequentialMixed implements IInputDynamic
     /**
      * @inheritDoc
      */
-    function GetValue(IAssemblyContext $asm): IVariable|false
+    function GetValue(IAssemblyContext $asm): IVariable|bool
     {
         if ($this->array != null)
             return $this->array;

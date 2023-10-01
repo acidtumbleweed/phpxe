@@ -80,6 +80,10 @@ final class HtmlInstruction implements IInstruction
 
                 $result = InputFetcher::Fetch($asm, $input);
 
+                // This input can be ignored
+                if ($result === true)
+                    continue;
+
                 if ($result === false)
                     return InstructionResult::Fail;
 

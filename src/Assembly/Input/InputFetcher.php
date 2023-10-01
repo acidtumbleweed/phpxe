@@ -37,7 +37,7 @@ final class InputFetcher
      * @return IVariable|false
      * @throws Exception
      */
-    public static function Fetch(IAssemblyContext $asm, IInput $input): IVariable|false
+    public static function Fetch(IAssemblyContext $asm, IInput $input): IVariable|bool
     {
         if ($input instanceof IInputStatic)
             return $input->GetStatic();

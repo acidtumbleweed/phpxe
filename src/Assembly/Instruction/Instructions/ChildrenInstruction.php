@@ -42,7 +42,7 @@ final class ChildrenInstruction implements IInstruction
     function Process(IAssemblyContext $asm): InstructionResult
     {
         $value = InputFetcher::Fetch($asm, $this->level);
-
+        
         if ($value instanceof IntVariable)
         {
             $array = $asm->Stack()->PeekLevel(ProcessStacks::Array->value, $value->GetValue());
