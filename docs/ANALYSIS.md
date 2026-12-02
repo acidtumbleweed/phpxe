@@ -194,7 +194,7 @@ message. Concatenating every node's `Raw()` reproduces the source byte for byte 
 | `<vars path="a/b">` | removed; index instead: `{a[b][c]}` |
 | collections via `AddCollection()` | any array/`Traversable` variable via `Set()` |
 | `<if cond>` truthiness only | plus `<elseif />`, `<else />`, `eq`/`gt`/`gte`/`lt`/`lte` |
-| | new: `{name?}`, `key="i"`, `<foreach>…<else />`, named `<slot>`s |
+| | new: `{name?}`, `key="i"`, `<foreach>…<else />`, named `<slot>`s, `class:name="{a} eq {b}"` |
 
 ### Not carried over (yet)
 
@@ -234,7 +234,7 @@ Bugs to know about if you keep developing it:
 3. **Dev-mode loader** (opt-in, compiler package): an `AssemblyLoader` that recompiles a page when its source is
    newer than its assembly. This covers "no compiling in production unless the user wants it".
 4. **Template ergonomics:** ~~`<else>`, named slots~~ (done). Still open:
-   - conditional attribute values (`class="card {featured ? 'hot'}"`-style; today you branch the whole element);
+   - ~~conditional classes~~ (done: `class:active="{a} eq {b}"`); conditional values for other attributes;
    - default attribute values for components;
    - variable indexes (`{posts[{i}]}`);
    - safe JSON output of variables inside `<script>` (`json_encode` with the HTML-safe flags).

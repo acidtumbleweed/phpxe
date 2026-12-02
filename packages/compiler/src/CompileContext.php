@@ -5,7 +5,9 @@ namespace Acidtumbleweed\Phpxe\Compiler;
 use Acidtumbleweed\Phpxe\Assembly\Assembly;
 use Acidtumbleweed\Phpxe\Assembly\Component\ComponentRegistry;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ClassListInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ConcatInput;
+use Acidtumbleweed\Phpxe\Assembly\Instruction\Condition;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\SpreadInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\StaticInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\VariableInput;
@@ -153,7 +155,9 @@ final class CompileContext
 
     private function HtmlElement(ElementNode $element): void
     {
-        if ($element->IsStatic())
+        $classList = $this->ClassList($element);
+
+        if ($classList === null && $element->IsStatic())
         {
             $this->Html($element->Raw());
             return;
@@ -162,8 +166,22 @@ final class CompileContext
         $this->Html($element->closure === ElementClosure::End ? '</' : '<');
         $this->Segments([$element->name], InputPosition::ElementName, $element);
 
+        $classWritten = false;
         foreach ($element->attributes as $attribute)
         {
+            // class="..." and class:name="..." are written once, merged, where the first of them appears.
+            if ($classList !== null && self::IsClassAttribute($attribute))
+            {
+                if (!$classWritten)
+                {
+                    $this->Html(' class="');
+                    $this->Html($classList);
+                    $this->Html('"');
+                    $classWritten = true;
+                }
+                continue;
+            }
+
             $this->Html(' ');
             $this->Segments([$attribute->name], InputPosition::AttributeName, $element);
             if ($attribute->value !== null)
@@ -194,8 +212,14 @@ final class CompileContext
     private function ComponentInstruction(ElementNode $element): ComponentInstruction
     {
         $attributes = [];
+        $classList = $this->ClassList($element);
         foreach ($element->attributes as $attribute)
         {
+            if ($classList !== null && self::IsClassAttribute($attribute))
+            {
+                $attributes['class'] ??= $classList;
+                continue;
+            }
             if (!$attribute->IsStaticName())
                 throw $this->Error("Component <{$element->Name()}> can not have a dynamic attribute name ({$attribute->Name()})", $element);
             $attributes[$attribute->Name()] = $this->AttributeInput($attribute, $element);
@@ -318,6 +342,95 @@ final class CompileContext
         if ($lower === 'true' || $lower === 'false')
             return Variables::From($lower === 'true');
         return new StringVariable($text);
+    }
+
+    // endregion
+
+    // region Class toggles
+
+    private static function IsClassAttribute(Attribute $attribute): bool
+    {
+        return $attribute->IsStaticName() && ($attribute->Name() === 'class' || str_starts_with($attribute->Name(), 'class:'));
+    }
+
+    /**
+     * Merges class="..." with class:name="condition" toggles, or returns null when the element has no toggles.
+     */
+    private function ClassList(ElementNode $element): ?ClassListInput
+    {
+        $toggles = [];
+        $base = null;
+        foreach ($element->attributes as $attribute)
+        {
+            if (!$attribute->IsStaticName())
+                continue;
+
+            $name = $attribute->Name();
+            if ($name === 'class' && $attribute->value !== null)
+                $base ??= $this->AttributeInput($attribute, $element);
+            elseif (str_starts_with($name, 'class:'))
+            {
+                $class = substr($name, 6);
+                if (!preg_match('/^[A-Za-z_\-][\w\-]*$/', $class))
+                    throw $this->Error("\"$name\" needs a class name after \"class:\", e.g. class:active=\"{isActive}\"", $element);
+                if ($attribute->value === null)
+                    throw $this->Error("$name needs a condition, e.g. $name=\"{isActive}\" or $name=\"{page} eq home\"", $element);
+                $toggles[$class] = $this->InlineCondition($attribute, $element);
+            }
+        }
+
+        return $toggles === [] ? null : new ClassListInput($base, $toggles);
+    }
+
+    /**
+     * Parses an attribute value as a condition: "{a}", "not {a}", "{a} eq {b}", "{n} gt 0", "not {page} eq home".
+     * Operators are the same as <if>'s: eq, gt, gte, lt, lte.
+     */
+    public function InlineCondition(Attribute $attribute, INode $node): Condition
+    {
+        // Tokenize: inputs stay whole, text is split on whitespace.
+        $tokens = [];
+        foreach ($attribute->value ?? [] as $segment)
+        {
+            if ($segment instanceof InputValue)
+                $tokens[] = $segment;
+            else
+                foreach (preg_split('/\s+/', $segment->Raw(), -1, PREG_SPLIT_NO_EMPTY) as $word)
+                    $tokens[] = $word;
+        }
+
+        $raw = $attribute->RawValue();
+        $fail = fn(string $why) => $this->Error("{$attribute->Name()}=\"$raw\": $why. Use \"{a}\", \"not {a}\" or \"{a} eq {b}\" (eq, gt, gte, lt, lte)", $node);
+
+        $not = ($tokens[0] ?? null) === 'not';
+        if ($not)
+            array_shift($tokens);
+
+        $operand = function ($token) use ($node, $fail): IInput {
+            if ($token === null)
+                throw $fail('a value is missing');
+            if ($token instanceof InputValue)
+                return $this->Input($token, InputPosition::AttributeValue, $node);
+            if (in_array($token, Condition::OPERATORS, true) || $token === 'not')
+                throw $fail("\"$token\" is in the wrong place");
+            return new StaticInput(self::Guess($token));
+        };
+
+        $subject = $tokens[0] ?? null;
+        if (!$subject instanceof InputValue)
+            throw $fail('the condition must start with a variable');
+        $subject = $operand($subject);
+
+        if (count($tokens) === 1)
+            return new Condition($subject, null, null, $not);
+
+        $operator = $tokens[1];
+        if (!is_string($operator) || !in_array($operator, Condition::OPERATORS, true))
+            throw $fail('expected an operator after the first value');
+        if (count($tokens) !== 3)
+            throw $fail(count($tokens) < 3 ? 'a value is missing' : 'there is more than one comparison');
+
+        return new Condition($subject, $operator, $operand($tokens[2]), $not);
     }
 
     // endregion

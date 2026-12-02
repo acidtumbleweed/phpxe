@@ -106,13 +106,12 @@ gh auth login
 
 Or create a personal access token with read access to `acidtumbleweed/phpxe` and use it as the password when Git asks.
 
-Give your user ownership of the folder, then clone into it. The blog is on the `syntax-and-core-features` branch until
-it's merged; after that, drop the `--branch` option.
+Give your user ownership of the folder, then clone into it (as your normal user, so Git can use your GitHub login):
 
 ```bash
 sudo mkdir -p /var/www/html/phpxe
 sudo chown "$USER": /var/www/html/phpxe
-git clone --branch syntax-and-core-features https://github.com/acidtumbleweed/phpxe.git /var/www/html/phpxe
+gh repo clone acidtumbleweed/phpxe /var/www/html/phpxe
 ```
 
 ### 3. Install and build the blog

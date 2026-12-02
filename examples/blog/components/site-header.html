@@ -6,11 +6,7 @@
         </a>
         <nav class="nav">
             <foreach collection="{menu}" as="item">
-                <if cond="{item[section]}" eq="{section}">
-                    <a class="nav-link active" href="{base}{item[path]}" aria-current="page">{item[label]}</a>
-                <else />
-                    <a class="nav-link" href="{base}{item[path]}">{item[label]}</a>
-                </if>
+                <a class="nav-link" class:active="{item[section]} eq {section}" href="{base}{item[path]}">{item[label]}</a>
             </foreach>
         </nav>
     </div>

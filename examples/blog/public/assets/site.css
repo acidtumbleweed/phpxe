@@ -76,6 +76,7 @@ h1, h2, h3 { line-height: 1.25; }
 /* Cards */
 .card { background: var(--surface); border: 1px solid var(--border); border-radius: var(--radius); padding: 24px; box-shadow: var(--shadow); margin-bottom: 20px; }
 .post-card { position: relative; }
+.post-card.featured { border-color: var(--accent); }
 .post-card-title { font-family: var(--serif); font-size: 24px; margin: 0 0 6px; }
 .post-card-title a { color: var(--text); }
 .post-card-excerpt { margin: 12px 0 16px; }

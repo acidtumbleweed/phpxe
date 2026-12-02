@@ -10,7 +10,7 @@ phpxe is the successor to [Jetson](https://github.com/acidtumbleweed/Jetson). Th
 - [Packages](#packages)
 - [Quick start](#quick-start)
 - [Example blog](examples/blog): a complete site built from components, with instructions for running it on a server
-- [Syntax by example](#syntax-by-example): variables, indexing, escaping, conditionals, loops
+- [Syntax by example](#syntax-by-example): variables, indexing, escaping, conditionals, conditional classes, loops
 - [Components by example](#components-by-example): attributes, children, slots, `{...rest}`, component classes
 - [Parser by example](#parser-by-example)
 - [Compiler by example](#compiler-by-example): in memory, errors, building a site, custom elements
@@ -182,6 +182,33 @@ $ctx->Set('cart', ['count' => 3])->Set('role', 'editor');
 <p>3 items in your cart.</p>
 <p>No admin tools for you.</p>
 ```
+
+### Conditional classes: `class:name`
+
+Add a class only when a condition holds. Toggles merge with the regular `class` attribute, which can still hold
+anything, including variables.
+
+```html
+<foreach collection="{menu}" as="item">
+  <a class="nav-link" class:active="{item[url]} eq {current}" class:new="{item[new]}" href="{item[url]}">{item[text]}</a>
+</foreach>
+```
+
+```php
+$ctx->Set('current', '/blog')->Set('menu', [
+    ['url' => '/', 'text' => 'Home', 'new' => false],
+    ['url' => '/blog', 'text' => 'Blog', 'new' => true],
+]);
+```
+
+```html
+<a class="nav-link" href="/">Home</a>
+<a class="nav-link active new" href="/blog">Blog</a>
+```
+
+The condition uses the same words as `<if>`: `"{a}"`, `"not {a}"`, `"{a} eq {b}"`, `"{n} gt 0"`, `"not {page} eq home"`
+(operators `eq`, `gt`, `gte`, `lt`, `lte`). On a component, toggles merge into the `class` attribute the component
+receives.
 
 ### Loops: `<foreach>`
 
@@ -716,6 +743,7 @@ The compiler, the parser and the `*Compiler` component halves stay on your machi
 | `{name[key]}`, `{name[0][key]}` | Index into arrays, `ArrayAccess` objects and object properties. |
 | `{name?}` | Optional: renders nothing if undefined. Without `?`, undefined is an error. |
 | `<{tag} ...>...</{tag}>` | A dynamically named element. |
+| `class:name="{a}"`, `class:name="{a} eq {b}"` | Add `name` to the element's classes when the condition holds (`not`, `eq`, `gt`, `gte`, `lt`, `lte`). |
 | `<el {...rest}>` | In a component template: the attributes the template doesn't use by name. |
 | `<el {...attributes}>`, `{attributes[name]}` | In a component template: all attributes, as a spread or a map. |
 | `<el {...map}>` | Spread any array as attributes (`true` = bare, `false`/`null` = omitted, lists joined with spaces). |
