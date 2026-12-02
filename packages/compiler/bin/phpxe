@@ -16,7 +16,15 @@ use Acidtumbleweed\Phpxe\Compiler\Export\NativeExporter;
 use Acidtumbleweed\Phpxe\Compiler\Export\PhpExporter;
 use Acidtumbleweed\Phpxe\Compiler\Export\SerializedExporter;
 
-foreach ([$GLOBALS['_composer_autoload_path'] ?? null, __DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php', __DIR__ . '/../../../vendor/autoload.php'] as $autoload)
+// Composer sets _composer_autoload_path for bin proxies; the rest cover running from a checkout:
+// packages/compiler standalone, vendor/acidtumbleweed/phpxe-compiler, vendor/acidtumbleweed/phpxe, and the phpxe repo.
+foreach ([
+    $GLOBALS['_composer_autoload_path'] ?? null,
+    __DIR__ . '/../vendor/autoload.php',
+    __DIR__ . '/../../../autoload.php',
+    __DIR__ . '/../../../../../autoload.php',
+    __DIR__ . '/../../../vendor/autoload.php',
+] as $autoload)
 {
     if ($autoload !== null && is_file($autoload))
     {
