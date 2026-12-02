@@ -1,6 +1,6 @@
 # phpxe + Bulma example
 
-A small site built entirely from the [`phpxe-bulma`](../../plugins/bulma) plugin's components: a landing page, a
+A small site built entirely from the [`phpxe-bulma`](https://github.com/acidtumbleweed/phpxe-bulma) plugin's components: a landing page, a
 component gallery and an admin-style dashboard (stat cards, tabs, a table, pagination and progress bars).
 
 ```bash

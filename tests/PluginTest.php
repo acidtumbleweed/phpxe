@@ -8,11 +8,11 @@ use Acidtumbleweed\Phpxe\Compiler\CompilerConfiguration;
 use Acidtumbleweed\Phpxe\Compiler\Plugin\PluginDiscovery;
 
 /**
- * Plugins, using the real Bulma plugin in plugins/bulma.
+ * Plugins, using the real Bulma plugin (acidtumbleweed/phpxe-bulma, a dev dependency).
  */
 final class PluginTest extends TestCase
 {
-    private const BULMA = __DIR__ . '/../plugins/bulma';
+    private const BULMA = __DIR__ . '/../vendor/acidtumbleweed/phpxe-bulma';
 
     private function Bulma(?string $prefix = null): Compiler
     {

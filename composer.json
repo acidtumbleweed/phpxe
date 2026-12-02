@@ -1,6 +1,6 @@
 {
     "name": "acidtumbleweed/phpxe",
-    "description": "phpxe (PHP Executable): HTML components compiled ahead of time. Contains the assembly (runtime), parser and compiler libraries, and the Bulma plugin.",
+    "description": "phpxe (PHP Executable): HTML components compiled ahead of time. Contains the assembly (runtime), parser and compiler libraries. Plugins live in their own packages, like acidtumbleweed/phpxe-bulma.",
     "type": "library",
     "license": "MIT",
     "authors": [{ "name": "acidtumbleweed", "email": "54566296+acidtumbleweed@users.noreply.github.com" }],
@@ -8,8 +8,12 @@
         "php": ">=8.2"
     },
     "require-dev": {
-        "phpunit/phpunit": "^11.0"
+        "phpunit/phpunit": "^11.0",
+        "acidtumbleweed/phpxe-bulma": "dev-main"
     },
+    "repositories": [
+        { "type": "vcs", "url": "https://github.com/acidtumbleweed/phpxe-bulma" }
+    ],
     "replace": {
         "acidtumbleweed/phpxe-assembly": "self.version",
         "acidtumbleweed/phpxe-parser": "self.version",
@@ -24,8 +28,7 @@
     },
     "autoload-dev": {
         "psr-4": {
-            "Acidtumbleweed\\Phpxe\\Tests\\": "tests/",
-            "Acidtumbleweed\\PhpxeBulma\\": "plugins/bulma/src/"
+            "Acidtumbleweed\\Phpxe\\Tests\\": "tests/"
         }
     },
     "bin": ["packages/compiler/bin/phpxe"],

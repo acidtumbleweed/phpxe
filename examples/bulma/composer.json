@@ -15,7 +15,7 @@
         { "type": "path", "url": "../../packages/assembly" },
         { "type": "path", "url": "../../packages/parser" },
         { "type": "path", "url": "../../packages/compiler" },
-        { "type": "path", "url": "../../plugins/bulma" }
+        { "type": "vcs", "url": "https://github.com/acidtumbleweed/phpxe-bulma" }
     ],
     "scripts": {
         "build": "phpxe build pages build --config=phpxe.json",

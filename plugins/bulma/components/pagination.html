@@ -1,7 +1,0 @@
-<nav class="pagination {is}" role="navigation" aria-label="Pagination" {...rest}>
-    <if cond="{prev}"><a class="pagination-previous" href="{prev}">Previous</a><else /><a class="pagination-previous is-disabled">Previous</a></if>
-    <if cond="{next}"><a class="pagination-next" href="{next}">Next</a><else /><a class="pagination-next is-disabled">Next</a></if>
-    <ul class="pagination-list">
-        <foreach collection="{pages}" as="page"><li><if cond="{page[ellipsis]}"><span class="pagination-ellipsis">&hellip;</span><else /><a class="pagination-link" class:is-current="{page[current]}" href="{page[url]}" aria-label="Page {page[number]}">{page[number]}</a></if></li></foreach>
-    </ul>
-</nav>

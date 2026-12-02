@@ -1,6 +1,0 @@
-<aside class="menu {is}" {...rest}>
-    <foreach collection="{sections}" as="section">
-        <p class="menu-label">{section[label]}</p>
-        <ul class="menu-list"><foreach collection="{section[items]}" as="item"><li><a class:is-active="{item[url]} eq {current?}" href="{item[url]}">{item[text]}</a></li></foreach></ul>
-    </foreach>
-</aside>

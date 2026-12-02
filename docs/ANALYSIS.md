@@ -242,6 +242,6 @@ Bugs to know about if you keep developing it:
 5. **Component assets:** let a component ship CSS/JS that the compiler collects into per-page bundles. That completes
    the "PHP, HTML, CSS and JavaScript" story.
 6. **Compile-time constants:** variables known at build time (site name, asset hashes) folded into static markup.
-7. ~~**Plugins**~~ Done: Composer packages of type `phpxe-plugin`, with `plugins/bulma` as the reference.
+7. ~~**Plugins**~~ Done: Composer packages of type `phpxe-plugin`, with [phpxe-bulma](https://github.com/acidtumbleweed/phpxe-bulma) as the reference.
 8. **Publish:** split the packages for Packagist and tag `v0.1.0`. Add CI (GitHub Actions running `composer test`
    on PHP 8.2–8.4).

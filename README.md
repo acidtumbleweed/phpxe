@@ -679,7 +679,7 @@ $config = (new CompilerConfiguration())->AddPattern('year', new YearPattern());
 ## Plugins
 
 A plugin is a Composer package that adds components (and optionally patterns, inputs, runtime services and assets).
-[`plugins/bulma`](plugins/bulma) turns the Bulma CSS framework into 32 components. Install it as a **dev** dependency:
+[`phpxe-bulma`](https://github.com/acidtumbleweed/phpxe-bulma) turns the Bulma CSS framework into 32 components. Install it as a **dev** dependency:
 
 ```bash
 composer require --dev acidtumbleweed/phpxe-bulma

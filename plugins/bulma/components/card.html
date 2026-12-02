@@ -1,6 +1,0 @@
-<div class="card {is}" {...rest}>
-    <if cond="{image?}"><div class="card-image"><figure class="image {aspect?}"><img src="{image}" alt="{title?}"></figure></div></if>
-    <if cond="{title?}"><header class="card-header"><p class="card-header-title">{title}</p></header></if>
-    <div class="card-content"><div class="content"><children /></div></div>
-    <if cond="{actions?}"><footer class="card-footer"><foreach collection="{actions}" as="action"><a class="card-footer-item" href="{action[url]}">{action[text]}</a></foreach></footer></if>
-</div>
