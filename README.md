@@ -7,6 +7,15 @@ which) happens once at build time, so a request just runs straight through the i
 phpxe is the successor to [Jetson](https://github.com/acidtumbleweed/Jetson). The full history is preserved here; see
 [docs/ANALYSIS.md](docs/ANALYSIS.md) for a review of Jetson and what changed.
 
+- [Packages](#packages)
+- [Quick start](#quick-start)
+- [Syntax by example](#syntax-by-example): variables, indexing, escaping, conditionals, loops
+- [Components by example](#components-by-example): attributes, children, slots, spreading, component classes
+- [Parser by example](#parser-by-example)
+- [Compiler by example](#compiler-by-example): in memory, errors, building a site, custom elements
+- [Assembly by example](#assembly-by-example): loading, rendering, errors, deploying
+- [Reference](#reference)
+
 ## Packages
 
 phpxe is three Composer libraries, developed together in this repository:
@@ -27,115 +36,541 @@ A site requires `phpxe-assembly` and has `phpxe-compiler` in `require-dev`. You 
                      production (phpxe-assembly only): AssemblyLoader ──► Context ──► HTML
 ```
 
-## Markup
+## Quick start
 
-phpxe markup is HTML plus `{variables}` and a few reserved elements.
+```php
+use Acidtumbleweed\Phpxe\Compiler\Compiler;
+
+$assembly = (new Compiler())->Compile('<h1>Hello, {name}!</h1>');   // compile once...
+
+echo $assembly->CreateContext()->Set('name', 'Ann')->Render();       // ...run as often as you like
+```
 
 ```html
-<layout title="Home">                                  <!-- a component; attributes become its variables -->
-  <slot name="head"><meta name="description" content="Latest posts"></slot>
-
-  <h1>Welcome back, {user[name]}!</h1>                 <!-- {name} and [key] indexing, HTML-escaped -->
-  <if cond="{cart[count]}" gt="0">
-    <a href="/cart">Cart ({cart[count]})</a>
-  <elseif cond="{user}" />
-    <p>Your cart is empty.</p>
-  <else />
-    <a href="/login">Log in</a>
-  </if>
-
-  <foreach collection="{posts}" as="post" key="i">
-    <post-card id="{post[id]}" title="{post[title]}">
-      <is_first><strong>Newest!</strong></is_first>
-    </post-card>
-  <else />
-    <p>No posts yet.</p>
-  </foreach>
-</layout>
+<h1>Hello, Ann!</h1>
 ```
+
+Every example below was run against phpxe; the outputs are real (blank lines left by template indentation are
+trimmed for readability).
+
+---
+
+## Syntax by example
 
 ### Variables
 
-| Syntax | Meaning |
-|---|---|
-| `{name}` | A variable. Works in text, in attribute values (`href="/post/{post[id]}"`) and as `<{name}>`. |
-| `{name[key]}`, `{name[0][key]}` | Index into arrays, `ArrayAccess` objects and object properties. |
-| `{name?}` | Optional: renders nothing if undefined. Without `?`, an undefined variable or index is an error. |
-| `<{tag} class="x">...</{tag}>` | A dynamically named element. |
-| `<button (*)>`, `(* - label)`, `(type, value)` | In a component template: spread the component's attributes onto an element. |
+Set variables from PHP with `Set()`, then use `{name}` in text or inside attribute values.
 
-Output is HTML-escaped unless the value is an `HtmlVariable` (trusted markup). Only `{}` is recognized in text, and
-only when its contents look like a variable (`{ "a": 1 }` stays text). Comments, `<script>` and `<style>` are never
-interpolated. Write `&#123;name}` for a literal `{name}`. `<?php` tags are rejected; logic belongs in component
-classes or your back end.
-
-### Elements
-
-| Element | Meaning |
-|---|---|
-| `<if cond="{x}">…<elseif cond="{y}" />…<else />…</if>` | Conditional. `not` inverts; `eq`, `gt`, `gte`, `lt`, `lte="value"` compare (numbers numerically, otherwise as text). Undefined is false. |
-| `<foreach collection="{posts}" as="post" key="i">…<else />…</foreach>` | Loop over an array or `Traversable`; the `<else />` part runs when it's empty. |
-| `<is_first>`, `<is_last>`, `<is_at index="2">` | Inside a loop, each with optional `not`. |
-| `<children />`, `<children slot="head" />` | In a component template: the content between the component's tags, or a named `<slot>`. |
-| `<slot name="head">…</slot>` | Directly inside a component invocation: named content for `<children slot="head" />`. |
-
-**Truthiness:** `false`, `0`, `0.0`, `''`, `null`, `[]` and empty `Countable`s are false. Note that `'0'` is true.
-
-**Scoping is lexical.** A component template sees its own attributes, its own loop variables and the globals. It never
-sees the caller's loop variables. Content passed in (children and slots) renders in the caller's scope.
-
-## Components
-
-A component is a template, optionally with a PHP class. It has two halves, so the compiler never ships:
+```html
+<h1>Hello, {name}!</h1>
+<a href="/users/{id}">Profile</a>
+```
 
 ```php
-// Runtime half: ships with your site (depends on phpxe-assembly only).
-class PostCard extends \Acidtumbleweed\Phpxe\Assembly\Component\Component
+$ctx->Set('name', 'Ann')->Set('id', 42);
+```
+
+```html
+<h1>Hello, Ann!</h1>
+<a href="/users/42">Profile</a>
+```
+
+### Indexing with `[]`
+
+`[key]` reaches into arrays, objects and `ArrayAccess` objects, as deep as you need.
+
+```html
+<p>{user[name]} lives in {user[address][city]}.</p>
+<p>First tag: {user[tags][0]}</p>
+```
+
+```php
+$ctx->Set('user', ['name' => 'Ann', 'address' => ['city' => 'Phoenix'], 'tags' => ['admin', 'editor']]);
+```
+
+```html
+<p>Ann lives in Phoenix.</p>
+<p>First tag: admin</p>
+```
+
+### Optional variables with `?`
+
+An undefined variable is an error (so typos don't silently render blank). Add `?` when a value is optional.
+
+```html
+<p class="note {extra?}">{subtitle?}</p>
+```
+
+```html
+<p class="note "></p>
+```
+
+### Escaping
+
+Every value is HTML-escaped. Wrap markup you trust in an `HtmlVariable` to output it as-is.
+
+```html
+<p title="{comment}">{comment}</p>
+<div>{bio}</div>
+```
+
+```php
+$ctx->Set('comment', '<script>alert("hi")</script>')
+    ->Set('bio', new HtmlVariable('<em>Trusted</em> markup'));
+```
+
+```html
+<p title="&lt;script&gt;alert(&quot;hi&quot;)&lt;/script&gt;">&lt;script&gt;alert(&quot;hi&quot;)&lt;/script&gt;</p>
+<div><em>Trusted</em> markup</div>
+```
+
+Braces are only treated as a variable when they look like one, and never inside comments, `<script>` or `<style>`.
+So CSS, JavaScript and JSON are safe to write as normal. Use `&#123;name}` for a literal `{name}`.
+
+### Dynamic element names
+
+```html
+<{tag} class="title">Hi</{tag}>
+```
+
+```php
+$ctx->Set('tag', 'h2');
+```
+
+```html
+<h2 class="title">Hi</h2>
+```
+
+### Conditionals: `<if>`, `<else />`
+
+```html
+<if cond="{user?}">
+  Welcome back, {user[name]}!
+<else />
+  <a href="/login">Log in</a>
+</if>
+```
+
+| `$ctx->Set('user', ['name' => 'Ann'])` | no `user` set |
+|---|---|
+| `Welcome back, Ann!` | `<a href="/login">Log in</a>` |
+
+### Comparisons and `<elseif />`
+
+Add `eq`, `gt`, `gte`, `lt` or `lte` to compare. Numbers compare as numbers, everything else as text. `not` inverts
+any condition.
+
+```html
+<if cond="{cart[count]}" gt="9">
+  <p>That's a big order!</p>
+<elseif cond="{cart[count]}" gt="0" />
+  <p>{cart[count]} items in your cart.</p>
+<else />
+  <p>Your cart is empty.</p>
+</if>
+
+<if not cond="{role}" eq="admin"><p>No admin tools for you.</p></if>
+```
+
+```php
+$ctx->Set('cart', ['count' => 3])->Set('role', 'editor');
+```
+
+```html
+<p>3 items in your cart.</p>
+<p>No admin tools for you.</p>
+```
+
+### Loops: `<foreach>`
+
+Loop over any array or `Traversable` (query results, generators...). `as` names the current item.
+
+```html
+<ul>
+<foreach collection="{posts}" as="post">
+  <li><a href="/post/{post[id]}">{post[title]}</a></li>
+</foreach>
+</ul>
+```
+
+```php
+$ctx->Set('posts', [['id' => 1, 'title' => 'First'], ['id' => 2, 'title' => 'Second']]);
+```
+
+```html
+<ul>
+  <li><a href="/post/1">First</a></li>
+  <li><a href="/post/2">Second</a></li>
+</ul>
+```
+
+### Empty lists: `<else />` inside `<foreach>`
+
+```html
+<foreach collection="{posts}" as="post">
+  <p>{post[title]}</p>
+<else />
+  <p>No posts yet.</p>
+</foreach>
+```
+
+With `$ctx->Set('posts', [])`:
+
+```html
+<p>No posts yet.</p>
+```
+
+### Keys and position: `key`, `<is_first>`, `<is_last>`, `<is_at>`
+
+```html
+<foreach collection="{tags}" as="tag" key="i"><is_first>Tags: </is_first>{i}={tag}<is_last not>, </is_last><is_last>.</is_last></foreach>
+```
+
+```php
+$ctx->Set('tags', ['php', 'html', 'css']);
+```
+
+```html
+Tags: 0=php, 1=html, 2=css.
+```
+
+### Nested loops
+
+```html
+<foreach collection="{teams}" as="team">
+  <h3>{team[name]}</h3>
+  <foreach collection="{team[members]}" as="member">{member}<is_last not>, </is_last></foreach>
+</foreach>
+```
+
+```php
+$ctx->Set('teams', [
+    ['name' => 'Core', 'members' => ['Ann', 'Bo']],
+    ['name' => 'Docs', 'members' => ['Cy']],
+]);
+```
+
+```html
+<h3>Core</h3>
+Ann, Bo
+<h3>Docs</h3>
+Cy
+```
+
+---
+
+## Components by example
+
+A component is a reusable template. The simplest one is just an HTML file in your component directory, and its file
+name is its tag.
+
+> **Tip:** use a dash in component names (`site-layout`, `ui-button`). A component named after an HTML tag, such as
+> `button`, would also capture the `<button>` inside its own template.
+
+### Attributes are variables
+
+`components/greeting.html`:
+
+```html
+<p>Hello, {name}!</p>
+```
+
+```html
+<greeting name="Ann" />
+<greeting name="{user[name]}" />
+```
+
+```html
+<p>Hello, Ann!</p>
+<p>Hello, Bo!</p>
+```
+
+### Children: `<children />`
+
+The markup between a component's tags is rendered wherever its template puts `<children />`.
+
+`components/card.html`:
+
+```html
+<section class="card">
+  <h2>{title}</h2>
+  <children />
+</section>
+```
+
+```html
+<card title="Latest news">
+  <p>phpxe has components!</p>
+</card>
+```
+
+```html
+<section class="card">
+  <h2>Latest news</h2>
+  <p>phpxe has components!</p>
+</section>
+```
+
+### Named slots: `<slot>`
+
+A component can take several blocks of content. Perfect for layouts.
+
+`components/site-layout.html`:
+
+```html
+<html>
+<head>
+  <title>{title}</title>
+  <children slot="head" />
+</head>
+<body>
+  <children />
+</body>
+</html>
+```
+
+```html
+<site-layout title="Home">
+  <slot name="head"><link rel="stylesheet" href="/site.css"></slot>
+  <h1>Welcome</h1>
+</site-layout>
+```
+
+```html
+<html>
+<head>
+  <title>Home</title>
+  <link rel="stylesheet" href="/site.css">
+</head>
+<body>
+  <h1>Welcome</h1>
+</body>
+</html>
+```
+
+### Passing attributes through: `(*)`
+
+`(*)` writes the component's attributes onto an element. `(* - a, b)` skips some, and `(a, b)` picks some. `true`
+becomes a bare attribute, and `false` is left out.
+
+`components/ui-button.html`:
+
+```html
+<button class="btn {variant?}" (* - label, variant)>{label}</button>
+```
+
+```html
+<ui-button label="Save" variant="primary" type="submit" disabled />
+```
+
+```html
+<button class="btn primary" type="submit" disabled>Save</button>
+```
+
+### Attributes keep their type
+
+`count="3"` is the number 3 and `count="{n}"` is whatever `n` is, so components can compare and branch on them.
+
+`components/stock.html`:
+
+```html
+<if cond="{count}" gt="0">{count} in stock<else />Sold out</if>
+```
+
+```html
+<stock count="{n}" />
+```
+
+With `$ctx->Set('n', 0)`: `Sold out`
+
+### Components in loops
+
+```html
+<foreach collection="{posts}" as="post">
+  <card title="{post[title]}">{post[body]}</card>
+</foreach>
+```
+
+```php
+$ctx->Set('posts', [['title' => 'A', 'body' => 'One'], ['title' => 'B', 'body' => 'Two']]);
+```
+
+```html
+<section class="card">
+  <h2>A</h2>
+  One
+</section>
+<section class="card">
+  <h2>B</h2>
+  Two
+</section>
+```
+
+**Scoping is lexical.** A component template sees its own attributes, its own loop variables and the globals. It
+never sees the caller's loop variables (`post` above isn't visible inside `card.html`). Children and slots render in
+the caller's scope, which is why `{post[body]}` works between the tags.
+
+### Component classes: logic in PHP
+
+When a component needs logic, give it a class. It comes in **two halves**, so the compiler never has to ship:
+
+```php
+use Acidtumbleweed\Phpxe\Assembly\Component\Component;
+use Acidtumbleweed\Phpxe\Assembly\Component\IComponentAttributes;
+use Acidtumbleweed\Phpxe\Assembly\Context;
+use Acidtumbleweed\Phpxe\Compiler\Component\ICompilerComponent;
+
+// Runtime half: ships to production (needs only phpxe-assembly).
+class Avatar extends Component
 {
     public function Process(Context $ctx, IComponentAttributes $attributes): bool
     {
-        $ctx->Set('summary', mb_strimwidth((string)$attributes->GetAttribute($ctx, 'body'), 0, 80, '…'));
-        return true;   // false renders nothing
+        $email = $attributes->GetAttribute($ctx, 'email');
+        if ($email === null)
+            return false;                                   // render nothing
+
+        $ctx->Set('url', 'https://gravatar.com/avatar/' . md5(strtolower(trim($email))));
+        return true;
     }
 }
 
-// Compile-time half: extends the runtime class and adds what only the compiler needs.
-final class PostCardCompiler extends PostCard implements \Acidtumbleweed\Phpxe\Compiler\Component\ICompilerComponent
+// Compile-time half: dev only. It extends the runtime half and adds the template.
+final class AvatarCompiler extends Avatar implements ICompilerComponent
 {
-    public static function Template(): string { return file_get_contents(__DIR__ . '/post-card.html'); }
+    public static function Template(): string
+    {
+        return '<img class="avatar" src="{url}" alt="{name}">';
+    }
 }
 ```
 
-You register `PostCardCompiler`; the assembly records only `PostCard`, the nearest ancestor that isn't a compiler
-component. Inside a template, every attribute is a variable (`<post-card title="…">` → `{title}`), and anything
-`Process()` sets with `$ctx->Set()` is too. Template-only components need no class: drop `components/<name>.html` into the component directory. A
-runtime class can also point at its file with `#[Template('post-card.html')]`.
+Register the compiler half; compiled assemblies only reference `Avatar`:
 
-Components are **embedded** in each assembly that uses them (`"embed": true`) or exported once to `build/com/<name>`
-and loaded on demand.
+```php
+$compiler = new Compiler(CompilerConfiguration::FromArray([
+    'embedComponents' => true,
+    'components' => ['user-avatar' => AvatarCompiler::class],
+]));
+```
 
-## Usage
+```html
+<user-avatar name="Ann" email="ann@example.com" />
+<user-avatar name="Nobody" />
+```
+
+```html
+<img class="avatar" src="https://gravatar.com/avatar/257c57037d384ae37ea27a07e8a01665" alt="Ann">
+```
+
+Variables that `Process()` sets are local to that component, just like its attributes. A runtime class can also
+point at a template file with `#[Template('avatar.html')]` instead of having a compiler half.
+
+### Embedded or exported
+
+Each component is either **embedded** into every assembly that uses it (`"embed": true`, which makes self-contained
+files) or **exported** once to `build/com/<name>` and loaded on demand (the default, which keeps files small and
+shared). Compiling in memory with no build directory needs embedded components.
+
+---
+
+## Parser by example
+
+The parser turns markup into plain data (no instructions, no components), so editors, linters and other tools can
+use it too.
+
+```php
+use Acidtumbleweed\Phpxe\Parser\Parser;
+
+$nodes = (new Parser())->Parse('<a href="/u/{user[id]}" class="link">Hi {user[name]}</a>', 'example.html');
+```
+
+The nodes it returns, with their positions:
+
+```
+1:1  ElementNode <a> Open
+       href  = text "/u/" + input {user[id]}
+       class = text "link"
+1:38 TextNode    text "Hi " + input {user[name]}
+1:53 ElementNode <a> End
+```
+
+Each `ElementNode` has a `name`, a `closure` (`Open`, `SelfClosing`, `End`) and `attributes`. Each `TextNode` has
+`segments` of `TextValue` and `InputValue`. Joining every node's `Raw()` gives back the exact source.
+
+Syntax errors point at the problem:
+
+```php
+(new Parser())->Parse("<div>\n  <p class=\"oops>\n</div>", 'page.html');
+// ParseException: Unterminated attribute value for 'class' (page.html:2:12)
+```
+
+---
+
+## Compiler by example
+
+### Compile in memory
+
+```php
+use Acidtumbleweed\Phpxe\Compiler\Compiler;
+use Acidtumbleweed\Phpxe\Compiler\CompilerConfiguration;
+
+$compiler = new Compiler(CompilerConfiguration::FromArray([
+    'componentDirectory' => 'components',   // every components/<name>.html becomes <name>
+    'embedComponents' => true,
+]));
+
+$assembly = $compiler->Compile('<card title="Hi">Body</card>', 'inline');
+$assembly = $compiler->CompileFile('pages/index.html');
+```
+
+### Compile errors
+
+Mistakes are caught at build time, with the file, line and column:
+
+```html
+<foreach collection="{posts}" as="post">
+  <if cond="{post[draft]}">Draft
+</foreach>
+```
+
+```
+CompileException: </foreach> found, but <if> (opened at 2:3) is still open (pages/blog.html:3:1)
+```
+
+### Build a whole site
+
+```
+my-site/
+├── phpxe.json               {"componentDirectory": "components"}
+├── components/
+│   └── site-layout.html     <!DOCTYPE html><title>{title} · {siteName}</title><children />
+└── pages/
+    └── index.html           <site-layout title="Home"><h1>Hello, {user[name]}!</h1></site-layout>
+```
+
+From the command line:
 
 ```bash
-# Compile every page under pages/ into build/ (php format = opcache-friendly)
 vendor/bin/phpxe build pages build --config=phpxe.json --format=php
 ```
 
-```php
-use Acidtumbleweed\Phpxe\Assembly\AssemblyLoader;
-use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\PhpImporter;
-
-$loader = new AssemblyLoader(__DIR__ . '/build', new PhpImporter() /*, 'apcu-prefix:' */);
-
-$loader->Context('index')
-    ->Set('siteName', 'phpxe')            // string, int, float, bool, array, object or IVariable
-    ->Set('user', $user)                  // index into it: {user[name]}
-    ->Set('posts', $rows)                 // loop over it: <foreach collection="{posts}" as="post">
-    ->Execute();                          // or ->Render() to get a string
+```
+  com/site-layout
+  index
+Built 2 assemblies in 3ms -> build
 ```
 
-An `Assembly` is immutable and holds no request state, so cache it any way you like. Each request gets its own
-`Context`. Compiling in memory is one call: `(new Compiler($config))->Compile($html)->CreateContext()->Set(...)->Render()`.
+Or from PHP:
+
+```php
+use Acidtumbleweed\Phpxe\Compiler\Export\PhpExporter;
+
+$compiler = new Compiler(CompilerConfiguration::FromFile('phpxe.json'));
+$compiler->Build('pages', 'build', new PhpExporter());   // ['com/site-layout', 'index']
+```
+
+Pages mirror their folders (`pages/blog/post.html` → `build/blog/post.php`). `--format=php` writes PHP files that
+opcache keeps in memory (fastest); the default `pxe` format writes compressed serialized files.
 
 ### Configuration (`phpxe.json`)
 
@@ -144,16 +579,150 @@ An `Assembly` is immutable and holds no request state, so cache it any way you l
     "componentDirectory": "components",
     "embedComponents": false,
     "components": {
-        "post-card": "App\\Components\\PostCardCompiler",
+        "user-avatar": "App\\Components\\AvatarCompiler",
         "badge": { "template": "ui/badge.html", "embed": true }
     },
-    "patterns": { "markdown": "App\\Patterns\\MarkdownPattern" },
-    "inputs": { "<>": { "factory": "App\\Inputs\\TranslationFactory", "pattern": "/^[a-z.]+$/" } }
+    "patterns": { "year": "App\\Patterns\\YearPattern" }
 }
 ```
 
-Custom **patterns** (reserved elements) implement `Compiler\Pattern\IPattern`; custom **inputs** register a delimiter
-pair with an `IInputFactory`.
+Paths are relative to the config file.
+
+### Custom elements (patterns)
+
+A pattern turns an element into instructions at compile time. This one bakes the build year into the page, so it
+costs nothing at runtime:
+
+```php
+use Acidtumbleweed\Phpxe\Assembly\Instruction\IInstruction;
+use Acidtumbleweed\Phpxe\Assembly\Instruction\Instructions\HtmlInstruction;
+use Acidtumbleweed\Phpxe\Compiler\CompileContext;
+use Acidtumbleweed\Phpxe\Compiler\Pattern\IPattern;
+use Acidtumbleweed\Phpxe\Parser\Node\ElementNode;
+
+final class YearPattern implements IPattern
+{
+    public function Compile(ElementNode $element, CompileContext $ctx): ?IInstruction
+    {
+        return new HtmlInstruction([date('Y')]);
+    }
+}
+
+$config = (new CompilerConfiguration())->AddPattern('year', new YearPattern());
+```
+
+```html
+<footer>© <year /> Acme</footer>
+```
+
+```html
+<footer>© 2026 Acme</footer>
+```
+
+---
+
+## Assembly by example
+
+This is the only package production needs.
+
+### Load and render
+
+```php
+use Acidtumbleweed\Phpxe\Assembly\AssemblyLoader;
+use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\PhpImporter;
+
+$loader = new AssemblyLoader(__DIR__ . '/build', new PhpImporter());
+
+$loader->Context('index')                 // loads build/index.php (and build/com/* on demand)
+    ->Set('siteName', 'Acme')
+    ->Set('user', ['name' => 'Ann'])
+    ->Execute();                          // echoes the page
+```
+
+```html
+<!DOCTYPE html>
+<title>Home · Acme</title>
+<h1>Hello, Ann!</h1>
+```
+
+Use `->Render()` instead of `->Execute()` to get the HTML as a string.
+
+### Values you can set
+
+```php
+$ctx->Set('title', 'Hello')                   // string
+    ->Set('count', 3)                         // int, float, bool
+    ->Set('user', ['name' => 'Ann'])          // array: {user[name]}
+    ->Set('post', $postObject)                // object: {post[title]} reads ->title
+    ->Set('rows', $pdo->query('SELECT ...'))  // Traversable: <foreach collection="{rows}" as="row">
+    ->Set('body', new HtmlVariable($html));   // trusted markup, not escaped
+```
+
+### Runtime errors
+
+```php
+try
+{
+    $html = $loader->Context('index')->Set('siteName', 'Acme')->Render();   // forgot 'user'
+}
+catch (AssemblyException $e)
+{
+    echo $e->getMessage();   // Undefined variable {user}.
+}
+```
+
+`Render()` emits nothing when it fails, so you can show an error page instead of half a page.
+
+### One assembly, many requests
+
+An `Assembly` holds no request data, so it can be cached and reused freely. Each request gets its own `Context`:
+
+```php
+$assembly = $loader->Load('index');
+
+foreach (['Ann', 'Bo'] as $name)
+    echo $assembly->CreateContext($loader)->Set('siteName', 'Acme')->Set('user', ['name' => $name])->Render();
+```
+
+To cache across requests in APCu as well as in opcache, pass a key prefix:
+`new AssemblyLoader($dir, new PhpImporter(), 'my-site:')`.
+
+### Deploy
+
+```bash
+composer install --no-dev --optimize-autoloader
+```
+
+Upload `vendor/` (now only `phpxe-assembly`), `build/`, your front controller and your runtime component classes.
+The compiler, the parser and the `*Compiler` component halves stay on your machine.
+
+---
+
+## Reference
+
+### Variables
+
+| Syntax | Meaning |
+|---|---|
+| `{name}` | A variable: in text, in attribute values, or as `<{name}>`. HTML-escaped. |
+| `{name[key]}`, `{name[0][key]}` | Index into arrays, `ArrayAccess` objects and object properties. |
+| `{name?}` | Optional: renders nothing if undefined. Without `?`, undefined is an error. |
+| `<{tag} ...>...</{tag}>` | A dynamically named element. |
+| `(*)`, `(* - a, b)`, `(a, b)` | In a component template, as an attribute: spread the component's attributes. |
+
+### Elements
+
+| Element | Meaning |
+|---|---|
+| `<if cond="{x}">…<elseif cond="{y}" />…<else />…</if>` | Conditional. `not` inverts; `eq`, `gt`, `gte`, `lt`, `lte="value"` compare. Undefined is false. |
+| `<foreach collection="{list}" as="item" key="k">…<else />…</foreach>` | Loop; `<else />` runs for an empty list. |
+| `<is_first>`, `<is_last>`, `<is_at index="2">` | Inside a loop, each with optional `not`. |
+| `<children />`, `<children slot="name" />` | In a component template: the caller's content, or a named slot. |
+| `<slot name="name">…</slot>` | Directly inside a component invocation: content for a named slot. |
+
+**Truthiness:** `false`, `0`, `0.0`, `''`, `null`, `[]` and empty `Countable`s are false. Note that `'0'` is true.
+
+`<?php` tags are rejected; logic belongs in component classes or your back end.
 
 ## Performance
 
@@ -166,7 +735,7 @@ Measured on the example site (PHP 8.3, single core, one run on a cloud VM, so re
 | Load assembly, `.pxe` (gzip + unserialize) | ~0.033 ms |
 | Render home page with 20 component instances | ~0.14 ms |
 
-Adjacent static markup and inline inputs compile into a single `HtmlInstruction`, so a static page is one `echo`.
+Adjacent static markup and variables compile into a single `HtmlInstruction`, so a static page is one `echo`.
 
 ## Development
 
