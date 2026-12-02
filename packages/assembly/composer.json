@@ -1,0 +1,13 @@
+{
+    "name": "acidtumbleweed/phpxe-assembly",
+    "description": "phpxe runtime: loads and executes precompiled phpxe assemblies. The only phpxe package a deployed site needs.",
+    "type": "library",
+    "license": "MIT",
+    "authors": [{ "name": "acidtumbleweed", "email": "54566296+acidtumbleweed@users.noreply.github.com" }],
+    "require": {
+        "php": ">=8.2"
+    },
+    "autoload": {
+        "psr-4": { "Acidtumbleweed\\Phpxe\\Assembly\\": "src/" }
+    }
+}
