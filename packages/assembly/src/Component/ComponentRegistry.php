@@ -44,6 +44,12 @@ final class ComponentRegistry
         return $this->metadata[$index] ?? throw new AssemblyException("No component registered at index $index.");
     }
 
+    /** The embedded template assembly at $index, or null if it is loaded from "com/<name>". */
+    public function Embedded(int $index): ?Assembly
+    {
+        return $this->assemblies[$index] ?? null;
+    }
+
     public function ResolveAssembly(int $index, ?AssemblyLoader $loader): Assembly
     {
         $embedded = $this->assemblies[$index] ?? null;

@@ -113,8 +113,8 @@ HTML,
         'excerpt' => 'Some components need logic. phpxe splits them into a runtime half and a compile-time half so production stays lean.',
         'body' => <<<'HTML'
 <p>The date and reading time above each post come from <code>&lt;post-meta&gt;</code>, a component backed by a PHP
-class. Its runtime half formats the date and counts words; its compile-time half only says where the template is.</p>
-<p>The compiled site references the runtime class alone, so the compile-time half can stay on your machine.</p>
+class. The class formats the date and counts words before the template renders; <code>phpxe.json</code> pairs the two.</p>
+<p>The template is compiled into the build, so only the class itself goes to production.</p>
 HTML,
         'comments' => [],
     ],

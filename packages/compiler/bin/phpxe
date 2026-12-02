@@ -4,7 +4,7 @@
 /*
  * phpxe build tool.
  *
- *   phpxe build <pages-dir> <out-dir> [--config=phpxe.json] [--format=pxe|php] [--bootstrap=file.php]
+ *   phpxe build <pages-dir> <out-dir> [--config=phpxe.json] [--format=native|php|pxe] [--bootstrap=file.php]
  *
  * Compiles every *.html page under <pages-dir> into <out-dir>. Deploy <out-dir> together with the
  * acidtumbleweed/phpxe-assembly package (and your runtime component classes); the compiler stays on your machine.
@@ -12,6 +12,7 @@
 
 use Acidtumbleweed\Phpxe\Compiler\Compiler;
 use Acidtumbleweed\Phpxe\Compiler\CompilerConfiguration;
+use Acidtumbleweed\Phpxe\Compiler\Export\NativeExporter;
 use Acidtumbleweed\Phpxe\Compiler\Export\PhpExporter;
 use Acidtumbleweed\Phpxe\Compiler\Export\SerializedExporter;
 
@@ -37,7 +38,7 @@ foreach ($args as $arg)
 
 if (($positional[0] ?? '') !== 'build' || count($positional) !== 3)
 {
-    fwrite(STDERR, "Usage: phpxe build <pages-dir> <out-dir> [--config=phpxe.json] [--format=pxe|php] [--bootstrap=file.php]\n");
+    fwrite(STDERR, "Usage: phpxe build <pages-dir> <out-dir> [--config=phpxe.json] [--format=native|php|pxe] [--bootstrap=file.php]\n");
     exit(2);
 }
 
@@ -48,7 +49,7 @@ try
 
     $configFile = $options['config'] ?? (is_file('phpxe.json') ? 'phpxe.json' : null);
     $config = $configFile !== null ? CompilerConfiguration::FromFile($configFile) : new CompilerConfiguration();
-    $exporter = ($options['format'] ?? 'pxe') === 'php' ? new PhpExporter() : new SerializedExporter();
+    $exporter = match ($options['format'] ?? 'native') { 'native' => new NativeExporter(), 'php' => new PhpExporter(), 'pxe' => new SerializedExporter(), default => throw new InvalidArgumentException('--format must be native, php or pxe') };
 
     $start = microtime(true);
     $built = (new Compiler($config))->Build($positional[1], $positional[2], $exporter);

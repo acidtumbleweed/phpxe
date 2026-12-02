@@ -228,7 +228,8 @@ Bugs to know about if you keep developing it:
 ## 6. Recommendations and roadmap
 
 1. ~~Decide the value syntax~~ Done: `{name}` and `[key]` indexing. Class and method calls are deferred.
-2. **Code generation as a third pipeline.** This is where the name "PHP Executable" leads. Instead of exporting an
+2. ~~**Code generation as a third pipeline.**~~ Done: `--format=native` (now the default); see
+   [BENCHMARKS.md](BENCHMARKS.md). This is where the name "PHP Executable" leads. Instead of exporting an
    object graph, emit a PHP function per assembly (`echo '<h1>', $e($ctx->v('Title')), '</h1>';`). With opcache and
    JIT that removes nearly all remaining runtime overhead, and the current instruction set maps onto it one to one.
 3. **Dev-mode loader** (opt-in, compiler package): an `AssemblyLoader` that recompiles a page when its source is
@@ -241,5 +242,6 @@ Bugs to know about if you keep developing it:
 5. **Component assets:** let a component ship CSS/JS that the compiler collects into per-page bundles. That completes
    the "PHP, HTML, CSS and JavaScript" story.
 6. **Compile-time constants:** variables known at build time (site name, asset hashes) folded into static markup.
-7. **Publish:** split the packages for Packagist and tag `v0.1.0`. Add CI (GitHub Actions running `composer test`
+7. ~~**Plugins**~~ Done: Composer packages of type `phpxe-plugin`, with `plugins/bulma` as the reference.
+8. **Publish:** split the packages for Packagist and tag `v0.1.0`. Add CI (GitHub Actions running `composer test`
    on PHP 8.2–8.4).

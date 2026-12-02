@@ -13,7 +13,7 @@ final class Stores
 {
     public static function Names(): array
     {
-        $names = ['opcache (.php)', 'disk (.pxe)', 'apcu', 'memcached', 'memcached+igbinary', 'redis', 'redis+igbinary'];
+        $names = ['native (opcache)', 'opcache (.php)', 'disk (.pxe)', 'apcu', 'memcached', 'memcached+igbinary', 'redis', 'redis+igbinary'];
         return array_values(array_filter($names, fn($n) => match (true) {
             str_starts_with($n, 'apcu') => function_exists('apcu_enabled') && apcu_enabled(),
             str_starts_with($n, 'memcached') => class_exists(\Memcached::class) && (!str_contains($n, 'igbinary') || \Memcached::HAVE_IGBINARY),
@@ -29,6 +29,7 @@ final class Stores
 
         return match ($store)
         {
+            'native (opcache)' => new AssemblyLoader(Engines::Cache('phpxe-native'), new PhpImporter()),
             'opcache (.php)' => new AssemblyLoader("$cache/php", new PhpImporter()),
             'disk (.pxe)' => new AssemblyLoader("$cache/pxe", $pxe),
             'apcu' => new AssemblyLoader("$cache/pxe", $pxe, 'phpxe:'),

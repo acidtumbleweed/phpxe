@@ -31,6 +31,11 @@ final class SpreadInput implements IInput
         private array $exclusions = []
     ) {}
 
+    public function Source(): VariableInput { return $this->source; }
+
+    /** @return string[] */
+    public function Exclusions(): array { return $this->exclusions; }
+
     public function Exclude(array $names): void
     {
         $this->exclusions = array_values(array_unique(array_merge($this->exclusions, $names)));
@@ -66,6 +71,7 @@ final class SpreadInput implements IInput
                 : htmlspecialchars($name, ENT_QUOTES) . '="' . Variables::Escape($value) . '"';
         }
 
-        return new HtmlVariable(implode(' ', $parts));
+        // Includes its own leading space, so an empty spread leaves no gap: <input{...rest}> -> <input>.
+        return new HtmlVariable($parts === [] ? '' : ' ' . implode(' ', $parts));
     }
 }

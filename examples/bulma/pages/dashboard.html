@@ -1,0 +1,32 @@
+<site-layout title="Dashboard">
+    <bulma-breadcrumb items="{crumbs}" />
+    <bulma-title size="3">Dashboard</bulma-title>
+
+    <bulma-columns>
+        <foreach collection="{stats}" as="stat">
+            <bulma-column><stat-card label="{stat[label]}" value="{stat[value]}" change="{stat[change]}" /></bulma-column>
+        </foreach>
+    </bulma-columns>
+
+    <bulma-notification color="warning" light dismissible>
+        <strong>{alerts}</strong> orders need attention. (Click × to dismiss.)
+    </bulma-notification>
+
+    <bulma-tabs items="{tabs}" current="{tab}" boxed />
+
+    <bulma-columns>
+        <bulma-column size="two-thirds">
+            <bulma-table head="{head}" rows="{rows}" striped hoverable fullwidth empty="No orders on this page." />
+            <bulma-pagination current="{page}" total="{pages}" url="{pageUrl}" centered />
+        </bulma-column>
+        <bulma-column>
+            <bulma-box>
+                <bulma-subtitle size="5">Goals</bulma-subtitle>
+                <foreach collection="{goals}" as="goal">
+                    <p class="mb-1">{goal[name]} <span class="has-text-grey">({goal[value]}%)</span></p>
+                    <bulma-progress value="{goal[value]}" color="{goal[color]}" size="small" />
+                </foreach>
+            </bulma-box>
+        </bulma-column>
+    </bulma-columns>
+</site-layout>

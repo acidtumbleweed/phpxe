@@ -52,9 +52,13 @@ final class CompileContext
     /** @var SpreadInput[] The {...rest} spreads in this source. */
     private array $restSpreads = [];
 
+    /**
+     * @param string[] $consumed Attributes the component's class uses itself; never forwarded by {...rest}.
+     */
     public function __construct(
         private readonly Compiler $compiler,
-        private readonly string $sourceName
+        private readonly string $sourceName,
+        private readonly array $consumed = []
     )
     {
         $this->registry = new ComponentRegistry();
@@ -87,7 +91,7 @@ final class CompileContext
         }
 
         foreach ($this->restSpreads as $spread)
-            $spread->Exclude(array_merge(array_keys($this->usedNames), ['attributes']));
+            $spread->Exclude(array_merge(array_keys($this->usedNames), $this->consumed, ['attributes']));
 
         return new Assembly($this->root, $this->registry);
     }
@@ -182,7 +186,10 @@ final class CompileContext
                 continue;
             }
 
-            $this->Html(' ');
+            // A spread ({...rest}) writes its own leading space, so nothing is left behind when it's empty.
+            $isSpread = $attribute->name instanceof InputValue && str_starts_with($attribute->name->handle, '...');
+            if (!$isSpread)
+                $this->Html(' ');
             $this->Segments([$attribute->name], InputPosition::AttributeName, $element);
             if ($attribute->value !== null)
             {

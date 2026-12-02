@@ -1,0 +1,25 @@
+hello/phpxe	17193.95	430.00us	1.32ms
+hello/php	25678.76	289.00us	1.13ms
+hello/twig	14596.79	501.00us	1.52ms
+hello/blade	15626.59	481.00us	1.11ms
+hello/latte	13778.21	543.00us	1.33ms
+hello/smarty	14145.35	529.00us	1.30ms
+blog/phpxe	6139.70	1.25ms	2.44ms
+blog/php	14597.09	518.00us	1.17ms
+blog/twig	6785.65	1.11ms	2.65ms
+blog/blade	6303.55	1.21ms	2.51ms
+blog/latte	6933.34	1.10ms	2.24ms
+blog/smarty	7745.67	0.96ms	2.44ms
+table/phpxe	423.85	17.60ms	28.69ms
+table/php	1128.70	7.04ms	11.67ms
+table/twig	890.46	8.44ms	14.83ms
+table/blade	435.23	17.31ms	27.46ms
+table/latte	1074.79	7.12ms	12.65ms
+table/smarty	842.15	8.90ms	15.57ms
+store/opcache (.php)	5958.79	1.28ms	2.61ms
+store/disk (.pxe)	4920.25	1.58ms	2.90ms
+store/apcu	6006.70	1.27ms	2.55ms
+store/memcached	4261.48	1.80ms	3.46ms
+store/memcached+igbinary	4333.45	1.77ms	3.44ms
+store/redis	4605.86	1.68ms	3.02ms
+store/redis+igbinary	4299.57	1.68ms	4.12ms

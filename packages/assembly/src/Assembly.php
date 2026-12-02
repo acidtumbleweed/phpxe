@@ -17,11 +17,26 @@ final class Assembly
 
     /**
      * @param IInstruction[] $instructions
+     * @param \Closure|null $native   The same program compiled to PHP: function (Context $ctx, array $v): void.
+     *                                Natively compiled assemblies (--format=native) run this instead of
+     *                                interpreting $instructions.
      */
-    public function __construct(
-        private array $instructions,
-        private ComponentRegistry $components = new ComponentRegistry()
-    ) {}
+    // Declared with defaults (not promoted) so assemblies serialized by older versions still load.
+    private array $instructions = [];
+    private ComponentRegistry $components;
+    private ?\Closure $native = null;
+
+    public function __construct(array $instructions, ComponentRegistry $components = new ComponentRegistry(), ?\Closure $native = null)
+    {
+        $this->instructions = $instructions;
+        $this->components = $components;
+        $this->native = $native;
+    }
+
+    public function Native(): ?\Closure
+    {
+        return $this->native;
+    }
 
     /**
      * @return IInstruction[]

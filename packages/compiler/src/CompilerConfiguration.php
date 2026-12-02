@@ -3,6 +3,8 @@
 namespace Acidtumbleweed\Phpxe\Compiler;
 
 use Acidtumbleweed\Phpxe\Assembly\Instruction\Instructions\CursorInstruction;
+use Acidtumbleweed\Phpxe\Assembly\Services;
+use Acidtumbleweed\Phpxe\Compiler\Plugin\PluginDiscovery;
 use Acidtumbleweed\Phpxe\Compiler\Component\ComponentDefinition;
 use Acidtumbleweed\Phpxe\Compiler\Input\Factories\VariableInputFactory;
 use Acidtumbleweed\Phpxe\Compiler\Input\IInputFactory;
@@ -29,8 +31,17 @@ use Acidtumbleweed\Phpxe\Parser\ParserOptions;
  *         "post": { "class": "App\\Components\\Post", "template": "ui/post.html" }
  *     },
  *     "patterns": { "markdown": "App\\Patterns\\MarkdownPattern" },
- *     "inputs": { "<>": { "factory": "App\\Inputs\\TranslationFactory", "pattern": "/^[a-z.]+$/" } }
+ *     "inputs": { "<>": { "factory": "App\\Inputs\\TranslationFactory", "pattern": "/^[a-z.]+$/" } },
+ *     "plugins": "auto",                           // or false, ["vendor/a"], or { "vendor/a": { "prefix": "x-" } }
+ *     "publicDirectory": "public"                  // where plugin assets are published by `phpxe build`
  * }
+ *
+ * A plugin's phpxe.json uses the same keys (paths relative to the plugin), plus:
+ *     "prefix": "bulma-",                          // added to its component and pattern names
+ *     "componentClass": "Vendor\\Plugin\\Base",   // default runtime class for componentDirectory components
+ *     "runtime": { "Vendor\\Plugin\\": "src" },   // PHP namespaces the build bundles into build/runtime
+ *     "services": { "plugin.thing": "Vendor\\Plugin\\Thing" },
+ *     "assets": "assets"                           // published to <publicDirectory>/plugins/<package>
  */
 final class CompilerConfiguration
 {
@@ -44,6 +55,20 @@ final class CompilerConfiguration
 
     /** @var array<string, ComponentDefinition> Keyed by element name. */
     private array $components = [];
+
+    /** @var array<string, array{directory: string, prefix: string}> */
+    private array $plugins = [];
+
+    /** @var array<int, array{package: string, namespace: string, directory: string}> */
+    private array $runtime = [];
+
+    /** @var array<string, class-string> */
+    private array $services = [];
+
+    /** @var array<string, string> */
+    private array $assets = [];
+
+    private ?string $publicDirectory = null;
 
     public function __construct()
     {
@@ -73,38 +98,142 @@ final class CompilerConfiguration
         return self::FromArray($data, dirname(realpath($file)));
     }
 
+    /**
+     * Builds a configuration from phpxe.json data. Installed plugins are discovered first (see "plugins"), then the
+     * app's own settings are applied, so an app can override any plugin component.
+     */
     public static function FromArray(array $data, ?string $baseDir = null): self
     {
         $baseDir ??= getcwd();
-        $resolve = fn(string $path) => ComponentDefinition::IsAbsolute($path) ? $path : $baseDir . DIRECTORY_SEPARATOR . $path;
         $config = new self();
+
+        $plugins = $data['plugins'] ?? 'auto';
+        if ($plugins !== false && $plugins !== [])
+        {
+            $vendor = self::Resolve($baseDir, $data['vendorDirectory'] ?? 'vendor');
+            foreach (PluginDiscovery::Find($vendor) as $name => $directory)
+            {
+                $overrides = [];
+                if (is_array($plugins))
+                {
+                    if (array_is_list($plugins) ? !in_array($name, $plugins, true) : !array_key_exists($name, $plugins))
+                        continue;
+                    $overrides = array_is_list($plugins) ? [] : (array)$plugins[$name];
+                }
+                $config->AddPlugin($directory, $overrides['prefix'] ?? null, $name);
+            }
+        }
+
+        if (isset($data['publicDirectory']))
+            $config->publicDirectory = self::Resolve($baseDir, $data['publicDirectory']);
+
+        $config->Apply($data, $baseDir, '', 'app');
+        return $config;
+    }
+
+    /**
+     * Loads a plugin from its directory (the one holding its phpxe.json). Its components and patterns get the
+     * plugin's prefix, e.g. "bulma-" turns components/button.html into <bulma-button>.
+     */
+    public function AddPlugin(string $directory, ?string $prefix = null, ?string $name = null): self
+    {
+        $file = rtrim($directory, '/\\') . DIRECTORY_SEPARATOR . 'phpxe.json';
+        $data = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
+        if (!is_array($data))
+            throw new CompileException("Plugin at '$directory' has no valid phpxe.json.");
+
+        $name ??= $data['name'] ?? basename($directory);
+        $prefix ??= $data['prefix'] ?? '';
+        $this->plugins[$name] = ['directory' => $directory, 'prefix' => $prefix];
+        $this->Apply($data, $directory, $prefix, $name);
+        return $this;
+    }
+
+    /** Applies one package's settings (the app, or a plugin). */
+    private function Apply(array $data, string $baseDir, string $prefix, string $package): void
+    {
         $embedDefault = (bool)($data['embedComponents'] ?? false);
 
         if (isset($data['componentDirectory']))
-            $config->DiscoverComponents($resolve($data['componentDirectory']), $embedDefault);
+            $this->DiscoverComponents(self::Resolve($baseDir, $data['componentDirectory']), $embedDefault, $prefix, $data['componentClass'] ?? null);
 
         foreach ($data['components'] ?? [] as $name => $entry)
         {
+            $name = $prefix . $name;
             $entry = is_string($entry) ? ['class' => $entry] : $entry;
             $embed = (bool)($entry['embed'] ?? $embedDefault);
-            $template = isset($entry['template']) ? $resolve($entry['template']) : null;
+            $template = isset($entry['template']) ? self::Resolve($baseDir, $entry['template']) : null;
 
             if (isset($entry['class']))
-                $config->AddComponent(ComponentDefinition::FromClass($name, $entry['class'], $template, $embed));
+                $this->AddComponent(ComponentDefinition::FromClass($name, $entry['class'], $template, $embed));
             elseif ($template !== null)
-                $config->AddComponent(ComponentDefinition::FromTemplateFile($name, $template, $embed));
+                $this->AddComponent(ComponentDefinition::FromTemplateFile($name, $template, $embed));
             else
                 throw new CompileException("Component '$name' needs a \"class\" or a \"template\".");
         }
 
         foreach ($data['patterns'] ?? [] as $name => $class)
-            $config->AddPattern($name, self::Instantiate($class, IPattern::class));
+            $this->AddPattern($prefix . $name, self::Instantiate($class, IPattern::class));
 
         foreach ($data['inputs'] ?? [] as $delimiters => $entry)
-            $config->AddInput($delimiters, self::Instantiate($entry['factory'], IInputFactory::class), $entry['pattern'] ?? '/^[A-Za-z_][\w.\-]*$/');
+            $this->AddInput($delimiters, self::Instantiate($entry['factory'], IInputFactory::class), $entry['pattern'] ?? '/^[A-Za-z_][\w.\-]*$/');
 
-        return $config;
+        foreach ($data['runtime'] ?? [] as $namespace => $directory)
+            $this->runtime[] = ['package' => $package, 'namespace' => rtrim($namespace, '\\') . '\\', 'directory' => self::Resolve($baseDir, $directory)];
+
+        if (isset($data['services']))
+        {
+            $this->services = $data['services'] + $this->services;
+            Services::Register($data['services']);
+        }
+
+        if (isset($data['assets']))
+            $this->assets[$package] = self::Resolve($baseDir, $data['assets']);
     }
+
+    // region Packaging
+
+    /** @return array<string, array{directory: string, prefix: string}> Loaded plugins by package name. */
+    public function Plugins(): array
+    {
+        return $this->plugins;
+    }
+
+    /** @return array<int, array{package: string, namespace: string, directory: string}> Runtime code to bundle into builds. */
+    public function Runtime(): array
+    {
+        return $this->runtime;
+    }
+
+    /** @return array<string, class-string> */
+    public function ServiceClasses(): array
+    {
+        return $this->services;
+    }
+
+    /** @return array<string, string> Package name => assets directory, published to the public directory on build. */
+    public function Assets(): array
+    {
+        return $this->assets;
+    }
+
+    public function PublicDirectory(): ?string
+    {
+        return $this->publicDirectory;
+    }
+
+    public function SetPublicDirectory(?string $directory): self
+    {
+        $this->publicDirectory = $directory;
+        return $this;
+    }
+
+    private static function Resolve(string $baseDir, string $path): string
+    {
+        return ComponentDefinition::IsAbsolute($path) ? $path : $baseDir . DIRECTORY_SEPARATOR . $path;
+    }
+
+    // endregion
 
     // region Components
 
@@ -116,8 +245,11 @@ final class CompilerConfiguration
         return $this;
     }
 
-    /** Registers every *.html file in $directory (recursively) as a template-only component named after the file. */
-    public function DiscoverComponents(string $directory, bool $embed = false): self
+    /**
+     * Registers every *.html file in $directory (recursively) as a template-only component named after the file,
+     * plus an optional prefix.
+     */
+    public function DiscoverComponents(string $directory, bool $embed = false, string $prefix = '', ?string $class = null): self
     {
         if (!is_dir($directory))
             throw new CompileException("Component directory '$directory' does not exist.");
@@ -125,7 +257,12 @@ final class CompilerConfiguration
         $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
         foreach ($files as $file)
             if ($file->getExtension() === 'html')
-                $this->AddComponent(ComponentDefinition::FromTemplateFile($file->getBasename('.html'), $file->getPathname(), $embed));
+            {
+                $name = $prefix . $file->getBasename('.html');
+                $this->AddComponent($class === null
+                    ? ComponentDefinition::FromTemplateFile($name, $file->getPathname(), $embed)
+                    : ComponentDefinition::FromClass($name, $class, $file->getPathname(), $embed));
+            }
 
         return $this;
     }

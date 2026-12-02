@@ -1,0 +1,3 @@
+<nav class="breadcrumb {is}" aria-label="Breadcrumbs" {...rest}>
+    <ul><foreach collection="{items}" as="item"><is_last not><li><a href="{item[url]}">{item[text]}</a></li></is_last><is_last><li class="is-active"><a aria-current="page">{item[text]}</a></li></is_last></foreach></ul>
+</nav>

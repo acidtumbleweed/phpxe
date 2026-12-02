@@ -31,6 +31,11 @@ final class VariableInput implements IInput
 
     public function Name(): string { return $this->name; }
 
+    /** @return array<string|int> */
+    public function Path(): array { return $this->path; }
+
+    public function IsOptional(): bool { return $this->optional; }
+
     public function Resolve(Context $ctx, bool $strict = true): ?IVariable
     {
         $strict = $strict && !$this->optional;

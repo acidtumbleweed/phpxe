@@ -1,0 +1,23 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{title} · phpxe + Bulma</title>
+    <bulma-stylesheet href="{assets}/plugins/acidtumbleweed/phpxe-bulma/bulma.min.css" />
+</head>
+<body>
+    <bulma-navbar brand="phpxe + Bulma" href="{base}/" items="{menu}" current="{path}" color="primary">
+        <bulma-button href="https://bulma.io/documentation/" color="light" size="small" target="_blank" rel="noopener">Bulma docs</bulma-button>
+    </bulma-navbar>
+    <children slot="hero" />
+    <bulma-section>
+        <bulma-container>
+            <children />
+        </bulma-container>
+    </bulma-section>
+    <bulma-footer>
+        <p>Every element on this page is a <strong>phpxe component</strong> from the <code>phpxe-bulma</code> plugin, compiled ahead of time.</p>
+    </bulma-footer>
+</body>
+</html>

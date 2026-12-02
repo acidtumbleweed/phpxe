@@ -265,7 +265,7 @@ final class RuntimeTest extends TestCase
     {
         $this->WithComponents(['field' => '<input {...attributes}><if cond="{attributes[required]?}">*</if>']);
         $this->assertSame('<input name="email" required>*', $this->Render('<field name="email" required />'));
-        $this->assertSame('<input >', $this->Render('<field />'));
+        $this->assertSame('<input>', $this->Render('<field />'));
     }
 
     public function testSpreadAnyMap(): void

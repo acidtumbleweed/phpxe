@@ -23,7 +23,8 @@ final class CacheImporter implements IAssemblyImporter
 
     public function ImportAssembly(string $path): Assembly|false
     {
-        $key = 'phpxe:' . md5($path);
+        // Include the build's modification time so a rebuild is never served stale (as AssemblyLoader does for APCu).
+        $key = 'phpxe:' . md5($path) . ':' . @filemtime(dirname($path));
         $cached = ($this->get)($key);
         if ($cached instanceof Assembly)
             return $cached;

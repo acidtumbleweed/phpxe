@@ -4,10 +4,11 @@ namespace Acidtumbleweed\Phpxe\Assembly;
 
 use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
 use Acidtumbleweed\Phpxe\Assembly\Pipeline\IAssemblyImporter;
-use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\SerializedImporter;
+use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\PhpImporter;
 
 /**
- * Loads assemblies by name from a build directory (e.g. "index" -> build/index.pxe, "com/card" -> build/com/card.pxe).
+ * Loads assemblies by name from a build directory (e.g. "index" -> build/index.php, "com/card" -> build/com/card.php).
+ * If the build contains a runtime.php (plugin runtime classes and services), it is loaded too.
  *
  * Loaded assemblies are memoized for the lifetime of the loader and, when APCu is available and a cache prefix is
  * given, cached across requests. Paths are resolved at runtime, so a build directory can be moved or deployed freely.
@@ -19,9 +20,15 @@ final class AssemblyLoader
 
     public function __construct(
         private readonly string $root,
-        private readonly IAssemblyImporter $importer = new SerializedImporter(),
+        private readonly IAssemblyImporter $importer = new PhpImporter(),
         private readonly ?string $apcuPrefix = null
-    ) {}
+    )
+    {
+        // The build bundles plugin runtime classes and services; load them so this folder is all a site needs.
+        $runtime = rtrim($root, '/\\') . DIRECTORY_SEPARATOR . 'runtime.php';
+        if (is_file($runtime))
+            require_once $runtime;
+    }
 
     public function Root(): string
     {
@@ -42,7 +49,9 @@ final class AssemblyLoader
             return $this->loaded[$name];
 
         $useApcu = $this->apcuPrefix !== null && function_exists('apcu_enabled') && apcu_enabled();
-        $key = $this->apcuPrefix . $name;
+        // Every build rewrites files in the build folder, which changes its modification time, so entries from an
+        // older build are never served.
+        $key = $this->apcuPrefix . @filemtime($this->root) . ':' . $name;
 
         if ($useApcu)
         {

@@ -1,0 +1,19 @@
+{
+    "name": "bulma",
+    "prefix": "bulma-",
+    "componentDirectory": "components",
+    "componentClass": "Acidtumbleweed\\PhpxeBulma\\Modifiers",
+    "components": {
+        "pagination": {
+            "class": "Acidtumbleweed\\PhpxeBulma\\Pagination",
+            "template": "components/pagination.html"
+        }
+    },
+    "runtime": {
+        "Acidtumbleweed\\PhpxeBulma\\": "src"
+    },
+    "services": {
+        "bulma.pages": "Acidtumbleweed\\PhpxeBulma\\PageWindow"
+    },
+    "assets": "assets"
+}

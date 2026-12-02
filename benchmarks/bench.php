@@ -11,16 +11,25 @@ use Bench\Engines;
 
 require __DIR__ . '/vendor/autoload.php';
 
-$iterations = (int)($argv[1] ?? 2000);
+$iterations = (int)(array_values(array_filter(array_slice($argv, 1), 'is_numeric'))[0] ?? 2000);
 $engines = Engines::NAMES;
 $scenarios = ['hello', 'blog', 'table'];
 
 if (!ini_get('opcache.enable_cli'))
     fwrite(STDERR, "warning: opcache.enable_cli is off; run with -d opcache.enable_cli=1\n");
 
-// 1. Compile everything and check every engine produces the same page.
-foreach ($engines as $engine)
-    Engines::Prepare($engine);
+// 1. Compile everything, then measure in a new process started more than opcache.file_update_protection (2s) later:
+// opcache refuses to cache files written shortly before the process started, which would make every per-request
+// number include PHP's own compile time for engines that include their compiled files on each request.
+if (!in_array('--measure', $argv, true))
+{
+    foreach ($engines as $engine)
+        Engines::Prepare($engine);
+    sleep((int)ini_get('opcache.file_update_protection') + 1);
+    $args = implode(' ', array_map('escapeshellarg', array_slice($argv, 1)));
+    passthru(escapeshellarg(PHP_BINARY) . ' -d opcache.enable_cli=' . (int)ini_get('opcache.enable_cli') . ' ' . escapeshellarg(__FILE__) . " $args --measure", $status);
+    exit($status);
+}
 
 foreach ($scenarios as $scenario)
 {

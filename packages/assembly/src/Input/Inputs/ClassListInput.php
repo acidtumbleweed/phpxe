@@ -29,6 +29,11 @@ final class ClassListInput implements IInput
         private array $toggles
     ) {}
 
+    public function Base(): ?IInput { return $this->base; }
+
+    /** @return array<string, Condition> */
+    public function Toggles(): array { return $this->toggles; }
+
     public function Resolve(Context $ctx, bool $strict = true): ?IVariable
     {
         $classes = $this->base === null ? '' : trim((string)$this->base->Resolve($ctx, $strict));

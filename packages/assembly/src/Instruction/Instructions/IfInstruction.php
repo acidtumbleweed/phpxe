@@ -35,6 +35,9 @@ final class IfInstruction extends InstructionArray
         return array_merge(...array_column($this->branches, 1));
     }
 
+    /** @return array<int, array{0: Condition|null, 1: IInstruction[]}> */
+    public function Branches(): array { return $this->branches; }
+
     public function HasElse(): bool
     {
         return end($this->branches)[0] === null;

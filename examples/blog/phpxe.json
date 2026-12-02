@@ -1,6 +1,9 @@
 {
     "componentDirectory": "components",
     "components": {
-        "post-meta": "App\\Components\\PostMetaCompiler"
+        "post-meta": {
+            "class": "App\\Components\\PostMeta",
+            "template": "components/post-meta.html"
+        }
     }
 }

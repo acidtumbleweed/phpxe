@@ -6,6 +6,7 @@ use Acidtumbleweed\Phpxe\Assembly\AssemblyLoader;
 use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\PhpImporter;
 use Acidtumbleweed\Phpxe\Compiler\Compiler;
 use Acidtumbleweed\Phpxe\Compiler\CompilerConfiguration;
+use Acidtumbleweed\Phpxe\Compiler\Export\NativeExporter;
 use Acidtumbleweed\Phpxe\Compiler\Export\PhpExporter;
 use Acidtumbleweed\Phpxe\Compiler\Export\SerializedExporter;
 
@@ -15,7 +16,7 @@ use Acidtumbleweed\Phpxe\Compiler\Export\SerializedExporter;
  */
 final class Engines
 {
-    public const NAMES = ['phpxe', 'php', 'twig', 'blade', 'latte', 'smarty'];
+    public const NAMES = ['phpxe-native', 'phpxe', 'php', 'twig', 'blade', 'latte', 'smarty'];
 
     public static function Templates(string $engine): string
     {
@@ -32,6 +33,13 @@ final class Engines
     {
         $cache ??= self::Cache($engine);
         @mkdir($cache, 0777, true);
+
+        if ($engine === 'phpxe-native')
+        {
+            $config = CompilerConfiguration::FromArray(['componentDirectory' => self::Templates('phpxe') . '/components']);
+            (new Compiler($config))->Build(self::Templates('phpxe') . '/pages', $cache, new NativeExporter());
+            return;
+        }
 
         if ($engine === 'phpxe')
         {
@@ -55,6 +63,15 @@ final class Engines
 
         switch ($engine)
         {
+            case 'phpxe-native':
+                $loader = new AssemblyLoader($cache, new PhpImporter());
+                return function (string $scenario, array $data) use ($loader): string {
+                    $ctx = $loader->Context($scenario);
+                    foreach ($data as $name => $value)
+                        $ctx->Set($name, $value);
+                    return $ctx->Render();
+                };
+
             case 'phpxe':
                 $loader = new AssemblyLoader("$cache/php", new PhpImporter());
                 return function (string $scenario, array $data) use ($loader): string {

@@ -19,6 +19,10 @@ final class ChildrenInstruction implements IInstruction
         private ?string $slot = null
     ) {}
 
+    public function Level(): int { return $this->level; }
+
+    public function SlotName(): ?string { return $this->slot; }
+
     public function Process(Context $ctx): void
     {
         $ctx->RenderChildren($this->level, $this->slot);

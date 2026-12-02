@@ -1,0 +1,6 @@
+<bulma-box>
+    <p class="heading has-text-grey">{label}</p>
+    <p class="title">{value}</p>
+    <if cond="{change?}" gte="0"><bulma-tag color="success" light>▲ {change}%</bulma-tag><elseif cond="{change?}" />
+    <bulma-tag color="danger" light>▼ {change}%</bulma-tag></if>
+</bulma-box>

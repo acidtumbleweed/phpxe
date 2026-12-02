@@ -7,6 +7,7 @@ use Acidtumbleweed\Phpxe\Assembly\AssemblyLoader;
 use Acidtumbleweed\Phpxe\Assembly\Context;
 use Acidtumbleweed\Phpxe\Compiler\Compiler;
 use Acidtumbleweed\Phpxe\Compiler\CompilerConfiguration;
+use Acidtumbleweed\Phpxe\Compiler\Export\NativeExporter;
 
 abstract class TestCase extends \PHPUnit\Framework\TestCase
 {
@@ -29,13 +30,27 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         ], __DIR__);
     }
 
+    /**
+     * Compiles $source and returns a context for it. With PHPXE_NATIVE=1 the assembly and its components are run as
+     * generated PHP code instead of being interpreted, so the whole suite checks both execution modes.
+     */
     protected function Context(string $source): Context
     {
         $loader = new AssemblyLoader(sys_get_temp_dir());
-        $assembly = $this->compiler->Compile($source, 'test');
+        $assembly = self::Mode($this->compiler->Compile($source, 'test'));
         foreach ($this->compiler->CompiledComponents() as $name => $component)
-            $loader->Register("com/$name", $component);
+            $loader->Register("com/$name", self::Mode($component));
         return $assembly->CreateContext($loader);
+    }
+
+    protected static function Native(): bool
+    {
+        return (bool)getenv('PHPXE_NATIVE');
+    }
+
+    private static function Mode(Assembly $assembly): Assembly
+    {
+        return self::Native() ? NativeExporter::Load($assembly) : $assembly;
     }
 
     protected function Render(string $source, array $variables = []): string

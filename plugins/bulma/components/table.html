@@ -1,0 +1,6 @@
+<div class="table-container">
+    <table class="table {is}" {...rest}>
+        <thead><tr><foreach collection="{head}" as="cell"><th>{cell}</th></foreach></tr></thead>
+        <tbody><foreach collection="{rows}" as="row"><tr><foreach collection="{row}" as="cell"><td>{cell}</td></foreach></tr><else /><tr><td colspan="99" class="has-text-centered has-text-grey">{empty?}</td></tr></foreach></tbody>
+    </table>
+</div>

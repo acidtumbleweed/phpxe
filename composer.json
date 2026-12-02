@@ -13,12 +13,33 @@
         "phpunit/phpunit": "^11.0"
     },
     "repositories": [
-        { "type": "path", "url": "packages/assembly", "options": { "symlink": true } },
-        { "type": "path", "url": "packages/parser", "options": { "symlink": true } },
-        { "type": "path", "url": "packages/compiler", "options": { "symlink": true } }
+        {
+            "type": "path",
+            "url": "packages/assembly",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/parser",
+            "options": {
+                "symlink": true
+            }
+        },
+        {
+            "type": "path",
+            "url": "packages/compiler",
+            "options": {
+                "symlink": true
+            }
+        }
     ],
     "autoload-dev": {
-        "psr-4": { "Acidtumbleweed\\Phpxe\\Tests\\": "tests/" }
+        "psr-4": {
+            "Acidtumbleweed\\Phpxe\\Tests\\": "tests/",
+            "Acidtumbleweed\\PhpxeBulma\\": "plugins/bulma/src/"
+        }
     },
     "scripts": {
         "test": "phpunit"

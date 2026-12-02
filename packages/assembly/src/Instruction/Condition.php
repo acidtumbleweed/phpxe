@@ -24,6 +24,14 @@ final class Condition
         private bool $not = false
     ) {}
 
+    public function Subject(): IInput { return $this->subject; }
+
+    public function Operator(): ?string { return $this->operator; }
+
+    public function Operand(): ?IInput { return $this->operand; }
+
+    public function IsNegated(): bool { return $this->not; }
+
     public function Test(Context $ctx): bool
     {
         return $this->Evaluate($ctx) !== $this->not;

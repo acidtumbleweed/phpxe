@@ -8,10 +8,12 @@ use Acidtumbleweed\Phpxe\Assembly\Component\IComponent;
 use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\Instructions\ComponentInstruction;
+use Acidtumbleweed\Phpxe\Assembly\Native\Runtime;
 use Acidtumbleweed\Phpxe\Assembly\Scope\LoopCursor;
 use Acidtumbleweed\Phpxe\Assembly\Scope\Scope;
 use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
 use Acidtumbleweed\Phpxe\Assembly\Variable\VariableGroup;
+use Acidtumbleweed\Phpxe\Assembly\Variable\Variables;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\ArrayVariable;
 
 /**
@@ -36,6 +38,8 @@ final class Context
 
     /** @var array<class-string, IComponent> */
     private array $componentInstances = [];
+
+    private ?array $rawGlobals = null;
 
     public function __construct(
         private readonly Assembly $assembly,
@@ -120,43 +124,85 @@ final class Context
     }
 
     /**
-     * Invokes a component: resolves its attributes (in the caller's scope), makes them the component's local
-     * variables, runs its runtime class (if any), then executes its template.
+     * Invokes a component from interpreted code: resolves its attributes in the caller's scope, then runs it.
      */
     public function RunComponent(ComponentInstruction $instruction): void
     {
-        $registry = $this->Components();
-        $index = $instruction->ComponentIndex();
-        $meta = $registry->MetaData($index);
-        $assembly = $registry->ResolveAssembly($index, $this->loader);
-
         $values = [];
-        $locals = new VariableGroup();
         foreach ($instruction->AttributeInputs() as $name => $input)
         {
             $value = $input->Resolve($this);
             if ($value !== null)
-                $locals->Set($name, $values[$name] = $value);
+                $values[$name] = $value;
         }
 
-        // All attributes as one map: {attributes[class]}, {...attributes}, and the basis of {...rest}.
-        $locals->Set('attributes', new ArrayVariable($values));
+        $this->Invoke($instruction->ComponentIndex(), $values, $instruction);
+    }
 
-        $frame = new ComponentFrame($instruction, $assembly, count($this->scopes), $values);
-        $this->frames[] = $frame;
-        $this->scopes[] = new Scope($locals, null, true);
+    /**
+     * Invokes a component from natively compiled code, with raw attribute values and closures for its content.
+     *
+     * @param array<string, mixed>    $attributes
+     * @param array<string, \Closure> $slots
+     */
+    public function RunNative(int $index, array $attributes, ?\Closure $children = null, array $slots = []): void
+    {
+        foreach ($attributes as $name => $value)
+            if ($value === null)
+                unset($attributes[$name]);
+
+        $this->Invoke($index, $attributes, null, $children, $slots);
+    }
+
+    /**
+     * Runs a component: its attributes become its local variables (plus {attributes}), its runtime class (if any)
+     * processes them, then its template executes, natively or interpreted.
+     */
+    private function Invoke(int $index, array $values, ?ComponentInstruction $instruction, ?\Closure $children = null, array $slots = []): void
+    {
+        $registry = $this->Components();
+        $class = $registry->MetaData($index)->RuntimeClass();
+        $assembly = $registry->ResolveAssembly($index, $this->loader);
+        $native = $assembly->Native();
+
+        $this->frames[] = $frame = new ComponentFrame($instruction, $assembly, count($this->scopes), $values, $children, $slots);
 
         try
         {
-            $class = $meta->RuntimeClass();
-            if ($class !== null && !$this->ComponentInstance($class)->Process($this, $frame))
+            // Fast path: a template-only, natively compiled component needs no variable objects at all.
+            if ($native !== null && $class === null)
+            {
+                $raw = [];
+                foreach ($values as $name => $value)
+                    $raw[$name] = $value instanceof IVariable ? Runtime::Raw($value) : $value;
+                $native($this, ['attributes' => $raw] + $raw + $this->RawGlobals());
                 return;
+            }
 
-            $this->ExecuteInstructions($assembly->Instructions());
+            $locals = new VariableGroup();
+            foreach ($values as $name => $value)
+                $locals->Set($name, $value);
+            // All attributes as one map: {attributes[class]}, {...attributes}, and the basis of {...rest}.
+            $locals->Set('attributes', new ArrayVariable(array_map([Variables::class, 'From'], $values)));
+            $this->scopes[] = new Scope($locals, null, true);
+
+            try
+            {
+                if ($class !== null && !$this->ComponentInstance($class)->Process($this, $frame))
+                    return;
+
+                if ($native !== null)
+                    $native($this, Runtime::RawAll($locals->All()) + $this->RawGlobals());
+                else
+                    $this->ExecuteInstructions($assembly->Instructions());
+            }
+            finally
+            {
+                array_pop($this->scopes);
+            }
         }
         finally
         {
-            array_pop($this->scopes);
             array_pop($this->frames);
         }
     }
@@ -172,9 +218,19 @@ final class Context
             throw new AssemblyException('<children /> was used outside of a component template.');
 
         $frame = $this->frames[$index];
-        $instructions = $slot === null ? $frame->instruction->Children() : $frame->instruction->Slot($slot);
-        if ($instructions === [])
-            return;
+        if ($frame->instruction !== null)
+        {
+            $instructions = $slot === null ? $frame->instruction->Children() : $frame->instruction->Slot($slot);
+            if ($instructions === [])
+                return;
+            $content = fn() => $this->ExecuteInstructions($instructions);
+        }
+        else
+        {
+            $content = $slot === null ? $frame->children : ($frame->slots[$slot] ?? null);
+            if ($content === null)
+                return;
+        }
 
         $savedFrames = $this->frames;
         $savedScopes = $this->scopes;
@@ -183,13 +239,19 @@ final class Context
 
         try
         {
-            $this->ExecuteInstructions($instructions);
+            $content();
         }
         finally
         {
             $this->frames = $savedFrames;
             $this->scopes = $savedScopes;
         }
+    }
+
+    /** The globals as raw values, for natively compiled templates. Computed once per Execute(). */
+    public function RawGlobals(): array
+    {
+        return $this->rawGlobals ??= Runtime::RawAll($this->Globals()->All());
     }
 
     private function ComponentInstance(string $class): IComponent
@@ -206,6 +268,12 @@ final class Context
 
     // endregion
 
+    /** A runtime service contributed by a plugin, e.g. $ctx->Service('bulma.pagination'). */
+    public function Service(string $name): object
+    {
+        return Services::Get($name);
+    }
+
     // region Execution
 
     /**
@@ -220,7 +288,12 @@ final class Context
     /** Executes the assembly, echoing its output. */
     public function Execute(): void
     {
-        $this->ExecuteInstructions($this->assembly->Instructions());
+        $this->rawGlobals = null;
+        $native = $this->assembly->Native();
+        if ($native !== null)
+            $native($this, $this->RawGlobals());
+        else
+            $this->ExecuteInstructions($this->assembly->Instructions());
     }
 
     /** Executes the assembly and returns its output instead of echoing it. Nothing is emitted on failure. */

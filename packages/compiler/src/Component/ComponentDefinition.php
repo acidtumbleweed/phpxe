@@ -67,9 +67,10 @@ final class ComponentDefinition
         return $runtime;
     }
 
+    /** The template markup. A single final newline (as most editors add) is dropped. */
     public function Source(): string
     {
-        return $this->source ??= ($this->loadSource)();
+        return $this->source ??= preg_replace('/\r?\n\z/', '', ($this->loadSource)(), 1);
     }
 
     public function MetaData(): ComponentMetaData

@@ -32,6 +32,12 @@ final class VariableGroup
         unset($this->variables[$name]);
     }
 
+    /** @return array<string, IVariable> */
+    public function All(): array
+    {
+        return $this->variables;
+    }
+
     /** @return string[] */
     public function Names(): array
     {

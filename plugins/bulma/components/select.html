@@ -1,0 +1,3 @@
+<div class="select {is}">
+    <select {...rest}><foreach collection="{options}" as="option"><if cond="{option[value]}" eq="{selected?}"><option value="{option[value]}" selected>{option[text]}</option><else /><option value="{option[value]}">{option[text]}</option></if></foreach></select>
+</div>

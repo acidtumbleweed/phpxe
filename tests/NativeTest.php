@@ -1,0 +1,64 @@
+<?php
+
+namespace Acidtumbleweed\Phpxe\Tests;
+
+use Acidtumbleweed\Phpxe\Assembly\AssemblyLoader;
+use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\PhpImporter;
+use Acidtumbleweed\Phpxe\Compiler\Compiler;
+use Acidtumbleweed\Phpxe\Compiler\CompilerConfiguration;
+use Acidtumbleweed\Phpxe\Compiler\Export\NativeExporter;
+
+/**
+ * The native exporter. The rest of the suite also runs against generated code with PHPXE_NATIVE=1.
+ */
+final class NativeTest extends TestCase
+{
+    public function testSuiteModeReallyUsesGeneratedCode(): void
+    {
+        $assembly = $this->Context('<p>{a}</p>')->Assembly();
+        $this->assertSame(self::Native(), $assembly->Native() !== null);
+        $this->assertSame(self::Native(), $assembly->Instructions() === []);
+    }
+
+    public function testGeneratedCodeIsPlainPhp(): void
+    {
+        $source = NativeExporter::Source($this->compiler->Compile('<foreach collection="{posts}" as="post"><h2>{post[title]}</h2></foreach>'));
+        $this->assertStringContainsString('foreach ($items1 as $k1 => $l1_post_', $source);
+        $this->assertMatchesRegularExpression("/isset\\(\\\$t\\d+\\['title'\\]\\)/", $source);
+        $this->assertStringContainsString('\\htmlspecialchars(', $source);
+        $this->assertStringNotContainsString('Phpxe\\Compiler', $source);
+    }
+
+    public function testBuildAndLoadNativeSite(): void
+    {
+        $pages = self::TempDir();
+        $out = self::TempDir();
+        file_put_contents("$pages/index.html", '<card title="{title}"><foreach collection="{tags}" as="t"><badge tone="{t}">#{t}</badge></foreach></card><greeting name="{title}" />');
+        $config = CompilerConfiguration::FromArray(['componentDirectory' => __DIR__ . '/Fixtures/components', 'components' => ['greeting' => Fixtures\GreetingCompiler::class]]);
+        (new Compiler($config))->Build($pages, $out, new NativeExporter());
+
+        $loader = new AssemblyLoader($out, new PhpImporter());
+        $this->assertNotNull($loader->Load('index')->Native());
+        $this->assertNotNull($loader->Load('com/card')->Native());
+
+        $html = $loader->Context('index')->Set('title', 'T')->Set('tags', ['a', 'b'])->Render();
+        $this->assertStringContainsString('<h2>T</h2>', $html);
+        $this->assertStringContainsString('<span class="badge a">#a</span><span class="badge b">#b</span>', $html);
+        $this->assertStringContainsString('<p class="greeting">Hello, T!</p>', $html);
+    }
+
+    public function testInterpretedAndNativeComponentsMix(): void
+    {
+        // An interpreted page using natively compiled components, and the other way around.
+        $this->WithComponents(['box' => '<div class="{kind}"><children /><children slot="foot" /></div>']);
+        $page = $this->compiler->Compile('<foreach collection="{l}" as="x"><box kind="{x}"><b>{x}</b><slot name="foot">!</slot></box></foreach>');
+        $box = $this->compiler->CompiledComponents()['box'];
+
+        foreach ([[$page, NativeExporter::Load($box)], [NativeExporter::Load($page), $box]] as [$p, $c])
+        {
+            $loader = new AssemblyLoader(sys_get_temp_dir());
+            $loader->Register('com/box', $c);
+            $this->assertSame('<div class="1"><b>1</b>!</div><div class="2"><b>2</b>!</div>', $p->CreateContext($loader)->Set('l', [1, 2])->Render());
+        }
+    }
+}

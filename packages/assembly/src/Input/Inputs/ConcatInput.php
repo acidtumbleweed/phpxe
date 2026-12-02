@@ -24,6 +24,9 @@ final class ConcatInput implements IInput
         private array $inputs
     ) {}
 
+    /** @return IInput[] */
+    public function Inputs(): array { return $this->inputs; }
+
     public function Resolve(Context $ctx, bool $strict = true): ?IVariable
     {
         $values = [];

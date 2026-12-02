@@ -25,6 +25,12 @@ final class CursorInstruction extends InstructionArray
         private ?IInput $index = null
     ) {}
 
+    public function Kind(): int { return $this->kind; }
+
+    public function IsNegated(): bool { return $this->not; }
+
+    public function Index(): ?IInput { return $this->index; }
+
     public function Process(Context $ctx): void
     {
         $cursor = $ctx->Loop() ?? throw new AssemblyException('<is_first>, <is_last> and <is_at> must be used inside a <foreach>.');

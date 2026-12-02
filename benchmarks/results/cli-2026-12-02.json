@@ -1,0 +1,105 @@
+{
+    "php": "8.3.6",
+    "iterations": 1000,
+    "results": {
+        "hello": {
+            "phpxe-native": {
+                "warm": 5.169386,
+                "request": 6.696161
+            },
+            "phpxe": {
+                "warm": 16.183861999999998,
+                "request": 21.201023
+            },
+            "php": {
+                "warm": 1.912672,
+                "request": 2.214643
+            },
+            "twig": {
+                "warm": 7.36491,
+                "request": 18.340117
+            },
+            "blade": {
+                "warm": 7.8826469999999995,
+                "request": 16.840605
+            },
+            "latte": {
+                "warm": 7.26914,
+                "request": 40.994262
+            },
+            "smarty": {
+                "warm": 7.22486,
+                "request": 23.376115000000002
+            }
+        },
+        "blog": {
+            "phpxe-native": {
+                "warm": 83.063158,
+                "request": 83.153979
+            },
+            "phpxe": {
+                "warm": 262.749446,
+                "request": 272.811022
+            },
+            "php": {
+                "warm": 42.640707,
+                "request": 52.076036
+            },
+            "twig": {
+                "warm": 133.078766,
+                "request": 168.12714499999998
+            },
+            "blade": {
+                "warm": 184.254841,
+                "request": 219.91516099999998
+            },
+            "latte": {
+                "warm": 131.486417,
+                "request": 192.22677900000002
+            },
+            "smarty": {
+                "warm": 127.82416599999999,
+                "request": 190.14829999999998
+            }
+        },
+        "table": {
+            "phpxe-native": {
+                "warm": 937.33948,
+                "request": 1384.91858
+            },
+            "phpxe": {
+                "warm": 9000.32792,
+                "request": 7691.43004
+            },
+            "php": {
+                "warm": 1491.46072,
+                "request": 1472.0015
+            },
+            "twig": {
+                "warm": 2898.96948,
+                "request": 3408.2582
+            },
+            "blade": {
+                "warm": 8656.02196,
+                "request": 6752.10492
+            },
+            "latte": {
+                "warm": 2282.6852599999997,
+                "request": 2420.07384
+            },
+            "smarty": {
+                "warm": 3932.98188,
+                "request": 3953.0356
+            }
+        },
+        "cold": {
+            "phpxe-native": 1.875498,
+            "phpxe": 3.077586,
+            "php": 3.548353,
+            "twig": 4.800704,
+            "blade": 9.978645,
+            "latte": 3.256235,
+            "smarty": 7.691845
+        }
+    }
+}

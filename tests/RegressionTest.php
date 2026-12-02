@@ -23,7 +23,7 @@ final class RegressionTest extends TestCase
         $config = CompilerConfiguration::FromArray(['componentDirectory' => __DIR__ . '/Fixtures/components', 'embedComponents' => false]);
         (new Compiler($config))->Build($pages, $out);
 
-        $this->assertFileExists("$out/com/card.pxe");
+        $this->assertFileExists("$out/com/card.php");
         $html = (new AssemblyLoader($out))->Context('index')->Render();
         $this->assertSame("<p>page</p><section class=\"card \">\n  <h2>exported</h2>\n  body\n</section>", $html);
     }

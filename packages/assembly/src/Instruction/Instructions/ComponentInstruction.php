@@ -41,6 +41,9 @@ final class ComponentInstruction extends InstructionArray
             parent::AppendChild($instruction);
     }
 
+    /** @return array<string, SlotInstruction> */
+    public function Slots(): array { return $this->slots; }
+
     /** @return IInstruction[] */
     public function Slot(string $name): array
     {

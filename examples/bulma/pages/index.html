@@ -1,0 +1,27 @@
+<site-layout title="Home">
+    <slot name="hero">
+        <bulma-hero color="primary" size="medium" title="Bulma, as phpxe components" subtitle="A Composer plugin turns a CSS framework into a library of HTML components.">
+            <bulma-buttons>
+                <bulma-button href="{base}/components" color="light" size="medium">Browse the components</bulma-button>
+                <bulma-button href="{base}/dashboard" color="primary" inverted outlined size="medium">See a dashboard</bulma-button>
+            </bulma-buttons>
+        </bulma-hero>
+    </slot>
+
+    <bulma-columns multiline>
+        <foreach collection="{features}" as="feature">
+            <bulma-column size="one-third">
+                <bulma-card title="{feature[title]}" actions="{feature[actions]}">
+                    <p>{feature[text]}</p>
+                    <bulma-tags><foreach collection="{feature[tags]}" as="tag"><bulma-tag color="info" light>{tag}</bulma-tag></foreach></bulma-tags>
+                </bulma-card>
+            </bulma-column>
+        </foreach>
+    </bulma-columns>
+
+    <bulma-message color="info" title="How it works">
+        <code>composer require --dev acidtumbleweed/phpxe-bulma</code> and the compiler finds the plugin by itself. Its
+        components arrive with a <code>bulma-</code> prefix, its runtime classes are bundled into <code>build/</code>,
+        and its CSS is published to <code>public/</code>. Production never installs the plugin.
+    </bulma-message>
+</site-layout>

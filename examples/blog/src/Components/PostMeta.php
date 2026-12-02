@@ -7,8 +7,8 @@ use Acidtumbleweed\Phpxe\Assembly\Component\IComponentAttributes;
 use Acidtumbleweed\Phpxe\Assembly\Context;
 
 /**
- * Runtime half of <post-meta post="{post}" />: formats the date and estimates reading time.
- * This class ships to production.
+ * <post-meta post="{post}" />: formats the date and estimates reading time, then its template renders.
+ * phpxe.json pairs this class with components/post-meta.html, so no compile-time class is needed.
  */
 class PostMeta extends Component
 {

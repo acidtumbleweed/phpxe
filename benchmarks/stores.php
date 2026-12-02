@@ -12,8 +12,17 @@ use Bench\Stores;
 
 require __DIR__ . '/vendor/autoload.php';
 
-$iterations = (int)($argv[1] ?? 2000);
-Engines::Prepare('phpxe');
+$iterations = (int)(array_values(array_filter(array_slice($argv, 1), 'is_numeric'))[0] ?? 2000);
+if (!in_array('--measure', $argv, true))
+{
+    // Compile, then measure in a new process (see bench.php for why).
+    Engines::Prepare('phpxe');
+    Engines::Prepare('phpxe-native');
+    sleep((int)ini_get('opcache.file_update_protection') + 1);
+    $ini = ' -d opcache.enable_cli=' . (int)ini_get('opcache.enable_cli') . ' -d apc.enable_cli=' . (int)ini_get('apc.enable_cli');
+    passthru(escapeshellarg(PHP_BINARY) . $ini . ' ' . escapeshellarg(__FILE__) . ' ' . (int)$iterations . ' --measure', $status);
+    exit($status);
+}
 $data = Data::For('blog');
 $names = ['blog', 'com/bench-layout', 'com/post-card'];
 $median = function (array $v): float { sort($v); return $v[intdiv(count($v), 2)]; };

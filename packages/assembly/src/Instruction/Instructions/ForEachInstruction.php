@@ -41,6 +41,15 @@ final class ForEachInstruction extends InstructionArray
 
     public function HasElse(): bool { return $this->empty !== null; }
 
+    public function Collection(): IInput { return $this->collection; }
+
+    public function As(): string { return $this->as; }
+
+    public function Key(): ?string { return $this->key; }
+
+    /** @return IInstruction[] */
+    public function EmptyChildren(): array { return $this->empty ?? []; }
+
     public function AddElse(): void
     {
         if ($this->empty !== null)

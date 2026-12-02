@@ -12,9 +12,10 @@ run() {
     p99=$(echo "$out" | awk '$1=="99%" {print $2}')
     printf '%s\t%s\t%s\t%s\n' "$2" "$rps" "$p50" "$p99"
 }
-for s in hello blog table; do
-    for e in phpxe php twig blade latte smarty; do run "?e=$e&s=$s" "$s/$e"; done
+SECTION=${3:-all}
+[ "$SECTION" = stores ] || for s in hello blog table; do
+    for e in phpxe-native phpxe php twig blade latte smarty; do run "?e=$e&s=$s" "$s/$e"; done
 done
-for store in "opcache%20(.php)" "disk%20(.pxe)" apcu memcached "memcached%2Bigbinary" redis "redis%2Bigbinary"; do
+for store in "native%20(opcache)" "opcache%20(.php)" "disk%20(.pxe)" apcu memcached "memcached%2Bigbinary" redis "redis%2Bigbinary"; do
     run "?store=$store&s=blog" "store/$(printf '%b' "${store//%/\\x}")"
 done

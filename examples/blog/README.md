@@ -24,8 +24,8 @@ components/            one file per component; the file name is the tag
   alert.html, empty-state.html
 src/
   Blog.php                       the data: posts, tags, archive, search, pagination
-  Components/PostMeta.php        runtime half of <post-meta> (formats the date, computes reading time)
-  Components/PostMetaCompiler.php compile-time half (points at the template; never deployed)
+  Components/PostMeta.php        class behind <post-meta> (formats the date, computes reading time);
+                                 phpxe.json pairs it with components/post-meta.html
 content/               the demo posts and authors (plain PHP arrays)
 public/
   index.php            front controller: route, load data, set variables, render
@@ -33,6 +33,9 @@ public/
   .htaccess            pretty URLs when mod_rewrite is available
 phpxe.json             compiler configuration
 ```
+
+**What runs in production:** `public/`, `src/`, `content/`, `build/`, and `vendor/` from `composer install --no-dev`
+(just `phpxe-assembly`). `pages/`, `components/` and `phpxe.json` are compile-time only.
 
 `public/index.php` is the only PHP that touches a request. It picks the page, loads the data and calls `Set()`; the
 templates decide everything else.

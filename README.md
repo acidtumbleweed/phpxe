@@ -14,6 +14,7 @@ phpxe is the successor to [Jetson](https://github.com/acidtumbleweed/Jetson). Th
 - [Components by example](#components-by-example): attributes, children, slots, `{...rest}`, component classes
 - [Parser by example](#parser-by-example)
 - [Compiler by example](#compiler-by-example): in memory, errors, building a site, custom elements
+- [Plugins](#plugins): component libraries from Composer, e.g. Bulma
 - [Assembly by example](#assembly-by-example): loading, rendering, errors, deploying
 - [Reference](#reference)
 
@@ -29,8 +30,8 @@ phpxe is three Composer libraries, developed together in this repository:
 
 A site requires `phpxe-assembly` and has `phpxe-compiler` in `require-dev`. You build locally and deploy with
 `composer install --no-dev`, so production can execute assemblies but cannot compile them.
-[examples/site](examples/site) is a minimal version of that workflow, and [examples/blog](examples/blog) is a complete
-blog built from components.
+[examples/site](examples/site) is a minimal version of that workflow, [examples/blog](examples/blog) is a complete
+blog built from components, and [examples/bulma](examples/bulma) is a site built with the Bulma plugin.
 
 ```
  your .html ──► Parser ──► nodes ──► Compiler ──► Assembly ──► export (build/*.php|*.pxe)
@@ -447,15 +448,14 @@ the caller's scope, which is why `{post[body]}` works between the tags.
 
 ### Component classes: logic in PHP
 
-When a component needs logic, give it a class. It comes in **two halves**, so the compiler never has to ship:
+When a component needs logic, give it a runtime class and pair it with its template in `phpxe.json`. The class
+runs before the template; anything it `Set()`s is a variable in the template.
 
 ```php
 use Acidtumbleweed\Phpxe\Assembly\Component\Component;
 use Acidtumbleweed\Phpxe\Assembly\Component\IComponentAttributes;
 use Acidtumbleweed\Phpxe\Assembly\Context;
-use Acidtumbleweed\Phpxe\Compiler\Component\ICompilerComponent;
 
-// Runtime half: ships to production (needs only phpxe-assembly).
 class Avatar extends Component
 {
     public function Process(Context $ctx, IComponentAttributes $attributes): bool
@@ -468,24 +468,22 @@ class Avatar extends Component
         return true;
     }
 }
-
-// Compile-time half: dev only. It extends the runtime half and adds the template.
-final class AvatarCompiler extends Avatar implements ICompilerComponent
-{
-    public static function Template(): string
-    {
-        return '<img class="avatar" src="{url}" alt="{name}">';
-    }
-}
 ```
 
-Register the compiler half; compiled assemblies only reference `Avatar`:
+`components/user-avatar.html`:
 
-```php
-$compiler = new Compiler(CompilerConfiguration::FromArray([
-    'embedComponents' => true,
-    'components' => ['user-avatar' => AvatarCompiler::class],
-]));
+```html
+<img class="avatar" src="{url}" alt="{name}">
+```
+
+`phpxe.json`:
+
+```json
+{
+    "components": {
+        "user-avatar": { "class": "App\\Components\\Avatar", "template": "components/user-avatar.html" }
+    }
+}
 ```
 
 ```html
@@ -497,8 +495,12 @@ $compiler = new Compiler(CompilerConfiguration::FromArray([
 <img class="avatar" src="https://gravatar.com/avatar/257c57037d384ae37ea27a07e8a01665" alt="Ann">
 ```
 
-Variables that `Process()` sets are local to that component, just like its attributes. A runtime class can also
-point at a template file with `#[Template('avatar.html')]` instead of having a compiler half.
+Only `Avatar` runs in production; the template is compiled into the build. Variables that `Process()` sets are local
+to the component, just like its attributes.
+
+If a class uses some attributes itself (as `Avatar` uses `email`), implement `IConsumesAttributes` to keep them out
+of `{...rest}`. For compile-time behaviour, a class can extend the runtime class and implement the compiler's
+`ICompilerComponent`. Compiled assemblies only reference the runtime class, so that half never needs to be deployed.
 
 ### Embedded or exported
 
@@ -556,6 +558,8 @@ $compiler = new Compiler(CompilerConfiguration::FromArray([
 
 $assembly = $compiler->Compile('<card title="Hi">Body</card>', 'inline');
 $assembly = $compiler->CompileFile('pages/index.html');
+
+echo $assembly->CreateContext($compiler->Loader())->Render();   // the loader knows the compiled components
 ```
 
 ### Compile errors
@@ -586,7 +590,7 @@ my-site/
 From the command line:
 
 ```bash
-vendor/bin/phpxe build pages build --config=phpxe.json --format=php
+vendor/bin/phpxe build pages build --config=phpxe.json
 ```
 
 ```
@@ -598,14 +602,17 @@ Built 2 assemblies in 3ms -> build
 Or from PHP:
 
 ```php
-use Acidtumbleweed\Phpxe\Compiler\Export\PhpExporter;
-
 $compiler = new Compiler(CompilerConfiguration::FromFile('phpxe.json'));
-$compiler->Build('pages', 'build', new PhpExporter());   // ['com/site-layout', 'index']
+$compiler->Build('pages', 'build');   // ['com/site-layout', 'index']
 ```
 
-Pages mirror their folders (`pages/blog/post.html` → `build/blog/post.php`). `--format=php` writes PHP files that
-opcache keeps in memory (fastest); the default `pxe` format writes compressed serialized files.
+Pages mirror their folders (`pages/blog/post.html` → `build/blog/post.php`).
+
+| `--format` | What it writes | Use it |
+|---|---|---|
+| `native` (default) | Generated PHP code: each template becomes a PHP function. | Almost always. About 2× faster than Twig/Latte ([benchmarks](docs/BENCHMARKS.md)); opcache keeps it in memory. |
+| `php` | The instruction graph as a PHP file (`var_export`), interpreted at runtime. | Debugging the interpreter. |
+| `pxe` | The instruction graph, serialized and gzipped. | If you need assemblies as data (e.g. in APCu). |
 
 ### Configuration (`phpxe.json`)
 
@@ -614,14 +621,17 @@ opcache keeps in memory (fastest); the default `pxe` format writes compressed se
     "componentDirectory": "components",
     "embedComponents": false,
     "components": {
-        "user-avatar": "App\\Components\\AvatarCompiler",
+        "user-avatar": { "class": "App\\Components\\Avatar", "template": "components/user-avatar.html" },
         "badge": { "template": "ui/badge.html", "embed": true }
     },
-    "patterns": { "year": "App\\Patterns\\YearPattern" }
+    "patterns": { "year": "App\\Patterns\\YearPattern" },
+    "plugins": "auto",
+    "publicDirectory": "public"
 }
 ```
 
-Paths are relative to the config file.
+Paths are relative to the config file. `plugins` can be `"auto"` (default: every installed plugin), `false`, a list of
+package names, or `{ "vendor/plugin": { "prefix": "x-" } }` to rename a plugin's components.
 
 ### Custom elements (patterns)
 
@@ -656,6 +666,59 @@ $config = (new CompilerConfiguration())->AddPattern('year', new YearPattern());
 
 ---
 
+## Plugins
+
+A plugin is a Composer package that adds components (and optionally patterns, inputs, runtime services and assets).
+[`plugins/bulma`](plugins/bulma) turns the Bulma CSS framework into 32 components. Install it as a **dev** dependency:
+
+```bash
+composer require --dev acidtumbleweed/phpxe-bulma
+```
+
+The compiler finds it on its own, and its components arrive with the plugin's prefix:
+
+```html
+<bulma-button color="primary" size="large" rounded type="submit">Save</bulma-button>
+<bulma-pagination current="{page}" total="{pages}" url="/orders?page=%d" />
+```
+
+```html
+<button class="button is-primary is-large is-rounded" type="submit">Save</button>
+<nav class="pagination" role="navigation" aria-label="Pagination">…</nav>
+```
+
+`phpxe build` also bundles what the plugin needs at runtime into `build/` (its PHP classes, an autoloader and its
+services), and publishes its assets (Bulma's CSS) to your public folder. So the plugin is never installed in
+production. [`examples/bulma`](examples/bulma) is a site built with it.
+
+### Writing a plugin
+
+A plugin is a package with `"type": "phpxe-plugin"` in its `composer.json` and a `phpxe.json` at its root:
+
+```json
+{
+    "name": "bulma",
+    "prefix": "bulma-",
+    "componentDirectory": "components",
+    "componentClass": "Acidtumbleweed\\PhpxeBulma\\Modifiers",
+    "components": {
+        "pagination": { "class": "Acidtumbleweed\\PhpxeBulma\\Pagination", "template": "components/pagination.html" }
+    },
+    "runtime": { "Acidtumbleweed\\PhpxeBulma\\": "src" },
+    "services": { "bulma.pages": "Acidtumbleweed\\PhpxeBulma\\PageWindow" },
+    "assets": "assets"
+}
+```
+
+| Key | Meaning |
+|---|---|
+| `prefix` | Added to every component and pattern name (`button.html` → `<bulma-button>`). Apps can override it. |
+| `componentDirectory`, `components`, `patterns`, `inputs` | Same as an app's `phpxe.json`, relative to the plugin. |
+| `componentClass` | Default runtime class for the components found in `componentDirectory`. |
+| `runtime` | PHP namespaces (namespace → folder) that components need at runtime. `phpxe build` copies them into `build/runtime/`. |
+| `services` | Named objects for component classes: `$ctx->Service('bulma.pages')`. |
+| `assets` | A folder published to `<publicDirectory>/plugins/<package>/` on build. |
+
 ## Assembly by example
 
 This is the only package production needs.
@@ -664,9 +727,8 @@ This is the only package production needs.
 
 ```php
 use Acidtumbleweed\Phpxe\Assembly\AssemblyLoader;
-use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\PhpImporter;
 
-$loader = new AssemblyLoader(__DIR__ . '/build', new PhpImporter());
+$loader = new AssemblyLoader(__DIR__ . '/build');
 
 $loader->Context('index')                 // loads build/index.php (and build/com/* on demand)
     ->Set('siteName', 'Acme')
@@ -680,7 +742,8 @@ $loader->Context('index')                 // loads build/index.php (and build/co
 <h1>Hello, Ann!</h1>
 ```
 
-Use `->Render()` instead of `->Execute()` to get the HTML as a string.
+Use `->Render()` instead of `->Execute()` to get the HTML as a string. If the build contains plugin runtime code,
+the loader includes `build/runtime.php` for you.
 
 ### Values you can set
 
@@ -719,17 +782,24 @@ foreach (['Ann', 'Bo'] as $name)
     echo $assembly->CreateContext($loader)->Set('siteName', 'Acme')->Set('user', ['name' => $name])->Render();
 ```
 
-To cache across requests in APCu as well as in opcache, pass a key prefix:
-`new AssemblyLoader($dir, new PhpImporter(), 'my-site:')`.
+With the default native format, opcache already keeps compiled pages in shared memory, which is faster than APCu,
+memcached or Redis ([measured](docs/BENCHMARKS.md#where-to-store-assemblies-the-memcache-question)). Interpreted
+`.pxe` assemblies can additionally be cached in APCu with a key prefix:
+`new AssemblyLoader($dir, new SerializedImporter(), 'my-site:')`. Entries are tied to the build, so a rebuild is never
+served stale.
 
 ### Deploy
 
-```bash
-composer install --no-dev --optimize-autoloader
-```
+**The build folder is the deployable unit.** In production you need:
 
-Upload `vendor/` (now only `phpxe-assembly`), `build/`, your front controller and your runtime component classes.
-The compiler, the parser and the `*Compiler` component halves stay on your machine.
+| Upload | Why |
+|---|---|
+| `vendor/` from `composer install --no-dev --optimize-autoloader` | Only `phpxe-assembly` (plugins and the compiler are dev dependencies). |
+| `build/` | Compiled pages and components, plus any plugin runtime code. |
+| `public/` | Your front controller and assets (including published plugin assets). |
+| Your app code | Whatever your front controller uses, such as data access and component classes. |
+
+Templates (`pages/`, `components/`), `phpxe.json`, compile-time classes and plugins stay on your machine.
 
 ---
 
@@ -764,22 +834,22 @@ The compiler, the parser and the `*Compiler` component halves stay on your machi
 
 ## Performance
 
-Measured on the example site (PHP 8.3, single core, one run on a cloud VM, so read these as rough figures):
+Per request, rendering a blog page with a layout and 20 component instances (PHP 8.3, opcache;
+[full results](docs/BENCHMARKS.md)):
 
-| | |
-|---|---|
-| Compile home page + 2 components | ~0.26 ms |
-| Load assembly, `.php` + opcache | ~0.008 ms |
-| Load assembly, `.pxe` (gzip + unserialize) | ~0.033 ms |
-| Render home page with 20 component instances | ~0.14 ms |
+| phpxe | plain PHP | Twig | Blade | Latte | Smarty |
+|---|---|---|---|---|---|
+| **83 µs** | 52 µs | 168 µs | 220 µs | 192 µs | 190 µs |
 
-Adjacent static markup and variables compile into a single `HtmlInstruction`, so a static page is one `echo`.
+Through nginx + PHP-FPM that's **11,028 requests/s against Twig's 6,873**. The whole test suite runs against both
+execution modes (native and interpreted) to keep them identical.
 
 ## Development
 
 ```bash
 composer install
-composer test
+composer test                      # interpreted
+PHPXE_NATIVE=1 composer test       # the same suite against generated (native) code
 ```
 
 ## License
