@@ -2,30 +2,19 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly\Component;
 
-use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
+use Acidtumbleweed\Phpxe\Assembly\Context;
+use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
 
 /**
- * An interface for components that provides access to its attributes as defined by the author.
+ * Read access to the attributes authored on a component invocation, e.g. <card title="Hi" featured>.
  */
 interface IComponentAttributes
 {
-    /**
-     * Returns an array of attribute keys that are available for a given component.
-     * @return array|bool
-     */
-    function AttributeKeys(): array|bool;
+    /** @return string[] */
+    function AttributeNames(): array;
 
-    /**
-     * Checks to see if this component has an attribute with the specified name.
-     * @param string $name
-     * @return bool
-     */
     function HasAttribute(string $name): bool;
 
-    /**
-     * Retrieves the value for the attribute with the specified name.
-     * @param string $name
-     * @return IInput
-     */
-    function GetAttribute(string $name): IInput;
+    /** Resolves an attribute's value for this request, or null if it was not authored. */
+    function GetAttribute(Context $ctx, string $name): ?IVariable;
 }

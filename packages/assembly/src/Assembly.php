@@ -2,160 +2,46 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly;
 
-use Acidtumbleweed\Phpxe\Assembly\Collection\CollectionRegistry;
-use Acidtumbleweed\Phpxe\Assembly\Collection\ICollectionRegistry;
 use Acidtumbleweed\Phpxe\Assembly\Component\ComponentRegistry;
-use Acidtumbleweed\Phpxe\Assembly\Component\IComponentRegistry;
-use Acidtumbleweed\Phpxe\Assembly\Instruction\InstructionProcessor;
-use Acidtumbleweed\Phpxe\Assembly\Instruction\InstructionResult;
-use Acidtumbleweed\Phpxe\Assembly\Pipeline\IAssemblyImporter;
-use Acidtumbleweed\Phpxe\Assembly\Stack\IProcessStack;
-use Acidtumbleweed\Phpxe\Assembly\Stack\ProcessStack;
-use Acidtumbleweed\Phpxe\Assembly\Stack\ProcessStacks;
-use Acidtumbleweed\Phpxe\Assembly\Variable\IVariableGroup;
-use ReflectionException;
+use Acidtumbleweed\Phpxe\Assembly\Instruction\IInstruction;
 
 /**
- * A package of instructions and component registry data that when packaged, can be executed
- * as a program yielding a request result.
+ * A compiled, immutable phpxe program: an ordered list of instructions plus the registry of components it uses.
+ *
+ * An Assembly holds no per-request state, so a single instance can be cached (APCu, opcache via the PHP pipeline,
+ * a static) and executed any number of times. All request data lives in a {@see Context}.
  */
-final class Assembly implements IAssemblyContext
+final class Assembly
 {
-    /**
-     * The stack for this assembly instance if it is being executed without a parent.
-     * @var ProcessStack|null
-     */
-    private ?ProcessStack $stack;
+    use RestoresState;
 
     /**
-     * The heap for this assembly instance if it is being executed without a parent.
-     * @var AssemblyHeap|null
-     */
-    private ?AssemblyHeap $heap;
-
-    /**
-     * Keeps track of the collections available to this assembly (must be registered at request time externally).
-     * @var CollectionRegistry|null
-     */
-    private ?CollectionRegistry $collections;
-
-    /**
-     * The primary constructor for the Assembly class requiring and array of instructions
-     * and a component registry. Use the static load methods to create assemblies from a file
-     * or from the cache.
-     * @param array $instructions
-     * @param IAssemblyImporter $importer
-     * @param ComponentRegistry $components
+     * @param IInstruction[] $instructions
      */
     public function __construct(
-        private readonly array $instructions,
-        private readonly IAssemblyImporter $importer,
-        private readonly ComponentRegistry $components
-    )
-    {
-        $this->heap = new AssemblyHeap();
-        $this->stack = new ProcessStack();
-        $this->collections = new CollectionRegistry();
-    }
+        private array $instructions,
+        private ComponentRegistry $components = new ComponentRegistry()
+    ) {}
 
     /**
-     * Static constructor for serialization.
-     * @param array $arr
-     * @return object
-     */
-    public static function __set_state(array $arr)
-    {
-        return new Assembly(
-            $arr['instructions'],
-            $arr['importer'],
-            $arr['components']
-        );
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function Importer(): IAssemblyImporter
-    {
-        return $this->importer;
-    }
-
-    /**
-     * @inheritDoc
+     * @return IInstruction[]
      */
     public function Instructions(): array
     {
         return $this->instructions;
     }
 
-    /**
-     * @inheritDoc
-     */
-    public function Stack(): IProcessStack
-    {
-        return $this->stack;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function Components(): IComponentRegistry
+    public function Components(): ComponentRegistry
     {
         return $this->components;
     }
 
     /**
-     * @inheritDoc
+     * Creates a fresh request context for this assembly. The loader is only required when the assembly references
+     * components that were exported to their own files instead of being embedded.
      */
-    public function Variables(): IVariableGroup
+    public function CreateContext(?AssemblyLoader $loader = null): Context
     {
-        $group = $this->Stack()->Peek(ProcessStacks::VariableGroup->value);
-
-        if ($group !== false && $group->value instanceof IVariableGroup)
-            return $group->value;
-
-        return $this->heap->Variables();
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function Collections(): ICollectionRegistry
-    {
-        return $this->collections;
-    }
-
-    /**
-     * Attempts to execute and process all the instructions maintained by this assembly
-     * It assumes that all of its children will return a passing result, otherwise a failure
-     * status will be returned to the user.
-     * @return InstructionResult
-     * @throws ReflectionException
-     */
-    public function Execute(): InstructionResult
-    {
-        if (!$this->components->Prime($this))
-            return InstructionResult::Fail;
-
-        return InstructionProcessor::Execute($this->instructions, $this);
-    }
-
-    /**
-     * Executes an assembly as a child of this one, meaning that it will process using the same stack. This is how
-     * you can nest & link assemblies within each other. Use carefully if you are manually invoking this method.
-     * @param Assembly $child
-     * @return InstructionResult
-     */
-    public function ExecuteLinkedAssembly(Assembly $child): InstructionResult
-    {
-        return InstructionProcessor::Execute($child->instructions, $this);
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function ExecuteLinkedInstructions(array $instructions): InstructionResult
-    {
-        return InstructionProcessor::Execute($instructions, $this);
+        return new Context($this, $loader);
     }
 }

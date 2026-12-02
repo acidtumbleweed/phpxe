@@ -2,120 +2,63 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly\Input\Inputs;
 
-use Acidtumbleweed\Phpxe\Assembly\Collection\CollectionStackEntry;
-use Acidtumbleweed\Phpxe\Assembly\Collection\ICollection;
-use Acidtumbleweed\Phpxe\Assembly\Component\IComponentAttributes;
-use Acidtumbleweed\Phpxe\Assembly\IAssemblyContext;
-use Acidtumbleweed\Phpxe\Assembly\Input\IInputDynamic;
-use Acidtumbleweed\Phpxe\Assembly\Input\InputFetcher;
-use Acidtumbleweed\Phpxe\Assembly\Stack\ProcessStacks;
+use Acidtumbleweed\Phpxe\Assembly\Context;
+use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
+use Acidtumbleweed\Phpxe\Assembly\RestoresState;
 use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
-use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\ArrayVariable;
-use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\IntVariable;
-use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\StaticArrayVariable;
+use Acidtumbleweed\Phpxe\Assembly\Variable\Variables;
+use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\HtmlVariable;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\StringVariable;
-use Exception;
 
 /**
- * Component Markup has access to the attributes authored in the markup for it through the ComponentAttributeInput.
- * For example, let's say your component 'Test' markup looked like this:
- * <p (class)>
- *  <children/>
- * </p>
+ * (name), (a, b), (*) or (* - a, b) - attributes authored on the current component invocation.
  *
- * You would author it like so:
- * <Test class="title-text">
- *  <!-- This is where the children elements are, they can access the parent component's attributes. -->
- *  <p (class)>Component Contents</p>
- *  <p>Value: <(style)></p>
- * </Test>
+ * In attribute-name position (<button (*)>) it renders name="value" pairs; anywhere else it renders just the values.
+ * Attributes that were not authored are skipped, so they never fail a render.
  */
-final class ComponentAttributeInput implements IInputDynamic
+final class ComponentAttributeInput implements IInput
 {
+    use RestoresState;
+
     /**
-     * @param StaticArrayVariable $handle
-     * @param bool $includeName
+     * @param string[]|null $names      The attributes to read, or null for all of them.
+     * @param string[]      $exclusions Attributes to skip when $names is null.
+     * @param bool          $includeName Render name="value" pairs instead of bare values.
      */
     public function __construct(
-        // TODO: We should be able to support inputs here
-        private readonly StaticArrayVariable $handle,
-        private readonly bool $includeName = true
+        private ?array $names,
+        private array $exclusions = [],
+        private bool $includeName = false
     ) {}
 
-    /**
-     * Static constructor for serialization.
-     * @param array $arr
-     * @return object
-     */
-    public static function __set_state(array $arr): object
+    public function Resolve(Context $ctx, bool $strict = true): ?IVariable
     {
-        return new ComponentAttributeInput($arr['handle'], $arr['includeName']);
-    }
+        $frame = $ctx->Frame();
+        if ($frame === null)
+            return null;
 
-    /**
-     * @inheritDoc
-     */
-    public function GetHandle(): IVariable
-    {
-        return $this->handle;
-    }
+        $attributes = $frame->instruction;
+        $names = $this->names ?? array_values(array_diff($attributes->AttributeNames(), $this->exclusions));
 
-    /**
-     * @inheritDoc
-     * @throws Exception
-     */
-    public function GetValue(IAssemblyContext $asm): IVariable|bool
-    {
-        if (!$this->handle->HasValue())
-            return false;
+        // A single attribute used as a value keeps its type (so (count) can feed <if> or is_at).
+        if (!$this->includeName && count($names) === 1)
+            return $attributes->GetAttribute($ctx, $names[0]);
 
-        $collectionEntry = $asm->Stack()->Peek(ProcessStacks::ComponentAttributes->value);
-
-        if ($collectionEntry === false)
-            return false;
-
-        $compiled = '';
-
-        $attributes = $collectionEntry->value;
-
-        if ($attributes instanceof IComponentAttributes)
+        $parts = [];
+        foreach ($names as $name)
         {
-            $lastI = $this->handle->Count()-1;
+            $value = $attributes->GetAttribute($ctx, $name);
+            if ($value === null)
+                continue;
 
-            for ($i=0; $i<$this->handle->Count(); ++$i)
-            {
-                $e = $this->handle->ElementAt($i);
-
-                if ($e instanceof StringVariable)
-                {
-                    $attributeName = $e->GetValue();
-
-                    if ($attributes->HasAttribute($attributeName))
-                    {
-                        if (($potential = InputFetcher::Fetch($asm, $attributes->GetAttribute($attributeName))) === false)
-                            continue;
-
-                        if ($this->includeName)
-                        {
-                            $compiled .= $attributeName;
-                            $compiled .= '="';
-                            $compiled .= $potential->Compile($asm);
-                            $compiled .= '"';
-                        }
-                        else
-                        {
-                            $compiled .= $potential->Compile($asm);
-                        }
-
-                        if ($i < $lastI)
-                            $compiled .= ' ';
-                    }
-                }
-            }
-
-            return new StringVariable($compiled);
+            if (!$this->includeName)
+                $parts[] = (string)$value;
+            elseif ($value->GetValue() === true)
+                $parts[] = htmlspecialchars($name, ENT_QUOTES);
+            elseif ($value->GetValue() !== false)
+                $parts[] = htmlspecialchars($name, ENT_QUOTES) . '="' . Variables::Escape($value) . '"';
         }
 
-        return false;
+        return $this->includeName ? new HtmlVariable(implode(' ', $parts)) : new StringVariable(implode(' ', $parts));
     }
 }

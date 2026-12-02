@@ -3,278 +3,131 @@
 namespace Acidtumbleweed\Phpxe\Compiler;
 
 use Acidtumbleweed\Phpxe\Assembly\Assembly;
-use Acidtumbleweed\Phpxe\Assembly\Instruction\InstructionResult;
-use Acidtumbleweed\Phpxe\Assembly\Pipeline\IAssemblyImporter;
-use Acidtumbleweed\Phpxe\Compiler\Component\ComponentService;
-use Acidtumbleweed\Phpxe\Compiler\Component\IComponentService;
-use Acidtumbleweed\Phpxe\Parser\Input\IInputParser;
-use Acidtumbleweed\Phpxe\Parser\Input\InputParser;
-use Acidtumbleweed\Phpxe\Compiler\Logging\CompileLog;
-use Acidtumbleweed\Phpxe\Compiler\Instruction\IPatternService;
-use Acidtumbleweed\Phpxe\Compiler\Instruction\PatternService;
-use Acidtumbleweed\Phpxe\Compiler\Pipeline\IAssemblyExporter;
-use Acidtumbleweed\Phpxe\Compiler\Pipeline\IPipelineService;
-use Acidtumbleweed\Phpxe\Compiler\Pipeline\PipelineEntry;
-use Acidtumbleweed\Phpxe\Compiler\Stats\CompileTaskStats;
-use Exception;
-use Monolog\Level;
-use ReflectionClass;
-use ReflectionException;
+use Acidtumbleweed\Phpxe\Compiler\Export\IAssemblyExporter;
+use Acidtumbleweed\Phpxe\Compiler\Export\SerializedExporter;
+use Acidtumbleweed\Phpxe\Parser\Node\INode;
+use Acidtumbleweed\Phpxe\Parser\ParseException;
+use Acidtumbleweed\Phpxe\Parser\Parser;
 
 /**
- * The Compiler is the main object used to compile phpxe markup into an assembly that
- * can later be used to execute the instructions generated from to it.
+ * Compiles phpxe markup into assemblies.
+ *
+ *   $compiler = new Compiler(CompilerConfiguration::FromFile('phpxe.json'));
+ *   $assembly = $compiler->Compile('<h1><[Title]></h1>');        // in memory
+ *   $compiler->Build('pages', 'build');                          // a whole site, ready to deploy
+ *
+ * Each component template is compiled once per Compiler instance and shared by every page that uses it.
  */
-final class Compiler implements ICompiler, IPipelineService
+final class Compiler
 {
-    /**
-     * @var CompilerConfiguration
-     */
-    private CompilerConfiguration $configuration;
+    private Parser $parser;
 
-    /**
-     * @var CompileTaskStats
-     */
-    private CompileTaskStats $stats;
+    /** @var array<string, Assembly> Compiled component templates by name. */
+    private array $components = [];
 
-    /**
-     * @var IInputParser
-     */
-    private IInputParser $inputParser;
+    /** @var array<string, true> Components currently being compiled, to detect recursion. */
+    private array $compiling = [];
 
-    /**
-     * @var IComponentService
-     */
-    private IComponentService $componentService;
-
-    /**
-     * @var IPatternService
-     */
-    private IPatternService $patternService;
-
-    /**
-     * @var PipelineEntry[]
-     */
-    private array $pipelines = [];
-
-    /**
-     * The primary logging interface for this specific task.
-     * @var CompileLog
-     */
-    private CompileLog $log;
-
-    /**
-     * @var CompilerJob[]
-     */
-    private array $jobs = [];
-
-    /**
-     * The primary constructor for Compiler objects that spins up the Module & Component Services.
-     * @throws Exception
-     */
-    public function __construct(string $root, string $configurationFile)
+    public function __construct(
+        private readonly CompilerConfiguration $configuration = new CompilerConfiguration()
+    )
     {
-        $this->configuration = new CompilerConfiguration(
-            $this,
-            $this->patternService = new PatternService(),
-            $this->inputParser = new InputParser(),
-            $this->componentService = new ComponentService(),
-            $root,
-            $configurationFile
-        );
-
-        $this->log = new CompileLog($this->configuration->ExportLogDirectory() . date('m-d-Y_hia') . '.log');
-
-        $this->log->Log(Level::Alert, "Welcome to phpxe, prepare to take flight.");
-
-        $this->stats = new CompileTaskStats();
-
-        $this->patternService->RegisterCorePatterns($this->log);
+        $this->parser = new Parser($configuration->parser);
     }
 
-    /**
-     * @inheritDoc
-     */
     public function Configuration(): CompilerConfiguration
     {
         return $this->configuration;
     }
 
     /**
-     * @inheritDoc
+     * @param string $sourceName Used in error messages, e.g. the file name.
+     * @throws CompileException|ParseException
      */
-    function Stats(): CompileTaskStats
+    public function Compile(string $source, string $sourceName = 'source'): Assembly
     {
-        return $this->stats;
+        return (new CompileContext($this, $sourceName))->Compile($this->parser->Parse($source, $sourceName));
+    }
+
+    public function CompileFile(string $file): Assembly
+    {
+        $source = is_file($file) ? file_get_contents($file) : false;
+        if ($source === false)
+            throw new CompileException("Can not read '$file'.");
+        return $this->Compile($source, $file);
     }
 
     /**
-     * @inheritDoc
+     * Compiles a component's template (once) and returns its assembly.
      */
-    function HasPipeline(string $key): bool
+    public function CompileComponent(string $name, ?INode $usedAt = null, ?CompileContext $usedIn = null): Assembly
     {
-        return array_key_exists($key, $this->pipelines);
-    }
+        if (isset($this->components[$name]))
+            return $this->components[$name];
 
-    /**
-     * @inheritDoc
-     * @throws ReflectionException
-     */
-    public function RegisterPipeline(string $key, string $exporterClass, string $importerClass): bool
-    {
-        if ($this->HasPipeline($key))
-            return false;
-
-        $refExporter = new ReflectionClass($exporterClass);
-        $refImporter = new ReflectionClass($importerClass);
-
-        if (!($refImporter->implementsInterface(IAssemblyImporter::class) && $refExporter->implementsInterface(IAssemblyExporter::class)))
+        if (isset($this->compiling[$name]))
         {
-            unset($refImporter);
-            unset($refExporter);
-
-            return false;
+            $chain = implode(' -> ', array_keys($this->compiling)) . " -> $name";
+            throw CompileException::At("Component <$name> uses itself ($chain)", $usedAt, $usedIn?->SourceName() ?? '');
         }
 
-        $this->pipelines[$key] = new PipelineEntry($refExporter->newInstance(), $refImporter->newInstance());
+        $definition = $this->configuration->Component($name) ?? throw new CompileException("Unknown component '$name'.");
 
-        unset($refImporter);
-        unset($refExporter);
-
-        return true;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function GetPipeline(string $key): PipelineEntry|false
-    {
-        if (!$this->HasPipeline($key))
-            return false;
-
-        return $this->pipelines[$key];
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function CompileSource(string $src, string $exporter = 'serialized'): Assembly|false
-    {
-        $this->log->Enter(Level::Debug, 'Acidtumbleweed\Phpxe\Compiler\Compiler::ParseFromSource()');
+        $this->compiling[$name] = true;
+        try
         {
-            $this->log->BeginProfile(Level::Debug, "Markup Compilation");
-
-            try
-            {
-                $task = new CompilerTask(
-                    $this,
-                    $this,
-                    $this->inputParser,
-                    $this->patternService,
-                    $this->componentService,
-                    $this->log,
-                    $src
-                );
-
-                if ($task->Run() == InstructionResult::Pass)
-                {
-                    $this->log->EndProfile();
-
-                    return $this->log->Leave($task->State()->Assembly());
-                }
-            }
-            catch (Exception $ex)
-            {
-                $this->log->EndProfile();
-
-                return $this->log->LeaveMessage(Level::Emergency, "Exception caught when performing a compilation task: {$ex->getMessage()}", false);
-            }
-
-            $this->log->EndProfile();
+            return $this->components[$name] = $this->Compile($definition->Source(), "component <$name> ($definition->origin)");
         }
-        return $this->log->LeaveMessage(Level::Warning, "Nothing was compiled", false);
+        finally
+        {
+            unset($this->compiling[$name]);
+        }
     }
 
     /**
-     * Appends a job to parse source into an assembly. Once ParseJobs is invoked, all the appended jobs
-     * will process until they are completed.
-     * @param string $src
-     * @param string $file
-     * @return $this
+     * @return array<string, Assembly> Every component template compiled so far, by name.
      */
-    public function PushJob(string $src, string $file): Compiler
+    public function CompiledComponents(): array
     {
-        $this->log->Enter(Level::Debug, 'Acidtumbleweed\Phpxe\Compiler\Compiler::PushJob()');
-        {
-            $len = strlen($src);
-            $this->log->Log(Level::Notice, "Compiling source markup into file: $file - length = $len");
-            $this->jobs []= new CompilerJob($file,
-                new CompilerTask(
-                    $this,
-                    $this,
-                    $this->inputParser,
-                    $this->patternService,
-                    $this->componentService,
-                    $this->log,
-                    $src
-                )
-            );
-        }
-        return $this->log->Leave($this);
+        return $this->components;
     }
 
     /**
-     * Processes all the pushed jobs and stores a report on the results.
-     * @return bool
-     * @throws Exception
+     * Compiles every *.html page under $pagesDir into $outDir, mirroring the directory structure
+     * (pages/blog/post.html -> build/blog/post.pxe), and exports every component that isn't embedded to
+     * $outDir/com/<name>. Only $outDir and the phpxe-assembly package need to be deployed.
+     *
+     * @return string[] The names of the assemblies written (load them with AssemblyLoader::Load()).
      */
-    public function ParseJobs(): bool
+    public function Build(string $pagesDir, string $outDir, IAssemblyExporter $exporter = new SerializedExporter()): array
     {
-        $this->log->Enter(Level::Debug, 'Acidtumbleweed\Phpxe\Compiler\Compiler::ParseJobs()');
+        $pagesDir = rtrim($pagesDir, '/\\');
+        $outDir = rtrim($outDir, '/\\');
+        if (!is_dir($pagesDir))
+            throw new CompileException("Pages directory '$pagesDir' does not exist.");
+
+        $built = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($pagesDir, \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file)
         {
-            $completed = 0;
+            if ($file->getExtension() !== 'html')
+                continue;
 
-            // Iterate jobs and tick them til completion, pop any that finish until the jobs are done
-            do
-            {
-                // Reset with each iteration, the first pending task will set this to false
-                $progress = true;
-
-                for ($i = 0; $i < count($this->jobs); ++$i)
-                {
-                    $mask = 1 << $i;
-
-                    // If this task is already complete, ignore it
-                    if ($completed & $mask)
-                        continue;
-
-                    $task = $this->jobs[$i]->task;
-
-                    if (!$task instanceof CompilerTask)
-                        return $this->log->LogInstruction(Level::Error, false, 'Invalid task submitted to the compiler');
-
-                    $this->log->Log(Level::Debug, "Attempting to run the task at index $i...");
-
-                    switch ($task->Run(false))
-                    {
-                        case InstructionResult::Pass:
-                            if (!$task->PipelineEntry()->Exporter()->ExportAssembly($task->State()->Assembly(), $this->jobs[$i]->file))
-                                return $this->log->LogInstruction(Level::Error, false, "Failed to write to file {$this->jobs[$i]->file}");
-                            $this->log->Log(Level::Notice, "Completed the task and exported for index $i");
-                            $completed |= $mask;
-                            break;
-
-                        case InstructionResult::Fail:
-                        case InstructionResult::Exception:
-                            return $this->log->LogInstruction(Level::Error, false, "Failure/exception occurred while running compiler task at index $i");
-
-                        default:
-                            $progress = false;
-                            break;
-                    }
-                }
-            } while (!$progress);
+            $relative = substr($file->getPathname(), strlen($pagesDir) + 1);
+            $name = str_replace('\\', '/', substr($relative, 0, -strlen('.html')));
+            $exporter->ExportAssembly($this->CompileFile($file->getPathname()), $outDir . '/' . $name);
+            $built[] = $name;
         }
-        return $this->log->Leave();
+
+        foreach ($this->components as $name => $assembly)
+        {
+            if ($this->configuration->Component($name)?->embed)
+                continue;
+            $exporter->ExportAssembly($assembly, "$outDir/com/$name");
+            $built[] = "com/$name";
+        }
+
+        sort($built);
+        return $built;
     }
 }

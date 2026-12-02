@@ -1,0 +1,57 @@
+<?php
+
+namespace Acidtumbleweed\Phpxe\Tests;
+
+use Acidtumbleweed\Phpxe\Assembly\Assembly;
+use Acidtumbleweed\Phpxe\Assembly\AssemblyLoader;
+use Acidtumbleweed\Phpxe\Assembly\Context;
+use Acidtumbleweed\Phpxe\Compiler\Compiler;
+use Acidtumbleweed\Phpxe\Compiler\CompilerConfiguration;
+
+abstract class TestCase extends \PHPUnit\Framework\TestCase
+{
+    protected Compiler $compiler;
+
+    protected function setUp(): void
+    {
+        $this->compiler = new Compiler($this->Configuration());
+    }
+
+    protected function Configuration(): CompilerConfiguration
+    {
+        return CompilerConfiguration::FromArray([
+            'componentDirectory' => 'Fixtures/components',
+            'embedComponents' => true,
+            'components' => [
+                'greeting' => 'Acidtumbleweed\\Phpxe\\Tests\\Fixtures\\GreetingCompiler',
+                'badge' => 'Acidtumbleweed\\Phpxe\\Tests\\Fixtures\\Badge',
+            ],
+        ], __DIR__);
+    }
+
+    protected function Context(string $source): Context
+    {
+        $loader = new AssemblyLoader(sys_get_temp_dir());
+        $assembly = $this->compiler->Compile($source, 'test');
+        foreach ($this->compiler->CompiledComponents() as $name => $component)
+            $loader->Register("com/$name", $component);
+        return $assembly->CreateContext($loader);
+    }
+
+    protected function Render(string $source, array $variables = [], array $collections = []): string
+    {
+        $ctx = $this->Context($source);
+        foreach ($variables as $name => $value)
+            $ctx->Set($name, $value);
+        foreach ($collections as $name => $rows)
+            $ctx->AddCollection($name, $rows);
+        return $ctx->Render();
+    }
+
+    protected static function TempDir(): string
+    {
+        $dir = sys_get_temp_dir() . '/phpxe-test-' . bin2hex(random_bytes(4));
+        mkdir($dir);
+        return $dir;
+    }
+}

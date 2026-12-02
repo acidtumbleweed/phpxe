@@ -1,0 +1,6 @@
+{
+    "componentDirectory": "components",
+    "components": {
+        "post-card": "App\\Components\\PostCardCompiler"
+    }
+}

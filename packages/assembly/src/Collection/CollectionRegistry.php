@@ -3,50 +3,25 @@
 namespace Acidtumbleweed\Phpxe\Assembly\Collection;
 
 /**
- * The primary collection registry for an assembly
+ * The collections registered for one request.
  */
-final class CollectionRegistry implements ICollectionRegistry
+final class CollectionRegistry
 {
+    /** @var array<string, ICollection> */
     private array $collections = [];
 
-    /**
-     * Static constructor for serialization.
-     * @param array $arr
-     * @return object
-     */
-    public static function __set_state(array $arr): object
+    public function Add(string $name, ICollection $collection): void
     {
-        $registry = new CollectionRegistry();
-        $registry->collections = $arr['collections'];
-        return $registry;
+        $this->collections[$name] = $collection;
     }
 
-    /**
-     * @inheritDoc
-     */
-    function HasCollection(string $handle): bool
+    public function Has(string $name): bool
     {
-        return array_key_exists($handle, $this->collections);
+        return isset($this->collections[$name]);
     }
 
-    /**
-     * @inheritDoc
-     */
-    function GetCollection(string $handle): ICollection|false
+    public function Get(string $name): ?ICollection
     {
-        if (!$this->HasCollection($handle))
-            return false;
-
-        return $this->collections[$handle];
-    }
-
-    /**
-     * @inheritDoc
-     */
-    function AddCollection(string $handle, ICollection $collection): bool
-    {
-        $this->collections[$handle] = $collection;
-
-        return true;
+        return $this->collections[$name] ?? null;
     }
 }

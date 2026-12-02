@@ -2,18 +2,12 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly\Instruction;
 
-use Acidtumbleweed\Phpxe\Assembly\IAssemblyContext;
+use Acidtumbleweed\Phpxe\Assembly\Context;
 
 /**
- * The core interface for all instructions. An instruction is a step in the process
- * that when combined, produce an entire response.
+ * A single compiled step. Instructions write output directly and throw AssemblyException on failure.
  */
 interface IInstruction
 {
-    /**
-     * Attempts to process this instruction in its given state.
-     * @param IAssemblyContext $asm
-     * @return InstructionResult
-     */
-    function Process(IAssemblyContext $asm): InstructionResult;
+    function Process(Context $ctx): void;
 }

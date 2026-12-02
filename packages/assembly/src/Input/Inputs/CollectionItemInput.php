@@ -2,58 +2,36 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly\Input\Inputs;
 
-use Acidtumbleweed\Phpxe\Assembly\Collection\CollectionStackEntry;
-use Acidtumbleweed\Phpxe\Assembly\Collection\ICollection;
-use Acidtumbleweed\Phpxe\Assembly\IAssemblyContext;
-use Acidtumbleweed\Phpxe\Assembly\Input\IInputDynamic;
-use Acidtumbleweed\Phpxe\Assembly\Stack\ProcessStacks;
+use Acidtumbleweed\Phpxe\Assembly\Context;
+use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
+use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
+use Acidtumbleweed\Phpxe\Assembly\RestoresState;
 use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
-use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\IntVariable;
-use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\StringVariable;
 
 /**
- * A Collection Item represents a named element of a Collection that is on the stack.
- * For example, if a collection on the stack has an element named "FirstName", you could use this
- * pattern to inject it into your markup:
- * <{FirstName}>
+ * {field} - a field of the current <foreach> item ({.} is the item itself).
  */
-final class CollectionItemInput implements IInputDynamic
+final class CollectionItemInput implements IInput
 {
+    use RestoresState;
+
     public function __construct(
-        private readonly IntVariable|StringVariable $handle
+        private string|int $field
     ) {}
 
-    /**
-     * Static constructor for serialization.
-     * @param array $arr
-     * @return object
-     */
-    public static function __set_state(array $arr): object
+    public function Resolve(Context $ctx, bool $strict = true): ?IVariable
     {
-        return new CollectionItemInput($arr['handle']);
-    }
+        $cursor = $ctx->Cursor();
+        if ($cursor === null)
+        {
+            if ($strict)
+                throw new AssemblyException("Collection field '{$this->field}' was used outside of a <foreach>.");
+            return null;
+        }
 
-    /**
-     * @inheritDoc
-     */
-    public function GetHandle(): IVariable
-    {
-        return $this->handle;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function GetValue(IAssemblyContext $asm): IVariable|bool
-    {
-        $collectionEntry = $asm->Stack()->Peek(ProcessStacks::Collection->value);
-
-        if ($collectionEntry === false)
-            return false;
-
-        if ($collectionEntry->value instanceof CollectionStackEntry)
-            return $collectionEntry->value->Retrieve($this->handle);
-
-        return false;
+        $variable = $cursor->Field($this->field);
+        if ($variable === null && $strict)
+            throw new AssemblyException("The current collection item has no field '{$this->field}'.");
+        return $variable;
     }
 }

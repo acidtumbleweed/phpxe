@@ -3,97 +3,46 @@
 namespace Acidtumbleweed\Phpxe\Assembly\Variable;
 
 /**
- * A variable group is an object that represents a tree of variables and groups
- * that may define a complex structure.
+ * A named set of variables with nested groups, addressable with <vars path="a/b">.
  */
-final class VariableGroup implements IVariableGroup
+final class VariableGroup
 {
-    /**
-     * @var VariableGroup[]
-     */
-    private array $groups = [];
-
-    /**
-     * @var IVariable[]
-     */
+    /** @var array<string|int, IVariable> */
     private array $variables = [];
 
-    /**
-     * Static constructor for serialization.
-     * @param array $arr
-     * @return object
-     */
-    public static function __set_state(array $arr)
+    /** @var array<string|int, VariableGroup> */
+    private array $groups = [];
+
+    /** Sets a variable, converting plain PHP values with {@see Variables::From()}. */
+    public function Set(string|int $name, mixed $value): self
     {
-        $group = new VariableGroup();
-        $group->groups = $arr['groups'];
-        $group->variables = $arr['variables'];
-        return $group;
+        $this->variables[$name] = Variables::From($value);
+        return $this;
     }
 
-    /**
-     * @inheritDoc
-     */
-    public function HasVariable(string|int $key): bool
+    public function Has(string|int $name): bool
     {
-        return array_key_exists($key, $this->variables);
+        return isset($this->variables[$name]);
     }
 
-    /**
-     * @inheritDoc
-     */
-    public function GetVariable(string|int $key): IVariable|false
+    public function GetVariable(string|int $name): ?IVariable
     {
-        if (!$this->HasVariable($key))
-            return false;
-
-        return $this->variables[$key];
+        return $this->variables[$name] ?? null;
     }
 
-    /**
-     * @inheritDoc
-     */
-    public function SetVariable(string|int $key, IVariable $variable, bool $overwrite = false): bool
+    public function Remove(string|int $name): void
     {
-        if ($overwrite && $this->HasVariable($key))
-            return false;
-
-        $this->variables[$key] = $variable;
-
-        return true;
+        unset($this->variables[$name]);
     }
 
-    /**
-     * @inheritDoc
-     */
-    public function HasGroup(string|int $key): bool
+    /** Returns the child group with this name, creating it if needed. */
+    public function Group(string|int $name): VariableGroup
     {
-        return array_key_exists($key, $this->groups);
+        return $this->groups[$name] ??= new VariableGroup();
     }
 
-    /**
-     * @inheritDoc
-     */
-    public function AddGroup(string|int $key): IVariableGroup|false
+    public function GetGroup(string|int $name): ?VariableGroup
     {
-        if ($this->HasGroup($key))
-            return $this->groups[$key];
-
-        $group = new VariableGroup();
-
-        $this->groups[$key] = $group;
-
-        return $group;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function GetGroup(string|int $key): IVariableGroup|false
-    {
-        if (!$this->HasGroup($key))
-            return false;
-
-        return $this->groups[$key];
+        return $this->groups[$name] ?? null;
     }
 }

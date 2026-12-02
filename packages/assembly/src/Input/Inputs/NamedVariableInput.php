@@ -2,78 +2,30 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly\Input\Inputs;
 
-use Acidtumbleweed\Phpxe\Assembly\IAssemblyContext;
-use Acidtumbleweed\Phpxe\Assembly\Input\IInputDynamic;
+use Acidtumbleweed\Phpxe\Assembly\Context;
+use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
+use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
+use Acidtumbleweed\Phpxe\Assembly\RestoresState;
 use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
-use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\IntVariable;
-use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\StringVariable;
 
 /**
- * A variable input retrieves the value of a variable as its own.
- * Example usage:
- *  <p :VariableName:=:VariableValue:>
- *      Using an input as a variable name & value.
- *  </p>
- *
- *  <p class="default" class+=:el_class:>
- *      Using an input for the appended value of a static attribute.
- *  </p>
- *
- *  <:el_type: class+=:el_class_default:>
- *      Using an input for a custom element type
- *  </:el_type:>
- *
- *  <:col_type: class+=:col_class:>
- *      <p><:first:/> <:last:/></p>
- *      You can also just display them like so.
- *  </:col_type:>
+ * [Name] - a variable set by the back end, looked up from the innermost scope outwards.
  */
-final class NamedVariableInput implements IInputDynamic
+final class NamedVariableInput implements IInput
 {
-    /**
-     * @param IntVariable|StringVariable $handle
-     */
+    use RestoresState;
+
     public function __construct(
-        private readonly IntVariable|StringVariable $handle
-    ) { }
+        private string|int $name
+    ) {}
 
-    /**
-     * Static constructor for serialization.
-     * @param array $arr
-     * @return object
-     */
-    public static function __set_state(array $arr): object
+    public function Name(): string|int { return $this->name; }
+
+    public function Resolve(Context $ctx, bool $strict = true): ?IVariable
     {
-        return new NamedVariableInput($arr['handle']);
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function GetHandle(): IVariable
-    {
-        return $this->handle;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function GetValue(IAssemblyContext $asm): IVariable|false
-    {
-        //echo '<pre>'; print_r($this->handle); echo '</pre>';
-
-        $var = $this->handle->GetValue();
-
-        if (!(is_integer($var) || is_string($var)))
-            return false;
-
-        $vars = $asm->Variables();
-
-        $var = $vars->GetVariable($var);
-
-        if ($var === false)
-            return false;
-
-        return $var;
+        $variable = $ctx->LookupVariable($this->name);
+        if ($variable === null && $strict)
+            throw new AssemblyException("Undefined variable '$this->name'.");
+        return $variable;
     }
 }

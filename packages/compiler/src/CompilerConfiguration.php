@@ -2,297 +2,174 @@
 
 namespace Acidtumbleweed\Phpxe\Compiler;
 
-use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\PhpImporter;
-use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\SerializedImporter;
-use Acidtumbleweed\Phpxe\Compiler\Component\DefaultComponentSource;
-use Acidtumbleweed\Phpxe\Compiler\Component\IComponentService;
-use Acidtumbleweed\Phpxe\Parser\Input\IInputParser;
-use Acidtumbleweed\Phpxe\Compiler\Instruction\IPatternService;
-use Acidtumbleweed\Phpxe\Compiler\Pipeline\Export\PhpExporter;
-use Acidtumbleweed\Phpxe\Compiler\Pipeline\Export\SerializedExporter;
-use Acidtumbleweed\Phpxe\Compiler\Pipeline\IPipelineService;
-use Exception;
-
-/**********************************************************************************************
-* EXAMPLE JSON
-***********************************************************************************************
-{
-    "settings":{
-        "paths":{
-            "export":"/path/to/export/",
-            "logs":"/path/to/logs/"
-        },
-        "components":{
-            "source":"Namespace/ComponentSource/ClassName"
-        }
-    },
-    "pipeline":{
-        "type":{
-            "export":"Namespace/Exporters/Class/Name1",
-            "import":"Namespace/Importers/Class/Name1"
-        }
-    },
-    "instructions": {
-        "custom1":"Namespace/Patterns/Class/Name1",
-        "custom2":"Namespace/Patterns/Class/Name2",
-        "custom3":"Namespace/Patterns/Class/Name3"
-    },
-    "inputs":{
-        "parser1":"Namespace/Inputs/Parser/Class/Name1",
-        "parser2":"Namespace/Inputs/Parser/Class/Name2",
-        "parser3":"Namespace/Inputs/Parser/Class/Name3"
-    },
-    "components":{
-        "button":{
-            "class":"Namespace/Components/Class/Name1",
-            "pattern":"(Optional)Namespace/Components/Patterns/Class/Name1",
-            "embedded":true
-        }
-    }
-}
-*/
+use Acidtumbleweed\Phpxe\Assembly\Instruction\Instructions\CursorInstruction;
+use Acidtumbleweed\Phpxe\Compiler\Component\ComponentDefinition;
+use Acidtumbleweed\Phpxe\Compiler\Input\Factories\CollectionItemInputFactory;
+use Acidtumbleweed\Phpxe\Compiler\Input\Factories\ComponentAttributeInputFactory;
+use Acidtumbleweed\Phpxe\Compiler\Input\Factories\NamedVariableInputFactory;
+use Acidtumbleweed\Phpxe\Compiler\Input\IInputFactory;
+use Acidtumbleweed\Phpxe\Compiler\Pattern\IPattern;
+use Acidtumbleweed\Phpxe\Compiler\Pattern\Patterns\ChildrenPattern;
+use Acidtumbleweed\Phpxe\Compiler\Pattern\Patterns\CursorPattern;
+use Acidtumbleweed\Phpxe\Compiler\Pattern\Patterns\ForEachPattern;
+use Acidtumbleweed\Phpxe\Compiler\Pattern\Patterns\IfPattern;
+use Acidtumbleweed\Phpxe\Compiler\Pattern\Patterns\VarsPattern;
+use Acidtumbleweed\Phpxe\Parser\ParserOptions;
 
 /**
- * A compiler configuration contains all the information required for a compilation task or
- * series of compilation jobs. This is how users can plug in their own patterns for instructions, inputs as
- * well as the components available to this phpxe instance.
+ * What the compiler knows: input syntax, reserved elements (patterns) and components.
+ *
+ * Example phpxe.json (paths are relative to the file):
+ * {
+ *     "componentDirectory": "components",          // every components/<name>.html becomes <name>
+ *     "embedComponents": false,                    // default for components without an "embed" setting
+ *     "components": {
+ *         "card": "App\\Components\\CardCompiler",  // class implementing ICompilerComponent or with #[Template]
+ *         "badge": { "template": "ui/badge.html", "embed": true },
+ *         "post": { "class": "App\\Components\\Post", "template": "ui/post.html" }
+ *     },
+ *     "patterns": { "markdown": "App\\Patterns\\MarkdownPattern" },
+ *     "inputs": { "<>": { "factory": "App\\Inputs\\TranslationFactory", "pattern": "/^[a-z.]+$/" } }
+ * }
  */
 final class CompilerConfiguration
 {
-    private string $exportDir = 'bin/';
+    public ParserOptions $parser;
 
-    private string $exportLogDir = 'log/';
+    /** @var array<string, IInputFactory> Keyed by delimiter pair. */
+    private array $inputs = [];
 
-    /**
-     * @param IPipelineService $pipelineService
-     * @param IPatternService $patterns
-     * @param IInputParser $inputs
-     * @param IComponentService $components
-     * @param string $root
-     * @param string $json A path to a file containing valid json or raw json if $isFile is true
-     * @param bool $isFile if true, will treat $json like a raw string instead of attempting to load it as a file
-     * @throws Exception
-     */
-    public function __construct(IPipelineService $pipelineService, IPatternService $patterns, IInputParser $inputs, IComponentService $components, string $root, string $json, bool $isFile = true)
+    /** @var array<string, IPattern> Keyed by element name. */
+    private array $patterns = [];
+
+    /** @var array<string, ComponentDefinition> Keyed by element name. */
+    private array $components = [];
+
+    public function __construct()
     {
-        $potential = $isFile ? file_get_contents($json) : $json;
-
-        if ($potential === false)
-            throw new Exception('[FATAL] Invalid compiler configuration file or json.');
-
-        if (!$this->_FromJson($pipelineService, $patterns, $inputs, $components, $root, $potential))
-            throw new Exception('[FATAL] Compiler configuration is invalid.');
+        $this->parser = new ParserOptions();
+        $this->inputs = [
+            '[]' => new NamedVariableInputFactory(),
+            '{}' => new CollectionItemInputFactory(),
+            '()' => new ComponentAttributeInputFactory(),
+        ];
+        $this->patterns = [
+            'if' => new IfPattern(),
+            'foreach' => new ForEachPattern(),
+            'vars' => new VarsPattern(),
+            'children' => new ChildrenPattern(),
+            'is_first' => new CursorPattern(CursorInstruction::FIRST),
+            'is_last' => new CursorPattern(CursorInstruction::LAST),
+            'is_at' => new CursorPattern(CursorInstruction::AT),
+        ];
     }
 
-    /**
-     * Returns the path for the compiler export directory, where all assemblies will be built.
-     * @return string
-     */
-    public final function ExportDirectory(): string
+    public static function FromFile(string $file): self
     {
-        return $this->exportDir;
+        $json = is_file($file) ? file_get_contents($file) : false;
+        $data = $json === false ? null : json_decode($json, true);
+        if (!is_array($data))
+            throw new CompileException("Invalid or unreadable compiler configuration '$file'.");
+        return self::FromArray($data, dirname(realpath($file)));
     }
 
-    /**
-     * Returns the path for the compiler export component directory, where all component assemblies will be built.
-     * @return string
-     */
-    public final function ExportComponentDirectory(): string
+    public static function FromArray(array $data, ?string $baseDir = null): self
     {
-        return $this->exportDir . 'com/';
-    }
+        $baseDir ??= getcwd();
+        $resolve = fn(string $path) => ComponentDefinition::IsAbsolute($path) ? $path : $baseDir . DIRECTORY_SEPARATOR . $path;
+        $config = new self();
+        $embedDefault = (bool)($data['embedComponents'] ?? false);
 
-    /**
-     * Returns the path for the compiler export log directory, where the user can reference historical compilation data.
-     * @return string
-     */
-    public final function ExportLogDirectory(): string
-    {
-        return $this->exportLogDir;
-    }
+        if (isset($data['componentDirectory']))
+            $config->DiscoverComponents($resolve($data['componentDirectory']), $embedDefault);
 
-    /**
-     * Decodes the json and verifies any required parameters.
-     * @param IPipelineService $pipelineService
-     * @param IPatternService $patterns
-     * @param IInputParser $inputs
-     * @param IComponentService $components
-     * @param string $root
-     * @param string $json
-     * @return bool
-     */
-    private function _FromJson(
-        IPipelineService $pipelineService,
-        IPatternService $patterns,
-        IInputParser $inputs,
-        IComponentService $components,
-        string $root, string $json
-    ): bool
-    {
-        $data = json_decode($json, true);
-
-        if ($data == null || !is_array($data))
-            return false;
-
-        $return = $this->_ConfigureSettings($data, $root, $components);
-        $return = $return && $this->_ConfigurePipeline($data, $pipelineService);
-        $return = $return && $this->_ConfigureInstructions($data, $patterns);
-        $return = $return && $this->_ConfigureInputs($data, $inputs);
-        return $return && $this->_ConfigureComponents($data, $components);
-    }
-
-    /**
-     * Configured this compiler instance with the user-inputted settings that can alter how the compiler behaves.
-     * @param array $data
-     * @param string $root
-     * @param IComponentService $componentSource
-     * @return bool
-     */
-    private function _ConfigureSettings(array $data, string $root, IComponentService $componentSource): bool
-    {
-        // These aren't required so move on if they aren't defined
-        if (!isset($data['settings']))
-            return true;
-
-        $settings = $data['settings'];
-
-        if (isset($settings['paths']))
+        foreach ($data['components'] ?? [] as $name => $entry)
         {
-            $paths = $settings['paths'];
+            $entry = is_string($entry) ? ['class' => $entry] : $entry;
+            $embed = (bool)($entry['embed'] ?? $embedDefault);
+            $template = isset($entry['template']) ? $resolve($entry['template']) : null;
 
-            $this->exportDir = $root . $paths['export'] ?? $this->exportDir;
-            $this->exportLogDir = $root . $paths['logs'] ?? $this->exportLogDir;
+            if (isset($entry['class']))
+                $config->AddComponent(ComponentDefinition::FromClass($name, $entry['class'], $template, $embed));
+            elseif ($template !== null)
+                $config->AddComponent(ComponentDefinition::FromTemplateFile($name, $template, $embed));
+            else
+                throw new CompileException("Component '$name' needs a \"class\" or a \"template\".");
         }
 
-        if (isset($settings['components']))
-        {
-            $components = $settings['components'];
+        foreach ($data['patterns'] ?? [] as $name => $class)
+            $config->AddPattern($name, self::Instantiate($class, IPattern::class));
 
-            if (isset($components['source']))
-                if (!$componentSource->RegisterComponentSource($components['source']))
-                    return false;
-        }
-        else
-        {
-            // If there
-            if (!$componentSource->RegisterComponentSource(DefaultComponentSource::class))
-                return false;
-        }
+        foreach ($data['inputs'] ?? [] as $delimiters => $entry)
+            $config->AddInput($delimiters, self::Instantiate($entry['factory'], IInputFactory::class), $entry['pattern'] ?? '/^[A-Za-z_][\w.\-]*$/');
 
-        return true;
+        return $config;
     }
 
-    /**
-     * The pipeline defines how we can import and export assemblies.
-     * @param array $data
-     * @param IPipelineService $pipelineService
-     * @return bool
-     */
-    private function _ConfigurePipeline(array $data, IPipelineService $pipelineService): bool
+    // region Components
+
+    public function AddComponent(ComponentDefinition $definition): self
     {
-        // These are always registered by default
-        if (!($pipelineService->RegisterPipeline('serialized', SerializedExporter::class, SerializedImporter::class)
-            && $pipelineService->RegisterPipeline('php', PhpExporter::class, PhpImporter::class)))
-            return false;
-
-        if (!isset($data['pipeline']))
-            return true;
-
-        $pipelines = $data['pipeline'];
-
-        if (!is_array($pipelines))
-            return false;
-
-        foreach ($pipelines as $key=>$pipeline)
-        {
-            if (!is_array($pipeline))
-                return false;
-
-            if (!(isset($pipeline['export']) && isset($pipeline['import'])))
-                return false;
-
-            if (!$pipelineService->RegisterPipeline($key, $pipeline['export'], $pipeline['import']))
-                return false;
-        }
-
-        return true;
+        if (isset($this->patterns[$definition->name]))
+            throw new CompileException("Component name '$definition->name' is reserved by a pattern.");
+        $this->components[$definition->name] = $definition;
+        return $this;
     }
 
-    /**
-     * Configures this compiler instance with any instruction patterns defined by the user.
-     * @param array $data
-     * @param IPatternService $patterns
-     * @return bool
-     */
-    private function _ConfigureInstructions(array $data, IPatternService $patterns): bool
+    /** Registers every *.html file in $directory (recursively) as a template-only component named after the file. */
+    public function DiscoverComponents(string $directory, bool $embed = false): self
     {
-        // These aren't required so move on if they aren't defined
-        if (!isset($data['instructions']))
-            return true;
+        if (!is_dir($directory))
+            throw new CompileException("Component directory '$directory' does not exist.");
 
-        $instructions = $data['instructions'];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($directory, \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file)
+            if ($file->getExtension() === 'html')
+                $this->AddComponent(ComponentDefinition::FromTemplateFile($file->getBasename('.html'), $file->getPathname(), $embed));
 
-        // For each instruction, map it to the pattern service
-        foreach ($instructions as $name=>$patternClass)
-            $patterns->Register($name, $patternClass);
-
-        return true;
+        return $this;
     }
 
-    /**
-     * Configures this compiler instance with any input parsers as defined by the user.
-     * @param array $data
-     * @param IInputParser $parser
-     * @return bool
-     */
-    private function _ConfigureInputs(array $data, IInputParser $parser): bool
+    public function Component(string $name): ?ComponentDefinition
     {
-        // These aren't required so move on if they aren't defined
-        if (!isset($data['inputs']))
-            return true;
-
-        $inputs = $data['inputs'];
-
-        // For each input parser type, map it to the input parser
-        foreach ($inputs as $name=>$parserClass)
-            $parser->Register($name, $parserClass);
-
-        return true;
+        return $this->components[$name] ?? null;
     }
 
-    /**
-     * Configures any components that are defined by the user to be used by this compiler instance.
-     * @param array $data
-     * @param IComponentService $componentService
-     * @return bool
-     */
-    private function _ConfigureComponents(array $data, IComponentService $componentService): bool
+    /** @return array<string, ComponentDefinition> */
+    public function Components(): array
     {
-        // These aren't required so move on if they aren't defined
-        if (!isset($data['components']))
-            return true;
+        return $this->components;
+    }
 
-        $components = $data['components'];
+    // endregion
 
-        if (!is_array($components))
-            return false;
+    public function AddPattern(string $name, IPattern $pattern): self
+    {
+        $this->patterns[$name] = $pattern;
+        return $this;
+    }
 
-        // For each input parser type, map it to the input parser
-        foreach ($components as $name=>$metadata)
-        {
-            if (!isset($metadata['class']))
-                return false;
+    public function Pattern(string $name): ?IPattern
+    {
+        return $this->patterns[$name] ?? null;
+    }
 
-            // Retrieve all the data associated with the component
-            $class = $metadata['class'];
-            $pattern = $metadata['pattern'] ?? false;
-            $embed = isset($metadata['embed']) && is_bool($metadata['embed']) && $metadata['embed'];
+    public function AddInput(string $delimiters, IInputFactory $factory, string $handlePattern = '/^[A-Za-z_][\w.\-]*$/'): self
+    {
+        $this->parser = $this->parser->WithInput($delimiters, $handlePattern);
+        $this->inputs[$delimiters] = $factory;
+        return $this;
+    }
 
-            // Then register that data to the service
-            if (!$componentService->RegisterComponentMetaData($name, $class, $pattern, $embed))
-                return false;
-        }
+    public function InputFactory(string $delimiters): ?IInputFactory
+    {
+        return $this->inputs[$delimiters] ?? null;
+    }
 
-        return true;
+    private static function Instantiate(string $class, string $interface): object
+    {
+        if (!class_exists($class) || !is_a($class, $interface, true))
+            throw new CompileException("'$class' must be an existing class implementing $interface.");
+        return new $class();
     }
 }

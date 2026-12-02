@@ -2,476 +2,335 @@
 
 namespace Acidtumbleweed\Phpxe\Parser;
 
-use Acidtumbleweed\Phpxe\Assembly\Attributes\DynamicElementAttribute;
-use Acidtumbleweed\Phpxe\Assembly\Attributes\ElementAttribute;
-use Acidtumbleweed\Phpxe\Assembly\Element\ElementClosure;
-use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
-use Acidtumbleweed\Phpxe\Assembly\Input\IInputDynamic;
-use Acidtumbleweed\Phpxe\Assembly\Input\IInputStatic;
-use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\GenericVariableInput;
-use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\StringVariable;
-use Acidtumbleweed\Phpxe\Parser\Input\IInputParser;
-use Acidtumbleweed\Phpxe\Parser\Elements\ParsedElement;
-use Acidtumbleweed\Phpxe\Compiler\Stats\CompileTaskStats;
-use Acidtumbleweed\Phpxe\Parser\Variable\VariableGuesser;
+use Acidtumbleweed\Phpxe\Parser\Node\Attribute;
+use Acidtumbleweed\Phpxe\Parser\Node\ElementClosure;
+use Acidtumbleweed\Phpxe\Parser\Node\ElementNode;
+use Acidtumbleweed\Phpxe\Parser\Node\INode;
+use Acidtumbleweed\Phpxe\Parser\Node\TextNode;
+use Acidtumbleweed\Phpxe\Parser\Value\InputValue;
+use Acidtumbleweed\Phpxe\Parser\Value\IValue;
+use Acidtumbleweed\Phpxe\Parser\Value\TextValue;
 
 /**
- * The primary implementation of the IParser interface
- * and defines the functionality for parsing text & html.
+ * Splits phpxe markup into a flat stream of text and element nodes.
+ *
+ * phpxe markup is HTML plus inputs: an input is a bracketed handle such as [Name], {field} or (title) (see
+ * {@see ParserOptions}). Inputs may be used as an element (<[Name]> outputs a variable), as an element or attribute
+ * name, or anywhere inside an attribute value ("/posts/[Id]"). The parser has no knowledge of instructions or
+ * components: it only reports what was authored and where.
  */
-final class Parser implements IParser
+final class Parser
 {
-    /**
-     * @var int Keeps track of the length of the input markup
-     */
-    private int $length;
+    private string $src = '';
+    private int $len = 0;
+    private int $pos = 0;
+    private string $name = '';
 
-    /**
-     * @var int Keeps track of the current read position of the parser
-     */
-    private int $head = -1;
+    /** @var int[] Offsets of every line start, for line/column lookups. */
+    private array $lines = [];
 
-    /**
-     * The primary constructor requiring valid html markup or text to
-     * be processed by the parser.
-     * @param string $source
-     * @param IInputParser $inputs
-     */
+    /** @var INode[] */
+    private array $nodes = [];
+    private int $textStart = 0;
+
     public function __construct(
-        private readonly string $source,
-        private readonly IInputParser $inputs
-    )
+        private readonly ParserOptions $options = new ParserOptions()
+    ) {}
+
+    public function Options(): ParserOptions
     {
-        $this->length = strlen($this->source);
+        return $this->options;
     }
 
     /**
-     * @inheritDoc
+     * @param string $source The markup to parse.
+     * @param string $name   A name for error messages (usually the file path).
+     * @return INode[]
+     * @throws ParseException
      */
-    public function Length(): int
+    public function Parse(string $source, string $name = ''): array
     {
-        return $this->length;
-    }
+        $this->src = $source;
+        $this->len = strlen($source);
+        $this->pos = 0;
+        $this->name = $name;
+        $this->nodes = [];
+        $this->textStart = 0;
+        $this->lines = [0];
+        for ($i = strpos($source, "\n"); $i !== false; $i = strpos($source, "\n", $i + 1))
+            $this->lines[] = $i + 1;
 
-    /**
-     * @inheritDoc
-     */
-    public function Head(): int
-    {
-        return $this->head;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function IsEnd(): bool
-    {
-        return $this->Head() >= $this->Length();
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function Current(): string|false
-    {
-        if ($this->IsEnd()) return false;
-        return $this->source[$this->Head()];
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function Peek(): string|false
-    {
-        $peek = 1+$this->Head();
-        if ($peek >= $this->Length()) return false;
-        return $this->source[$peek];
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function Next(): string|false
-    {
-        if ($this->IsEnd()) return false;
-        ++$this->head;
-        return $this->Current();
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function ToNext(string $pattern, bool $fromCurrent): int|false
-    {
-        if ($fromCurrent)
+        while (($lt = strpos($this->src, '<', $this->pos)) !== false)
         {
-            if (strstr($pattern, $this->Current())) return $this->Head();
-        }
-        do
-        {
-            $c = $this->Next();
-            if ($c === false) return false;
-            if (strstr($pattern, $c)) return $this->Head();
-        }
-        while(true);
-    }
+            $this->pos = $lt;
+            $next = $this->src[$lt + 1] ?? '';
 
-    /**
-     * @inheritDoc
-     */
-    public function ToNextWhitespace(bool $fromCurrent, ?string $escape = null): int|false
-    {
-        if ($fromCurrent)
-        {
-            if (ctype_space($this->Current())) return $this->Head();
-            if ($escape != null && strstr($escape, $this->Current())) return $this->Head();
-        }
-        do
-        {
-            $next = $this->Next();
-            if ($next === false) return false;
-            if (ctype_space($next)) return $this->Head();
-            if ($escape != null && strstr($escape, $next)) return $this->Head();
-        }
-        while(true);
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function ToNextNonWhitespace(bool $fromCurrent, ?string $escape = null): int|false
-    {
-        $useEscape = !empty($escape);
-
-        if ($fromCurrent)
-        {
-            if (!ctype_space($this->Current())) return $this->Head();
-            if ($escape != null && strstr($escape, $this->Current())) return $this->Head();
+            if (str_starts_with(substr($this->src, $lt, 4), '<!--'))
+                $this->SkipTo('-->', 'Unterminated comment');
+            elseif ($next === '!')
+                $this->SkipTo('>', 'Unterminated declaration');
+            elseif ($next === '?')
+                throw $this->Error('PHP tags are not supported in phpxe markup; put logic in a component class or the back end', $lt);
+            elseif ($next === '/' || ctype_alpha($next) || ($this->IsInputOpen($next) && $this->MatchInput($this->src, $lt + 1) !== null))
+                $this->ParseElement();
+            else
+                $this->pos = $lt + 1; // A literal '<', e.g. "a < b"
         }
 
-        do
-        {
-            $next = $this->Next();
-            if ($next === false) return false;
-            if (!ctype_space($next)) return $this->Head();
-            if ($useEscape && strstr($escape, $next)) return $this->Head();
-        }
-        while(true);
+        $this->FlushText($this->len);
+        return $this->nodes;
     }
 
     /**
-     * @inheritDoc
+     * Splits an attribute value into text and input segments, e.g. "btn [Theme]" -> [Text("btn "), Input([], Theme)].
+     *
+     * @return IValue[]
      */
-    public function ToNextNewLine(bool $fromCurrent, ?string $escape = null): int|false
+    public function ParseValue(string $value): array
     {
-        if ($fromCurrent)
+        $segments = [];
+        $text = '';
+        $length = strlen($value);
+
+        for ($i = 0; $i < $length; ++$i)
         {
-            if (!strstr($this->Current(), PHP_EOL)) return $this->Head();
-            if ($escape != null && strstr($escape, $this->Current())) return $this->Head();
+            $input = $this->IsInputOpen($value[$i]) ? $this->MatchInput($value, $i) : null;
+            if ($input === null)
+            {
+                $text .= $value[$i];
+                continue;
+            }
+
+            if ($text !== '')
+                $segments[] = new TextValue($text);
+            $text = '';
+            $segments[] = $input[0];
+            $i = $input[1];
         }
-        do
-        {
-            $next = $this->Next();
-            if ($next === false) return false;
-            if (!strstr($next, PHP_EOL)) return $this->Head();
-            if ($escape != null && strstr($escape, $next)) return $this->Head();
-        }
-        while(true);
+
+        if ($text !== '')
+            $segments[] = new TextValue($text);
+
+        return $segments;
     }
 
-    /**
-     * @inheritDoc
-     */
-    public function NextWord(bool $fromCurrent, string $escape = ''): string|false
+    // region Elements
+
+    private function ParseElement(): void
     {
-        $useEscape = !empty($escape);
+        $start = $this->pos;
+        $this->pos++; // '<'
 
-        $index = $this->ToNextNonWhitespace($fromCurrent, $escape);
-
-        if ($index === false) return false;
-
-        $string = $this->Current();
-
-        do
+        $closure = ElementClosure::Open;
+        if ($this->Peek() === '/')
         {
-            $next = $this->Next();
-            if ($next === false) return false;
-            if (ctype_space($next)) return $string;
-            if ($useEscape && strstr($escape, $next)) return $string;
-            $string .= $next;
+            $closure = ElementClosure::End;
+            $this->pos++;
         }
-        while(true);
-    }
 
-    /**
-     * @inheritDoc
-     */
-    public function TextUntil(bool $fromCurrent, string $escape): string|false
-    {
-        if ($fromCurrent)
-            $string = $this->Current();
-        else
-            $string = $this->Next();
-
-        if ($string === false) return false;
-        if (strstr($string, $escape)) return '';
-
-        do
+        $name = $this->ReadName(" \t\r\n/>");
+        if ($name === null)
         {
-            $next = $this->Next();
-            if ($next === false) return false;
-            if (strstr($next, $escape)) return $string;
-            $string .= $next;
-        }
-        while(true);
-    }
-
-    private static bool $parsingAttributeQuotes = false;
-
-    public static function ParsingAttributeQuotes(): bool
-    {
-        return Parser::$parsingAttributeQuotes;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function NextParsedElement(bool $fromCurrent, CompileTaskStats $stats): ParsedElement|false
-    {
-        $start = $this->ToNext('<', $fromCurrent);
-
-        if ($start === false) return false;
-
-        $end = $start;
-
-        // Keep track of the parsed type
-        $type = ElementClosure::Open;
-
-        // Check to see if this is an end element
-        $first = $this->ToNextNonWhitespace(false);
-
-        if ($first === false) return false;
-
-        if (strcmp($this->Current(), '/') == 0)
-            $type = ElementClosure::End;
-
-        // First read the name
-        $name = $this->NextWord($type != ElementClosure::End, "/>");
-
-        if ($name === false) return false;
-
-        $ignoreAttributes = false;
-
-        switch ($this->Current())
-        {
-            case '/':
-                $ignoreAttributes = true;
-                $elementEnd = $this->ToNext('>', false);
-                if ($elementEnd === false)
-                    return false;
-                $end = $this->Head();
-                $type = ElementClosure::Single;
-                break;
-
-            case '>':
-                $ignoreAttributes = true;
-                $end = $this->Head();
-                break;
+            // "</ " or "<[" that isn't a valid input: treat the '<' as text.
+            $this->pos = $start + 1;
+            return;
         }
 
         $attributes = [];
-        $attributesDynamic = [];
-        $firstAttribute = false;
-
-        // Then read in any tags and their values
-        if (!$ignoreAttributes)
+        while (true)
         {
-            do
+            $this->SkipWhitespace();
+            $c = $this->Peek();
+
+            if ($c === '')
+                throw $this->Error("Unterminated tag <{$name->Raw()}>", $start);
+
+            if ($c === '>')
             {
-                if (!$firstAttribute)
+                $this->pos++;
+                break;
+            }
+
+            if ($c === '/')
+            {
+                $this->pos++;
+                if ($this->Peek() === '>')
                 {
-                    $firstAttribute = true;
-
-                    $attribute = $this->NextWord(false, "=/>");
-
-                    if (strcmp('/', trim($attribute)) == 0)
-                    {
-                        $type = ElementClosure::Single;
-                        if ($this->ToNext('>', true) === false)
-                            return false;
-                        $end = $this->Head();
-                        break;
-                    }
-                }
-                else
-                {
-                    if ($this->Next() === false)
-                        return false;
-
-                    switch ($this->Current())
-                    {
-                        case '/':
-                            if ($this->ToNext('>', false) === false)
-                                return false;
-                            $end = $this->Head();
-                            break 2;
-
-                        case '>':
-                            $end = $this->Head();
-                            break 2;
-                    }
-
-                    $this->ToNextNonWhitespace(true, "=/>");
-
-                    $attribute = $this->NextWord(true, "=/>");
-                }
-
-                if ($attribute === false)
+                    $this->pos++;
+                    if ($closure === ElementClosure::Open)
+                        $closure = ElementClosure::SelfClosing;
                     break;
-
-                switch ($this->Current())
-                {
-                    // This attribute has a value
-                    case '=':
-                        {
-                            // First, find the beginning of the value
-                            $valStart = $this->ToNext('"', false);
-
-                            if ($valStart === false)
-                                return false;
-
-                            Parser::$parsingAttributeQuotes = true;
-
-                            // Then read in the content
-                            $valContent = $this->TextUntil(false, '"');
-
-                            if ($valContent === false)
-                                return false;
-
-                            // Store the value for the attribute
-                            if (!$this->_AddAttribute($attributes, $attributesDynamic, $attribute, $valContent, $stats))
-                                return false;
-
-                            Parser::$parsingAttributeQuotes = false;
-                        }
-                        break;
-
-                    // This attribute has no value and has ended the tag as singular
-                    case '/':
-                        {
-                            $type = ElementClosure::Single;
-                            $elementEnd = $this->ToNext('>', false);
-                            if ($elementEnd === false)
-                                return false;
-                            if (!$this->_AddAttribute($attributes, $attributesDynamic, $attribute, true, $stats))
-                                return false;
-                            $end = $this->Head();
-                        }
-                        break 2;
-
-                    // We reached the end of the tag
-                    case '>':
-                        if (!$this->_AddAttribute($attributes, $attributesDynamic, $attribute, true, $stats))
-                            return false;
-                        $end = $this->Head();
-                        break 2;
-
-                    // We found whitespace, so just register the attribute as existing
-                    default:
-                        $attributes[$attribute] = true;
-                        break;
                 }
+                continue;
             }
-            while(true);
+
+            if ($closure === ElementClosure::End)
+                throw $this->Error("End tag </{$name->Raw()}> can not have attributes", $start);
+
+            $attributes[] = $this->ParseAttribute($start);
         }
 
-        $nameInput = $this->GetInputFromString($name);
+        $this->FlushText($start);
+        $element = new ElementNode($name, $closure, $attributes, $this->PositionAt($start), substr($this->src, $start, $this->pos - $start));
+        $this->nodes[] = $element;
+        $this->textStart = $this->pos;
 
-        if (!($nameInput instanceof IInput))
-            return false;
-
-        if ($nameInput instanceof IInputStatic)
-            $stats->AddStaticInput();
-        else
-            $stats->AddDynamicInput();
-
-        return new ParsedElement($nameInput, $type, $attributes, $attributesDynamic, $start, $end);
+        if ($closure === ElementClosure::Open && $element->HasStaticName() && in_array(strtolower($element->Name()), $this->options->rawText, true))
+            $this->SkipRawText(strtolower($element->Name()));
     }
 
-    /**
-     * @inheritDoc
-     */
-    public function GetInputFromString(string $source): IInput|false
+    private function ParseAttribute(int $tagStart): Attribute
     {
-        // It's very possible this isn't an input we need to parse but check to see if it is
-        $potential = $this->inputs->Parse($source);
+        $name = $this->ReadName(" \t\r\n=/>");
+        if ($name === null)
+            throw $this->Error('Invalid attribute name', $this->pos);
 
-        // If it's not, return the source as static text and assume that's what it was meant for
-        // otherwise the included markup should indicate a bug with the input pattern not being defined
-        if ($potential === false)
-            return new GenericVariableInput(VariableGuesser::Create($source));
+        $this->SkipWhitespace();
+        if ($this->Peek() !== '=')
+            return new Attribute($name, null);
 
-        return $potential;
-    }
+        $this->pos++;
+        $this->SkipWhitespace();
+        $quote = $this->Peek();
 
-    /**
-     * Private utility function that assists with addition of attributes for elements.
-     * Element attributes may be represented by an input.
-     * @param array $arrStatic
-     * @param array $arrDynamic
-     * @param string $name
-     * @param string|true $value
-     * @param CompileTaskStats $stats
-     * @return bool
-     */
-    private function _AddAttribute(array& $arrStatic, array& $arrDynamic, string $name, string|bool $value, CompileTaskStats $stats): bool
-    {
-        $nameInput = $this->GetInputFromString($name);
-
-        if ($nameInput instanceof IInputStatic)
-            $stats->AddStaticInput();
-        else
-            $stats->AddDynamicInput();
-
-        if ($nameInput === false)
-            return false;
-        elseif ($value === true)
-            $valueInput = true;
+        if ($quote === '"' || $quote === "'")
+        {
+            $end = strpos($this->src, $quote, $this->pos + 1);
+            if ($end === false)
+                throw $this->Error("Unterminated attribute value for '{$name->Raw()}'", $this->pos);
+            $raw = substr($this->src, $this->pos + 1, $end - $this->pos - 1);
+            $this->pos = $end + 1;
+        }
         else
         {
-            // The value can be an array, need to break it out
-            $valueTokens = preg_split('/\s+/', $value, -1, PREG_SPLIT_NO_EMPTY);
+            $quote = '';
+            $from = $this->pos;
+            $this->pos += strcspn($this->src, " \t\r\n>", $this->pos);
+            $raw = substr($this->src, $from, $this->pos - $from);
+            if ($raw === '')
+                throw $this->Error("Missing value for attribute '{$name->Raw()}'", $tagStart);
+        }
 
-            if ($valueTokens === false)
-                return false;
+        return new Attribute($name, $this->ParseValue($raw), $quote);
+    }
 
-            $valueInput = [];
-
-            // Foreach token, parse it into an input, this is how phpxe allows you to string
-            // multiple inputs in an attribute value
-            foreach ($valueTokens as $token)
+    /**
+     * Reads an element or attribute name: either an input ([Name], (*), ...) or text up to one of $stop.
+     */
+    private function ReadName(string $stop): ?IValue
+    {
+        if ($this->IsInputOpen($this->Peek()))
+        {
+            $input = $this->MatchInput($this->src, $this->pos);
+            if ($input !== null)
             {
-                $tokenInput = $this->GetInputFromString($token);
-
-                if ($tokenInput instanceof IInputStatic)
-                    $stats->AddStaticInput();
-                else
-                    $stats->AddDynamicInput();
-
-                $valueInput []= $tokenInput;
+                $this->pos = $input[1] + 1;
+                return $input[0];
             }
         }
 
-        // If static, we will never need to process the element input
-        if ($nameInput instanceof IInputStatic)
-            $arrStatic[$name] = new ElementAttribute($valueInput);
-        // Otherwise, we will need to fetch the name/value inputs at request-time
-        elseif ($nameInput instanceof IInputDynamic)
-            $arrDynamic []= new DynamicElementAttribute($nameInput, new ElementAttribute($valueInput));
-        // No idea what this could be, all inputs need to be either Static or Dynamic
-        else
-            return false;
+        $length = strcspn($this->src, $stop, $this->pos);
+        if ($length === 0)
+            return null;
 
-        return true;
+        $name = substr($this->src, $this->pos, $length);
+        $this->pos += $length;
+        return new TextValue($name);
     }
+
+    private function SkipRawText(string $element): void
+    {
+        $close = stripos($this->src, "</$element", $this->pos);
+        $this->pos = $close === false ? $this->len : $close;
+        // The raw content stays pending text and is flushed before the end tag.
+    }
+
+    // endregion
+
+    // region Inputs
+
+    private function IsInputOpen(string $c): bool
+    {
+        if ($c === '')
+            return false;
+        foreach ($this->options->inputs as $delimiters => $_)
+            if ($delimiters[0] === $c)
+                return true;
+        return false;
+    }
+
+    /**
+     * Matches an input starting at $at in $subject.
+     * @return array{0: InputValue, 1: int}|null The input and the offset of its closing delimiter.
+     */
+    private function MatchInput(string $subject, int $at): ?array
+    {
+        foreach ($this->options->inputs as $delimiters => $pattern)
+        {
+            if ($subject[$at] !== $delimiters[0])
+                continue;
+
+            $close = strpos($subject, $delimiters[1], $at + 1);
+            if ($close === false)
+                continue;
+
+            $handle = substr($subject, $at + 1, $close - $at - 1);
+            if ($handle !== '' && preg_match($pattern, $handle))
+                return [new InputValue($delimiters, trim($handle)), $close];
+        }
+        return null;
+    }
+
+    // endregion
+
+    // region Reading
+
+    private function Peek(): string
+    {
+        return $this->src[$this->pos] ?? '';
+    }
+
+    private function SkipWhitespace(): void
+    {
+        $this->pos += strspn($this->src, " \t\r\n", $this->pos);
+    }
+
+    private function SkipTo(string $terminator, string $error): void
+    {
+        $end = strpos($this->src, $terminator, $this->pos + 1);
+        if ($end === false)
+            throw $this->Error($error, $this->pos);
+        $this->pos = $end + strlen($terminator);
+    }
+
+    private function FlushText(int $until): void
+    {
+        if ($until > $this->textStart)
+            $this->nodes[] = new TextNode(substr($this->src, $this->textStart, $until - $this->textStart), $this->PositionAt($this->textStart));
+        $this->textStart = max($this->textStart, $until);
+    }
+
+    private function PositionAt(int $offset): Position
+    {
+        // Binary search for the last line start <= $offset.
+        $lo = 0;
+        $hi = count($this->lines) - 1;
+        while ($lo < $hi)
+        {
+            $mid = ($lo + $hi + 1) >> 1;
+            if ($this->lines[$mid] <= $offset)
+                $lo = $mid;
+            else
+                $hi = $mid - 1;
+        }
+        return new Position($offset, $lo + 1, $offset - $this->lines[$lo] + 1);
+    }
+
+    private function Error(string $message, int $offset): ParseException
+    {
+        $position = $this->PositionAt($offset);
+        return new ParseException($message, $position->line, $position->column, $this->name);
+    }
+
+    // endregion
 }

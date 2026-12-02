@@ -2,184 +2,54 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly\Instruction\Instructions;
 
-use Acidtumbleweed\Phpxe\Assembly\Assembly;
-use Acidtumbleweed\Phpxe\Assembly\Attributes\DynamicElementAttribute;
-use Acidtumbleweed\Phpxe\Assembly\Attributes\ElementAttribute;
-use Acidtumbleweed\Phpxe\Assembly\Component\IComponent;
 use Acidtumbleweed\Phpxe\Assembly\Component\IComponentAttributes;
-use Acidtumbleweed\Phpxe\Assembly\IAssemblyContext;
+use Acidtumbleweed\Phpxe\Assembly\Context;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
-use Acidtumbleweed\Phpxe\Assembly\Input\IInputDynamic;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\InstructionArray;
-use Acidtumbleweed\Phpxe\Assembly\Instruction\InstructionResult;
-use Acidtumbleweed\Phpxe\Assembly\Stack\ProcessStacks;
-use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\ArrayVariable;
-use Exception;
+use Acidtumbleweed\Phpxe\Assembly\RestoresState;
+use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
 
 /**
- * A ComponentInstruction uses an index mapping to the component registry so that
- * we can optimize component usage and use individual assemblies for each one.
+ * An invocation of a component, e.g. <card title="[PostTitle]">...</card>. Its children are the markup between the
+ * tags, rendered by <children /> in the component's template.
  */
 final class ComponentInstruction extends InstructionArray implements IComponentAttributes
 {
-    /**
-     * @var IInput[]|null
-     */
-    private ?array $attributes = null;
+    use RestoresState;
 
     /**
-     * The primary constructor for the ComponentInstruction object, requiring its index
-     * into the component registry.
-     * @param int $component The index into the component registry representing this instruction's instance.
-     * @param ElementAttribute[] $elementAttributes An associative array where each attribute is mapped by its name.
-     * @throws Exception
+     * @param int                   $component  Index into the owning assembly's component registry.
+     * @param array<string, IInput> $attributes
      */
     public function __construct(
-        private readonly int $component,
-        mixed $elementAttributes = null
-    )
+        private int $component,
+        private array $attributes = []
+    ) {}
+
+    public function ComponentIndex(): int { return $this->component; }
+
+    public function Process(Context $ctx): void
     {
-        if (!empty($elementAttributes))
-        {
-            $this->attributes = [];
-            if (!$this->_CreateAttributeInputs($elementAttributes))
-                throw new Exception('');
-        }
+        $ctx->RunComponent($this);
     }
 
-    /**
-     * Static constructor for serialization.
-     * @param array $arr
-     * @return object
-     * @throws Exception
-     */
-    public static function __set_state(array $arr)
+    public function AttributeNames(): array
     {
-        $inst = new ComponentInstruction(
-            $arr['component'],
-        );
-        $inst->attributes = $arr['attributes'];
-        $inst->__set_state_parent($arr);
-        return $inst;
+        return array_map('strval', array_keys($this->attributes));
     }
 
-    /**
-     * Pushes any required entries onto the stack before processing the children of this element.
-     * @param IAssemblyContext $asm
-     * @return bool
-     */
-    private function _PushStacks(IAssemblyContext $asm): bool
-    {
-        return $this->PushArrayStack($asm)
-            && $asm->Stack()->Push(ProcessStacks::ComponentAttributes->value, 0, $this);
-    }
-
-    /**
-     * Pops any entries from the stack that have been pushed by this element.
-     * @param IAssemblyContext $asm
-     * @return bool
-     */
-    private function _PopStacks(IAssemblyContext $asm): bool
-    {
-        return $this->PopArrayStack($asm)
-            && $asm->Stack()->Pop(ProcessStacks::ComponentAttributes->value);
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function Process(IAssemblyContext $asm): InstructionResult
-    {
-        // Grab the component from our global instance list
-        // and then process its assembly using the data stored here.
-        // Its children will be processed once a <children level="1" /> tag is processed.
-        $component = $asm->Components()->GetComponentAtIndex($this->component);
-
-        if ($component instanceof IComponent)
-        {
-            if (!$this->_PushStacks($asm))
-                return InstructionResult::Fail;
-
-            if (!$component->Process($this, $this))
-            {
-                $this->_PopStacks($asm);
-
-                return InstructionResult::Fail;
-            }
-
-            $componentAsm = $asm->Components()->GetAssemblyAtIndex($this->component);
-
-            if ($componentAsm instanceof Assembly)
-            {
-                $return = $componentAsm->ExecuteLinkedAssembly($asm);
-            }
-            elseif ($componentAsm instanceof ArrayVariable)
-            {
-                $return = $asm->ExecuteLinkedInstructions($componentAsm->GetValue());
-            }
-            else
-            {
-                $this->_PopStacks($asm);
-
-                return InstructionResult::Fail;
-            }
-
-            if (!$this->_PopStacks($asm))
-                return InstructionResult::Fail;
-        }
-        else
-        {
-            $return = InstructionResult::Fail;
-        }
-
-        return $return;
-    }
-
-    /**
-     * @inheritDoc
-     */
     public function HasAttribute(string $name): bool
     {
-        return !empty($this->attributes) && array_key_exists($name, $this->attributes);
+        return isset($this->attributes[$name]);
     }
 
-    /**
-     * @inheritDoc
-     */
-    public function GetAttribute(string $name): IInput
+    public function GetAttribute(Context $ctx, string $name): ?IVariable
     {
-        return $this->attributes[$name];
-    }
+        $input = $this->attributes[$name] ?? null;
+        if ($input === null)
+            return null;
 
-    /**
-     * @param ElementAttribute[] $elementAttributes
-     * @return bool
-     */
-    private function _CreateAttributeInputs(array $elementAttributes): bool
-    {
-        foreach ($elementAttributes as $name=>$elementAttribute)
-        {
-            $sequentialInput = $elementAttribute->GenerateInputSequential();
-
-            if ($sequentialInput === true)
-                continue;
-
-            if ($sequentialInput === false)
-                return false;
-
-            $this->attributes[$name] = $sequentialInput;
-        }
-
-        return true;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function AttributeKeys(): array|false
-    {
-        if (empty($this->attributes))
-            return false;
-        return array_keys($this->attributes);
+        // Attribute values belong to the caller: resolve them outside of this component's own scope.
+        return $ctx->ResolveInCallerScope($this, $input);
     }
 }

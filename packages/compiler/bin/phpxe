@@ -1,0 +1,65 @@
+#!/usr/bin/env php
+<?php
+
+/*
+ * phpxe build tool.
+ *
+ *   phpxe build <pages-dir> <out-dir> [--config=phpxe.json] [--format=pxe|php] [--bootstrap=file.php]
+ *
+ * Compiles every *.html page under <pages-dir> into <out-dir>. Deploy <out-dir> together with the
+ * acidtumbleweed/phpxe-assembly package (and your runtime component classes); the compiler stays on your machine.
+ */
+
+use Acidtumbleweed\Phpxe\Compiler\Compiler;
+use Acidtumbleweed\Phpxe\Compiler\CompilerConfiguration;
+use Acidtumbleweed\Phpxe\Compiler\Export\PhpExporter;
+use Acidtumbleweed\Phpxe\Compiler\Export\SerializedExporter;
+
+foreach ([$GLOBALS['_composer_autoload_path'] ?? null, __DIR__ . '/../vendor/autoload.php', __DIR__ . '/../../../autoload.php', __DIR__ . '/../../../vendor/autoload.php'] as $autoload)
+{
+    if ($autoload !== null && is_file($autoload))
+    {
+        require $autoload;
+        break;
+    }
+}
+
+$args = array_slice($argv, 1);
+$options = [];
+$positional = [];
+foreach ($args as $arg)
+{
+    if (preg_match('/^--([a-z]+)=(.*)$/', $arg, $m))
+        $options[$m[1]] = $m[2];
+    else
+        $positional[] = $arg;
+}
+
+if (($positional[0] ?? '') !== 'build' || count($positional) !== 3)
+{
+    fwrite(STDERR, "Usage: phpxe build <pages-dir> <out-dir> [--config=phpxe.json] [--format=pxe|php] [--bootstrap=file.php]\n");
+    exit(2);
+}
+
+try
+{
+    if (isset($options['bootstrap']))
+        require $options['bootstrap'];
+
+    $configFile = $options['config'] ?? (is_file('phpxe.json') ? 'phpxe.json' : null);
+    $config = $configFile !== null ? CompilerConfiguration::FromFile($configFile) : new CompilerConfiguration();
+    $exporter = ($options['format'] ?? 'pxe') === 'php' ? new PhpExporter() : new SerializedExporter();
+
+    $start = microtime(true);
+    $built = (new Compiler($config))->Build($positional[1], $positional[2], $exporter);
+    $ms = round((microtime(true) - $start) * 1000);
+
+    foreach ($built as $name)
+        echo "  $name\n";
+    echo 'Built ' . count($built) . " assemblies in {$ms}ms -> {$positional[2]}\n";
+}
+catch (Throwable $e)
+{
+    fwrite(STDERR, 'phpxe: ' . $e->getMessage() . "\n");
+    exit(1);
+}

@@ -2,140 +2,39 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly\Instruction\Instructions;
 
-use Acidtumbleweed\Phpxe\Assembly\IAssemblyContext;
+use Acidtumbleweed\Phpxe\Assembly\Context;
+use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
-use Acidtumbleweed\Phpxe\Assembly\Input\InputFetcher;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\InstructionArray;
-use Acidtumbleweed\Phpxe\Assembly\Instruction\InstructionResult;
-use Acidtumbleweed\Phpxe\Assembly\Stack\ProcessStacks;
-use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
-use Acidtumbleweed\Phpxe\Assembly\Variable\IVariableGroup;
-use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\StringVariable;
-use Exception;
+use Acidtumbleweed\Phpxe\Assembly\RestoresState;
 
 /**
- * The variable group instruction pushes the specified group onto the stack
- * so that variable instructions can reference the new group instead.
+ * <vars path="user/address"> - makes a variable group the innermost scope for its children. Variables that the group
+ * doesn't define still resolve from the outer scopes.
  */
 final class VariableGroupInstruction extends InstructionArray
 {
+    use RestoresState;
+
     public function __construct(
-        private readonly IInput $path
+        private IInput $path
     ) {}
 
-    /**
-     * Static constructor for serialization.
-     * @param array $arr
-     * @return object
-     */
-    public static function __set_state(array $arr)
+    public function Process(Context $ctx): void
     {
-        $inst = new VariableGroupInstruction($arr['path']);
-        $inst->__set_state_parent($arr);
-        return $inst;
-    }
+        $path = (string)$this->path->Resolve($ctx);
+        $group = $ctx->Variables();
+        foreach (explode('/', trim($path, '/')) as $token)
+            $group = $group->GetGroup($token) ?? throw new AssemblyException("Variable group '$path' does not exist.");
 
-    /**
-     * Pushes any required entries onto the stack before processing the children of this element.
-     * @param IAssemblyContext $asm
-     * @param IVariableGroup $group
-     * @return bool
-     */
-    private function _PushStacks(IAssemblyContext $asm, IVariableGroup $group): bool
-    {
-        return $this->PushArrayStack($asm)
-            && $asm->Stack()->Push(ProcessStacks::VariableGroup->value, 0, $group);
-    }
-
-    /**
-     * Pops any entries from the stack that have been pushed by this element.
-     * @param IAssemblyContext $asm
-     * @return bool
-     */
-    private function _PopStacks(IAssemblyContext $asm): bool
-    {
-        return $this->PopArrayStack($asm)
-            && $asm->Stack()->Pop(ProcessStacks::VariableGroup->value);
-    }
-
-    /**
-     * @inheritDoc
-     * @throws Exception
-     */
-    public function Process(IAssemblyContext $asm): InstructionResult
-    {
-        $group = $this->_RetrieveVariableGroup($asm);
-
-        if ($group === false)
-            return InstructionResult::Fail;
-
-        // Once we have our selected group, push it onto the stack.
-        // Whenever the variable group is requested, it will pull the last one on the stack or
-        // the assembly will provide the root by default.
-        if (!$this->_PushStacks($asm, $group))
-            return InstructionResult::Fail;
-
-        // Process our children with the group on the stack
-        $result = $this->ProcessChildren($asm);
-
-        if (!$this->_PopStacks($asm))
-            return InstructionResult::Fail;
-
-        // echo '<pre>'; print_r($this->instructions); echo '</pre>';
-
-        return $result;
-    }
-
-    /**
-     * @throws Exception
-     */
-    private function _RetrieveVariableGroup(IAssemblyContext $asm): IVariableGroup|false
-    {
-        $path = InputFetcher::Fetch($asm, $this->path);
-
-        if ($path instanceof IVariable)
-            $path = ($path instanceof StringVariable) ? $path->GetValue() : strval($path->GetValue());
-        else
-            return false;
-
-        if (!str_contains($path, '/'))
-            $tokens = [$path];
-        else
-            $tokens = explode('/', $path);
-
-        $count = is_array($tokens) ? count($tokens) : 0;
-
-        // First grab the variable group on the stack
-        $entry = $asm->Stack()->Peek(ProcessStacks::VariableGroup->value);
-
-        // If there is no group on the stack, grab the root
-        if ($entry === false)
+        $ctx->PushScope($group);
+        try
         {
-            // Need to path to something other than the root if nothing else is on the stack!
-            if ($count == 0)
-                return false;
-
-            $vars = $asm->Variables();
+            $ctx->ExecuteInstructions($this->children);
         }
-        else
+        finally
         {
-            $vars = $entry->value;
-
-            if (!($vars instanceof IVariableGroup))
-                return false;
+            $ctx->PopScope();
         }
-
-        $selected = $vars;
-
-        for ($i=0; $i<$count; ++$i)
-        {
-            $selected = $selected->GetGroup($tokens[$i]);
-
-            // We detected an invalid link in the token path for this group instruction
-            if ($selected === false)
-                return false;
-        }
-
-        return $selected;
     }
 }

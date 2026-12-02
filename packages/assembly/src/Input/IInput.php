@@ -2,14 +2,17 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly\Input;
 
+use Acidtumbleweed\Phpxe\Assembly\Context;
+use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
+
 /**
- * An input represents various methods to get a string that represent an object.
- * Examples:
- * text - This is just plain text
- * :name - Accesses the current table on the stack and pulls the value from the specified column
- * [variable] - Retrieves the value of a variable
+ * A value that is resolved at request time (or a constant, see StaticInput).
  */
 interface IInput
 {
-    /*  Used strictly for enforcing types  */
+    /**
+     * @param bool $strict When true, inputs that reference data which doesn't exist (an undefined variable, a missing
+     *                     collection field) throw. When false they resolve to null, e.g. for <if cond="...">.
+     */
+    function Resolve(Context $ctx, bool $strict = true): ?IVariable;
 }

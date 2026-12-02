@@ -6,27 +6,20 @@ use Acidtumbleweed\Phpxe\Assembly\Assembly;
 use Acidtumbleweed\Phpxe\Assembly\Pipeline\IAssemblyImporter;
 
 /**
- * Includes a raw PHP file as data representing an Assembly.
+ * Reads assemblies exported as plain PHP (*.php). With opcache enabled the file is compiled once and kept in shared
+ * memory, so loading skips disk reads, decompression and unserialize().
  */
 final class PhpImporter implements IAssemblyImporter
 {
-    /**
-     * @inheritDoc
-     */
-    public function ImportAssembly(string $filePath): Assembly|false
-    {
-        $filePath .= '.php';
+    public const EXTENSION = '.php';
 
-        if (!file_exists($filePath))
+    public function ImportAssembly(string $path): Assembly|false
+    {
+        $file = $path . self::EXTENSION;
+        if (!is_file($file))
             return false;
 
-        $data = include $filePath;
-
-        if ($data instanceof Assembly)
-            return $data;
-
-        unset($data);
-
-        return false;
+        $assembly = include $file;
+        return $assembly instanceof Assembly ? $assembly : false;
     }
 }

@@ -3,215 +3,57 @@
 namespace Acidtumbleweed\Phpxe\Assembly\Component;
 
 use Acidtumbleweed\Phpxe\Assembly\Assembly;
-use Acidtumbleweed\Phpxe\Assembly\IAssemblyContext;
-use Acidtumbleweed\Phpxe\Assembly\Pipeline\IAssemblyImporter;
-use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\ArrayVariable;
-use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\GenericArrayVariable;
-use ReflectionClass;
-use ReflectionException;
+use Acidtumbleweed\Phpxe\Assembly\AssemblyLoader;
+use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
+use Acidtumbleweed\Phpxe\Assembly\RestoresState;
 
 /**
- * The ComponentRegistry defines all the required components for a given assembly.
- * Some components are embedded at compile time while others are loaded from the disk or
- * cache at request time.
+ * The components an assembly references, addressed by index. Each assembly (including every component template)
+ * has its own registry, so indices are only meaningful within the assembly that owns them.
  */
-final class ComponentRegistry implements IComponentRegistry
+final class ComponentRegistry
 {
-    /**
-     * @var ComponentMetaData[]
-     */
+    use RestoresState;
+
+    /** @var ComponentMetaData[] */
     private array $metadata = [];
 
-    /**
-     * @var IComponent[]
-     */
-    private array $components = [];
-
-    /**
-     * @var array
-     */
+    /** @var array<int, Assembly|null> Embedded template assemblies; null = load "com/<name>" at runtime. */
     private array $assemblies = [];
 
-    /**
-     * A runtime variable that determines if this registry has been primed or not.
-     * @var bool
-     */
-    private bool $primed = false;
-
-    /**
-     * Keeps track of where components are exported at the time this assembly was built. It will not work if they move.
-     * @param string $root
-     */
-    public function __construct(
-        private readonly string $root
-    ) { }
-
-    /**
-     * Static constructor for serialization.
-     * @param array $arr
-     * @return object
-     */
-    public static function __set_state(array $arr): object
-    {
-        $registry = new ComponentRegistry($arr['root']);
-        $registry->metadata = $arr['metadata'];
-        $registry->components = $arr['components'];
-        $registry->assemblies = $arr['assemblies'];
-        return $registry;
-    }
-
-    /**
-     * @inheritDoc
-     */
     public function Count(): int
     {
         return count($this->metadata);
     }
 
-    /**
-     * @inheritDoc
-     */
-    function ExportRoot(): string
+    public function Add(ComponentMetaData $metadata, ?Assembly $embedded = null): int
     {
-        return $this->root;
+        $this->metadata[] = $metadata;
+        $this->assemblies[] = $embedded;
+        return count($this->metadata) - 1;
     }
 
-    /**
-     * Checks to see if the index falls within a valid range.
-     * @param int $index
-     * @return bool
-     */
-    public function IsIndexValid(int $index): bool
+    public function Embed(int $index, Assembly $assembly): void
     {
-        $count = $this->Count();
-        if ($count < 1) return false;
-        return $index > -1 && $index < $count;
+        $this->MetaData($index);
+        $this->assemblies[$index] = $assembly;
     }
 
-    /**
-     * @inheritDoc
-     */
-    public function GetComponentMetaDataAtIndex(int $index): ComponentMetaData|false
+    public function MetaData(int $index): ComponentMetaData
     {
-        return $this->IsIndexValid($index) ? $this->metadata[$index] : false;
+        return $this->metadata[$index] ?? throw new AssemblyException("No component registered at index $index.");
     }
 
-    /**
-     * @inheritDoc
-     */
-    public function GetComponentAtIndex(int $index): IComponent|false
+    public function ResolveAssembly(int $index, ?AssemblyLoader $loader): Assembly
     {
-        return $this->IsIndexValid($index) ? $this->components[$index] : false;
-    }
+        $embedded = $this->assemblies[$index] ?? null;
+        if ($embedded !== null)
+            return $embedded;
 
-    /**
-     * @inheritDoc
-     */
-    public function GetAssemblyAtIndex(int $index): Assembly|ArrayVariable|false
-    {
-        return $this->IsIndexValid($index) ? $this->assemblies[$index] : false;
-    }
+        $name = $this->MetaData($index)->Name();
+        if ($loader === null)
+            throw new AssemblyException("Component '$name' is not embedded and no AssemblyLoader was provided to load it.");
 
-    /**
-     * @inheritDoc
-     */
-    public function EmbedAssemblyAtIndex(int $index, Assembly $asm): bool
-    {
-        if (!$this->IsIndexValid($index))
-            return false;
-
-        $this->assemblies[$index] = new GenericArrayVariable($asm->Instructions());
-        return true;
-    }
-
-    /**
-     * @inheritDoc
-     * @throws ReflectionException
-     */
-    public function Prime(IAssemblyContext $asm): bool
-    {
-        if ($this->primed)
-            return true;
-
-        for ($i=0; $i<$this->Count(); ++$i)
-        {
-            $this->_PrimeComponentAtIndex($i, $asm->Importer(), $this->root);
-        }
-
-        $this->primed = true;
-
-        return true;
-    }
-
-    /**
-     * Imports an assembly for a component internally or fails. It will attempt to use a cache if enabled.
-     * @param IAssemblyImporter $importer
-     * @param int $index
-     * @param string $componentRoot
-     * @param ComponentMetaData $meta
-     * @return bool
-     */
-    private function _ImportComponentAssembly(IAssemblyImporter $importer, int $index, string $componentRoot, ComponentMetaData $meta): bool
-    {
-        // TODO: Attempt to load from the cache
-        $potential = $importer->ImportAssembly($componentRoot . $meta->GetName());
-        if ($potential === false)
-            return false;
-        $this->assemblies[$index] = $potential;
-        return true;
-    }
-
-    /**
-     * @inheritDoc
-     */
-    public function PushComponentMetaData(ComponentMetaData $metadata): int
-    {
-        $index = $this->Count();
-        $this->metadata []= $metadata;
-        return $index;
-    }
-
-    /**
-     * Registers a component for an assembly in the process of being compiled.
-     * @param int $index
-     * @return bool
-     * @throws ReflectionException
-     */
-    public function RegisterComponentAtIndex(int $index): bool
-    {
-        $class = $this->metadata[$index]->GetClass();
-        $refClass = new ReflectionClass($class);
-        if (!$refClass->implementsInterface(IComponent::class))
-            return false;
-        $this->components[$index] = $refClass->newInstance();
-        $this->assemblies[$index] = null;
-        return true;
-    }
-
-    /**
-     * @throws ReflectionException
-     */
-    private function _PrimeComponentAtIndex(int $index, IAssemblyImporter $importer, string $comRoot): bool
-    {
-        // Typically, these component instanced should have already been covered however we won't require it
-        // in the event that we want a more lightweight file that omits these, being that they
-        // could just be created at request time.
-        if (!isset($this->components[$index]))
-        {
-            $class = $this->metadata[$index]->GetClass();
-            $refClass = new ReflectionClass($class);
-            if (!$refClass->implementsInterface(IComponent::class))
-                return false;
-            $this->components[$index] = $refClass->newInstance();
-        }
-
-        // Any assemblies that aren't embedded will need to be loaded manually or from the cache.
-        if (!isset($this->assemblies[$index]))
-        {
-            if (!$this->_ImportComponentAssembly($importer, $index, $comRoot, $this->metadata[$index]))
-                return false;
-        }
-
-        return true;
+        return $loader->Load('com/' . $name);
     }
 }

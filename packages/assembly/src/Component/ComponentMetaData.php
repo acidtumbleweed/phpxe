@@ -2,75 +2,25 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly\Component;
 
+use Acidtumbleweed\Phpxe\Assembly\RestoresState;
+
 /**
- * Represents the data that defines a component and how it should behave when used by a phpxe instance.
+ * What the runtime needs to know about a component: its name, the runtime class to process it (null for
+ * template-only components) and whether its template assembly is embedded or loaded from "com/<name>".
  */
 final class ComponentMetaData
 {
+    use RestoresState;
+
     public function __construct(
-        private readonly string $name,
-        private readonly string $class,
-        private readonly string|false $pattern = false,
-        private readonly bool $embedded = false
+        private string $name,
+        private ?string $runtimeClass = null,
+        private bool $embedded = false
     ) {}
 
-    /**
-     * Static constructor for serialization.
-     * @param array $arr
-     * @return object
-     */
-    public static function __set_state(array $arr)
-    {
-        return new ComponentMetaData(
-            $arr['name'],
-            $arr['class'],
-            $arr['pattern'],
-            $arr['embedded'],
-        );
-    }
+    public function Name(): string { return $this->name; }
 
-    /**
-     * Returns the unique name that is used to identify a component in markup.
-     * @return string
-     */
-    public function GetName(): string
-    {
-        return $this->name;
-    }
+    public function RuntimeClass(): ?string { return $this->runtimeClass; }
 
-    /**
-     * Returns the IComponent class used to represent this component, invoked at request time.
-     * @return string
-     */
-    public function GetClass(): string
-    {
-        return $this->class;
-    }
-
-    /**
-     * Checks to see if a pattern is supported by this component.
-     * @return bool
-     */
-    public function HasPattern(): bool
-    {
-        return $this->pattern !== false;
-    }
-
-    /**
-     * Returns the pattern used by this component.
-     * @return string|false
-     */
-    public function GetPattern(): string|false
-    {
-        return $this->pattern;
-    }
-
-    /**
-     * Checks if this component should be embedded into the parent assembly or not.
-     * @return bool
-     */
-    public function IsEmbedded(): bool
-    {
-        return $this->embedded;
-    }
+    public function IsEmbedded(): bool { return $this->embedded; }
 }

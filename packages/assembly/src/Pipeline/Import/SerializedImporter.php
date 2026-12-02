@@ -6,25 +6,24 @@ use Acidtumbleweed\Phpxe\Assembly\Assembly;
 use Acidtumbleweed\Phpxe\Assembly\Pipeline\IAssemblyImporter;
 
 /**
- * Serializes an Assembly to a .jet (phpxe Assembly) file.
+ * Reads gzip-compressed, serialized assemblies (*.pxe). Only load files produced by your own build.
  */
 final class SerializedImporter implements IAssemblyImporter
 {
-    /**
-     * @inheritDoc
-     */
-    public function ImportAssembly(string $filePath): Assembly|false
-    {
-        $contents = file_get_contents($filePath . '.jam');
+    public const EXTENSION = '.pxe';
 
-        if ($contents === false)
+    public function ImportAssembly(string $path): Assembly|false
+    {
+        $file = $path . self::EXTENSION;
+        if (!is_file($file))
             return false;
 
-        $potential = unserialize(gzdecode($contents));
+        $contents = file_get_contents($file);
+        $decoded = $contents === false ? false : gzdecode($contents);
+        if ($decoded === false)
+            return false;
 
-        if ($potential instanceof Assembly)
-            return $potential;
-
-        return false;
+        $assembly = unserialize($decoded);
+        return $assembly instanceof Assembly ? $assembly : false;
     }
 }

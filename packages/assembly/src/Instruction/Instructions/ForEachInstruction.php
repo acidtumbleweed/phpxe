@@ -2,126 +2,44 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly\Instruction\Instructions;
 
-use Acidtumbleweed\Phpxe\Assembly\Collection\CollectionStackEntry;
-use Acidtumbleweed\Phpxe\Assembly\IAssemblyContext;
+use Acidtumbleweed\Phpxe\Assembly\Collection\CollectionCursor;
+use Acidtumbleweed\Phpxe\Assembly\Context;
+use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
-use Acidtumbleweed\Phpxe\Assembly\Input\InputFetcher;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\InstructionArray;
-use Acidtumbleweed\Phpxe\Assembly\Instruction\InstructionResult;
-use Acidtumbleweed\Phpxe\Assembly\Stack\ProcessStacks;
-use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
-use Exception;
+use Acidtumbleweed\Phpxe\Assembly\RestoresState;
 
 /**
- * A ForEach instruction processes all of its
+ * <foreach collection="posts"> - repeats its children for each item of a registered collection.
  */
 final class ForEachInstruction extends InstructionArray
 {
+    use RestoresState;
+
     public function __construct(
-        private readonly IInput $handle
+        private IInput $collection
     ) {}
 
-    /**
-     * Static constructor for serialization.
-     * @param array $arr
-     * @return object
-     */
-    public static function __set_state(array $arr)
+    public function Process(Context $ctx): void
     {
-        $inst = new ForEachInstruction($arr['handle']);
-        $inst->__set_state_parent($arr);
-        return $inst;
-    }
+        $name = (string)$this->collection->Resolve($ctx);
+        $collection = $ctx->Collections()->Get($name)
+            ?? throw new AssemblyException("Collection '$name' has not been registered.");
 
-    /**
-     * Pushes any required entries onto the stack before processing the children of this element.
-     * @param IAssemblyContext $asm
-     * @param CollectionStackEntry $entry
-     * @return bool
-     */
-    private function _PushStacks(IAssemblyContext $asm, CollectionStackEntry $entry): bool
-    {
-        return $this->PushArrayStack($asm)
-            && $asm->Stack()->Push(ProcessStacks::Collection->value, 0, $entry);
-    }
-
-    /**
-     * Pops any entries from the stack that have been pushed by this element.
-     * @param IAssemblyContext $asm
-     * @return bool
-     */
-    private function _PopStacks(IAssemblyContext $asm): bool
-    {
-        return $this->PopArrayStack($asm)
-            && $asm->Stack()->Pop(ProcessStacks::Collection->value);
-    }
-
-    /**
-     * @inheritDoc
-     * @throws Exception
-     */
-    function Process(IAssemblyContext $asm): InstructionResult
-    {
-        // First, we need to fetch the input to determine the collection ID
-        $input = InputFetcher::Fetch($asm, $this->handle);
-
-        // This input is being ignored
-        if ($input === true)
-            return InstructionResult::Pass;
-
-        // The input may be dynamic/return a variable, so validate the return type and
-        // retrieve the variable as a string
-        if ($input === false)
-            return InstructionResult::Fail;
-        elseif ($input instanceof IVariable)
-            $input = strval($input->GetValue());
-
-        // Check to see if this collection even exists
-        if (!$asm->Collections()->HasCollection($input))
-            return InstructionResult::Fail;
-
-        $collection = $asm->Collections()->GetCollection($input);
-
-        if ($collection === false)
-            return InstructionResult::Fail;
-
-        // If there's nothing in the collection, don't need to do anything
         $count = $collection->Count();
+        if ($count === 0)
+            return;
 
-        if ($count == 0)
-            return InstructionResult::Pass;
-
-        // We will need to push a collection on to the stack so that the children for this
-        // element can access its items.
-        $entry = new CollectionStackEntry($collection);
-
-        //if (!$asm->Stack()->Push(ProcessStacks::Collection->value, 0, $entry))
-        if (!$this->_PushStacks($asm, $entry))
-            return InstructionResult::Fail;
-
-        // For each item in the collection, process the children
-        for ($i=0; $i<$count; ++$i)
+        $cursor = new CollectionCursor($collection);
+        $ctx->PushCursor($cursor);
+        try
         {
-            if (!$entry->Next())
-            {
-                $this->_PopStacks($asm);
-
-                return InstructionResult::Fail;
-            }
-
-            // Process the children for each item in the collection
-            if (($result = $this->ProcessChildren($asm)) != InstructionResult::Pass)
-            {
-                // Something went wrong, pop the collection and return the current result
-                $this->_PopStacks($asm);
-
-                return $result;
-            }
+            for ($cursor->index = 0; $cursor->index < $count; ++$cursor->index)
+                $ctx->ExecuteInstructions($this->children);
         }
-
-        if (!$this->_PopStacks($asm))
-            return InstructionResult::Fail;
-
-        return InstructionResult::Pass;
+        finally
+        {
+            $ctx->PopCursor();
+        }
     }
 }

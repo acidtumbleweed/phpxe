@@ -1,0 +1,69 @@
+<?php
+
+namespace Acidtumbleweed\Phpxe\Tests;
+
+use Acidtumbleweed\Phpxe\Parser\Node\ElementClosure;
+use Acidtumbleweed\Phpxe\Parser\Node\ElementNode;
+use Acidtumbleweed\Phpxe\Parser\Node\TextNode;
+use Acidtumbleweed\Phpxe\Parser\ParseException;
+use Acidtumbleweed\Phpxe\Parser\Parser;
+use Acidtumbleweed\Phpxe\Parser\Value\InputValue;
+use Acidtumbleweed\Phpxe\Parser\Value\TextValue;
+
+final class ParserTest extends \PHPUnit\Framework\TestCase
+{
+    public function testSourceIsReproducedExactly(): void
+    {
+        $source = "<!DOCTYPE html>\n<!-- <b>not a tag</b> -->\n<p class='x' data-a=b>a < b <[Name]></p>\n<script>if (a<b) {}</script>";
+        $raw = implode('', array_map(fn($n) => $n->Raw(), (new Parser())->Parse($source)));
+        $this->assertSame($source, $raw);
+    }
+
+    public function testElementsAndAttributes(): void
+    {
+        $nodes = (new Parser())->Parse('<a href="/post/[Id]" class=\'btn  [Theme]\' download>x</a><br/>');
+        $a = $nodes[0];
+        $this->assertInstanceOf(ElementNode::class, $a);
+        $this->assertSame(ElementClosure::Open, $a->closure);
+        $this->assertEquals([new TextValue('/post/'), new InputValue('[]', 'Id')], $a->Attribute('href')->value);
+        $this->assertEquals([new TextValue('btn  '), new InputValue('[]', 'Theme')], $a->Attribute('class')->value);
+        $this->assertSame("'", $a->Attribute('class')->quote);
+        $this->assertTrue($a->Attribute('download')->IsBoolean());
+        $this->assertSame(ElementClosure::End, $nodes[2]->closure);
+        $this->assertSame(ElementClosure::SelfClosing, $nodes[3]->closure);
+    }
+
+    public function testInputsAsNames(): void
+    {
+        $nodes = (new Parser())->Parse('<[Name]><button (* - class, id)>');
+        $this->assertEquals(new InputValue('[]', 'Name'), $nodes[0]->name);
+        $this->assertEquals(new InputValue('()', '* - class, id'), $nodes[1]->attributes[0]->name);
+    }
+
+    public function testBracketsThatAreNotInputsStayText(): void
+    {
+        $nodes = (new Parser())->Parse('<div data-json="[1,2]" title="see (a.k.a. this)">[not an input]</div>');
+        $this->assertTrue($nodes[0]->IsStatic());
+        $this->assertInstanceOf(TextNode::class, $nodes[1]);
+    }
+
+    public function testScriptAndStyleContentIsRaw(): void
+    {
+        $nodes = (new Parser())->Parse('<style>a > b { }</style><script>x = "<div>";</script>');
+        $this->assertSame('a > b { }', $nodes[1]->Raw());
+        $this->assertSame('x = "<div>";', $nodes[4]->Raw());
+    }
+
+    public function testErrorsReportLineAndColumn(): void
+    {
+        $this->expectException(ParseException::class);
+        $this->expectExceptionMessage('Unterminated attribute value for \'class\' (page.html:2:12)');
+        (new Parser())->Parse("<div>\n  <p class=\"x>", 'page.html');
+    }
+
+    public function testPhpTagsAreRejected(): void
+    {
+        $this->expectException(ParseException::class);
+        (new Parser())->Parse('<p><?php echo 1; ?></p>');
+    }
+}

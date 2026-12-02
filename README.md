@@ -1,111 +1,154 @@
-# Jetson
- Jetson is an open-source Html parser & lightweight compiler that exports a series of instructions to an assembly that can be invoked. Jetson also provides users with the ability to define their own custom components and instructions that can be reused at a low cost. It is built with a compiler at its foundation, which allows a vast majority of processing to be offloaded to a compilation step, so that when the assembly is executed, it can perform its exact tasks at hand without having to deduce the markup each time.
-## Compile an Assembly from a Source File
-The compiler breaks down the input source markup into individual instructions, packing them into an Assembly which can be later invoked.
-```
-$compiler = new Compiler(ROOT, COMPILER_CONFIG);
+# phpxe
 
-// You can use a literal string or the contents of a file
-$assembly = $compiler->CompileSource(
-    file_get_contents(TEMPLATE_FILE)
-);
+**phpxe** (PHP Executable) compiles HTML templates with components into *assemblies*: flat, precompiled instruction
+lists that a tiny runtime executes in order. All the guesswork (what is markup, what is dynamic, which component is
+which) happens once at build time, so a request just runs straight through the instructions.
+
+phpxe is the successor to [Jetson](https://github.com/acidtumbleweed/Jetson). The full history is preserved here; see
+[docs/ANALYSIS.md](docs/ANALYSIS.md) for a review of Jetson and what changed.
+
+## Packages
+
+phpxe is three Composer libraries, developed together in this repository:
+
+| Package | Path | Depends on | Deploy it? |
+|---|---|---|---|
+| `acidtumbleweed/phpxe-assembly` | [packages/assembly](packages/assembly) | nothing | **Yes**: the runtime |
+| `acidtumbleweed/phpxe-parser` | [packages/parser](packages/parser) | nothing | No |
+| `acidtumbleweed/phpxe-compiler` | [packages/compiler](packages/compiler) | assembly, parser | No (unless you want on-server compiling) |
+
+A site requires `phpxe-assembly` and has `phpxe-compiler` in `require-dev`. You build locally and deploy with
+`composer install --no-dev`, so production can execute assemblies but cannot compile them.
+[examples/site](examples/site) shows the whole workflow.
+
 ```
-* ROOT: The root path for your Jetson project instance (typically "__DIR__" if from your index).
-* COMPILER_CONFIG: The full path to the compiler configuration file on your server.
-* TEMPLATE_FILE: The full path to a file that includes some HTML markup.
-## Export an Assembly
-To avoid needing to recompile the source every time it's requested, you can export an Assembly file to be imported later.
+ your .html ──► Parser ──► nodes ──► Compiler ──► Assembly ──► export (build/*.php|*.pxe)
+                                                                     │
+                     production (phpxe-assembly only): AssemblyLoader ──► Context ──► HTML
 ```
-// Export the assembly that was compiled
-(new SerializedExporter())->ExportAssembly($assembly, EXPORT_FILE);
+
+## Markup
+
+phpxe markup is HTML plus **inputs** and a few reserved elements.
+
+```html
+<layout title="Home">                              <!-- a component -->
+  <h1><[SiteName]></h1>                            <!-- [Name]: back-end variable (escaped) -->
+  <if not cond="LoggedIn"><a href="/login">Log in</a></if>
+  <foreach collection="posts">
+    <post-card id="{id}" title="{title}">          <!-- {field}: field of the current item -->
+      <is_first><strong>Newest!</strong></is_first>
+    </post-card>
+  </foreach>
+</layout>
 ```
-* EXPORT_FILE: The file in which the generated assembly will be exported to the server.
-## Load an Assembly (With APCu Caching)
-Import an assembly from a file or from a cache if available. This can reduce the request time as it will result in less imports from the disk.
-```
-function apcuAvailable(): bool
+
+| Syntax | Meaning |
+|---|---|
+| `<[Name]>` | Output a variable. In attributes: `href="/post/[Id]"`. |
+| `<{field}>`, `{.}` | Field of the current `<foreach>` item, or the item itself. |
+| `<(title)>`, `(a, b)` | Attribute(s) of the current component invocation (inside a component template). |
+| `<div (*)>`, `(* - label)` | All attributes as `name="value"` pairs (minus exclusions). |
+| `<if cond="[X]">`, `<if not cond="X">` | Conditional; a bare name is shorthand for `[X]`. Undefined = false. |
+| `<foreach collection="posts">` | Repeat children for each item. |
+| `<is_first>`, `<is_last>`, `<is_at index="2">` | Inside a foreach, each with optional `not`. |
+| `<vars path="user/address">` | Make a variable group the innermost scope. |
+| `<children />`, `<children level="1" />` | In a component template: render the markup between the component's tags. |
+
+Every dynamic value is HTML-escaped unless it's an `HtmlVariable` (trusted markup). Comments, doctypes and
+`<script>`/`<style>` content pass through untouched. `<?php` tags are rejected; logic belongs in component classes
+or your back end.
+
+## Components
+
+A component is a template, optionally with a PHP class. It has two halves, so the compiler never ships:
+
+```php
+// Runtime half: ships with your site (depends on phpxe-assembly only).
+class PostCard extends \Acidtumbleweed\Phpxe\Assembly\Component\Component
 {
-    return function_exists('apcu_enabled') && apcu_enabled();
+    public function Process(Context $ctx, IComponentAttributes $attributes): bool
+    {
+        $ctx->Set('Summary', mb_strimwidth((string)$attributes->GetAttribute($ctx, 'body'), 0, 80, '…'));
+        return true;   // false renders nothing
+    }
 }
 
-function loadAssembly(): Assembly|false
+// Compile-time half: extends the runtime class and adds what only the compiler needs.
+final class PostCardCompiler extends PostCard implements \Acidtumbleweed\Phpxe\Compiler\Component\ICompilerComponent
 {
-    $apcuAvailable = apcuAvailable();
-
-    // We can only attempt to load the assembly from the cache if the id exists
-    if ($apcuAvailable && apcu_exists(CACHE_ID))
-    {
-        $assembly = apcu_fetch(CACHE_ID);
-    }
-
-    // if the cache failed to hit, manually load it and then attempt to cache it
-    if (!(isset($assembly) && ($assembly instanceof Assembly)))
-    {
-        $assembly = (new SerializedImporter())->ImportAssembly(EXPORT_FILE);
-
-        // This can fail for whatever reason so it should be accounted for
-        if ($assembly === false)
-            return false;
-
-        if ($apcuAvailable)
-        {
-            if (apcu_store(CACHE_ID, $assembly) !== true)
-                echo '<h3 style="color: red">CACHE STORAGE FAILED!</h3>';
-        }
-    }
-
-    return $assembly;
+    public static function Template(): string { return file_get_contents(__DIR__ . '/post-card.html'); }
 }
 ```
-* CACHE_ID: The unique ID used to identify this assembly within the APCu cache.
-## Execute an Assembly
-This is where all the magic happens.
-```
-// Execute the assembly which should generate a response to the client
-$assembly->Execute(ASSEMBLY_ROOT);
-```
-* ASSEMBLY_ROOT: This is the root path to where all the assemblies are exported to for a given project. When an assembly is executed, it uses this root path when referencing any other assemblies not embedded.
-## Using Conditional Statements
-'If' statements are a rudimentary logical mechanic we use in most programming languages. Html doesn't have a concept of conditional statements like an 'If' because it doesn't have any context of what to compare. With Jetson, we can define conditions on the back end that the front end can respond to with ease. Let's look at the back end first:
-### Back End
-```
-// You should only actually set the condition if it should be true, otherwise, any queries for it will just return false.
-$assembly->Conditions()->SetCondition('LoggedIn');
-```
-Here you can see that once you have an Assembly object, you can manipulate it to alter the output. Let's look at how you can use this in your markup next.
-### Front End
-Below is a simple example using the 'LoggedIn' condition we set. Remember, by simply not setting it, the value will be false.
-```
-<if cond="LoggedIn">
-    <p>Logged in!</p>
-</if>
-<if not cond="LoggedIn">
-    <p>Logged out!</p>
-</if>
-```
-Notice how we can use the 'not' attribute in the 'if' element. Jetson will break this markup down into instructions that can properly check this and display the proper markup at request-time.
-## Working With Inputs
-An input is a way users can hook into data provided through the back end. The most common example of this is the Named Variable Input. The way it works is simple, in the back end, you define variables by name and their values. In the front end, those variables can be referenced and used as parameters to components, attributes in Html elements or as just plain text.
-### Back End
-Like conditionals, Asembly objects provide an interface to set & modify variables:
-```
-$assembly->Variables()->SetVariable('SiteTitle', new StringVariable('Jetson Web Compiler'));
-```
-This requires that you pass in a type of IVariable. Out of the box, Jetson supports the following:
-* String
-* Integer
-* Float
-* Boolean
 
-Users may also define their own variable types in the configuration. Variables are a serializable type that Jetson uses when communicating between its components & modules. This allows users to use real data types instead of converting to strings for everything. For example, if a variable represents an index, you can use an 'IntVariable' so that its true type and form will be exported rather than a string. That variable can be referenced by the component at request-time without the need to convert it from a string if unnecessary.
-### Front End
-```
-<h1><[SiteTitle]></h1>
-<h2><[SubTitle]></h2>
-<h3>User Information</h3>
-<p>Full Name: <[FirstName]> <[LastName]></p>
-<a href="mailto:[Email]"><[Email]></a>
-```
-Above, you can see it's as easy as using the Named Variable Input syntax: "<[VARIABLE_NAME]>". For the email link, notice how the attributes can also support the Named Variable Input via the syntax "attribute="[VARIABLE_NAME]"".
+You register `PostCardCompiler`; the assembly records only `PostCard`, the nearest ancestor that isn't a compiler
+component. Template-only components need no class: drop `components/<name>.html` into the component directory. A
+runtime class can also point at its file with `#[Template('post-card.html')]`.
 
-Note: It's important that these variables are actually defined or there will be an error.
+Components are **embedded** in each assembly that uses them (`"embed": true`) or exported once to `build/com/<name>`
+and loaded on demand.
+
+## Usage
+
+```bash
+# Compile every page under pages/ into build/ (php format = opcache-friendly)
+vendor/bin/phpxe build pages build --config=phpxe.json --format=php
+```
+
+```php
+use Acidtumbleweed\Phpxe\Assembly\AssemblyLoader;
+use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\PhpImporter;
+
+$loader = new AssemblyLoader(__DIR__ . '/build', new PhpImporter() /*, 'apcu-prefix:' */);
+
+$loader->Context('index')
+    ->Set('SiteName', 'phpxe')            // string, int, float, bool, array or IVariable
+    ->Set('LoggedIn', $user !== null)
+    ->AddCollection('posts', $rows)       // any iterable of arrays/objects, or an ICollection
+    ->Execute();                          // or ->Render() to get a string
+```
+
+An `Assembly` is immutable and holds no request state, so cache it any way you like. Each request gets its own
+`Context`. Compiling in memory is one call: `(new Compiler($config))->Compile($html)->CreateContext()->Render()`.
+
+### Configuration (`phpxe.json`)
+
+```json
+{
+    "componentDirectory": "components",
+    "embedComponents": false,
+    "components": {
+        "post-card": "App\\Components\\PostCardCompiler",
+        "badge": { "template": "ui/badge.html", "embed": true }
+    },
+    "patterns": { "markdown": "App\\Patterns\\MarkdownPattern" },
+    "inputs": { "<>": { "factory": "App\\Inputs\\TranslationFactory", "pattern": "/^[a-z.]+$/" } }
+}
+```
+
+Custom **patterns** (reserved elements) implement `Compiler\Pattern\IPattern`; custom **inputs** register a delimiter
+pair with an `IInputFactory`.
+
+## Performance
+
+Measured on the example site (PHP 8.3, single core, one run on a cloud VM, so read these as rough figures):
+
+| | |
+|---|---|
+| Compile home page + 2 components | ~0.26 ms |
+| Load assembly, `.php` + opcache | ~0.008 ms |
+| Load assembly, `.pxe` (gzip + unserialize) | ~0.033 ms |
+| Render home page with 20 component instances | ~0.14 ms |
+
+Adjacent static markup and inline inputs compile into a single `HtmlInstruction`, so a static page is one `echo`.
+
+## Development
+
+```bash
+composer install
+composer test
+```
+
+## License
+
+MIT

@@ -1,0 +1,28 @@
+{
+    "name": "acidtumbleweed/phpxe-dev",
+    "description": "Development workspace for phpxe (PHP Executable): the assembly, parser and compiler packages.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.2",
+        "acidtumbleweed/phpxe-assembly": "@dev",
+        "acidtumbleweed/phpxe-parser": "@dev",
+        "acidtumbleweed/phpxe-compiler": "@dev"
+    },
+    "require-dev": {
+        "phpunit/phpunit": "^11.0"
+    },
+    "repositories": [
+        { "type": "path", "url": "packages/assembly", "options": { "symlink": true } },
+        { "type": "path", "url": "packages/parser", "options": { "symlink": true } },
+        { "type": "path", "url": "packages/compiler", "options": { "symlink": true } }
+    ],
+    "autoload-dev": {
+        "psr-4": { "Acidtumbleweed\\Phpxe\\Tests\\": "tests/" }
+    },
+    "scripts": {
+        "test": "phpunit"
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

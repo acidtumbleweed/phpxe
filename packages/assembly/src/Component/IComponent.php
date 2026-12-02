@@ -2,22 +2,19 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly\Component;
 
-use Acidtumbleweed\Phpxe\Assembly\Instruction\IInstruction;
+use Acidtumbleweed\Phpxe\Assembly\Context;
 
 /**
- * The core interface for all components. A component can do
- * a few things, each incredibly important to its use. Each component
- * has a template which defines the overall markup that defines it.
- * They can also be processed at runtime, which alters how they are displayed.
+ * The runtime half of a component. This is the only component code that ships to a deployed site.
+ *
+ * Compile-time behaviour (template source, compile hooks) lives in a compiler-side class that extends the runtime
+ * class and implements the compiler's ICompilerComponent, so the runtime never needs the compiler installed.
  */
 interface IComponent
 {
     /**
-     * Processes this component at request time, which may have an impact on
-     * the result of this component's display.
-     * @param IInstruction $instruction
-     * @param IComponentAttributes $attributes
-     * @return bool
+     * Runs at request time just before the component's template executes. Use $ctx->Set() to provide variables
+     * local to this component's template. Return false to render nothing for this invocation.
      */
-    function Process(IInstruction $instruction, IComponentAttributes $attributes): bool;
+    function Process(Context $ctx, IComponentAttributes $attributes): bool;
 }
