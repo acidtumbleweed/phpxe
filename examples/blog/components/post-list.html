@@ -1,0 +1,7 @@
+<foreach collection="{posts}" as="post">
+    <post-card post="{post}" />
+<else />
+    <empty-state title="{empty}">
+        <ui-button href="{base}/" label="Back to all posts" variant="primary" />
+    </empty-state>
+</foreach>

@@ -11,7 +11,7 @@ enum InputPosition
     case Text;
     /** <{tag} ...> */
     case ElementName;
-    /** <div (*)> */
+    /** <div {...rest}> */
     case AttributeName;
     /** <div class="{theme}"> */
     case AttributeValue;

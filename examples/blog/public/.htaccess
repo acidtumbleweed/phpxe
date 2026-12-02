@@ -1,0 +1,11 @@
+# Pretty URLs (/post/introducing-phpxe) when mod_rewrite is available.
+# Without it, the blog falls back to /index.php/post/introducing-phpxe and still works.
+<IfModule mod_rewrite.c>
+    <IfModule mod_env.c>
+        SetEnv PHPXE_REWRITE 1
+    </IfModule>
+    RewriteEngine On
+    RewriteCond %{REQUEST_FILENAME} !-f
+    RewriteCond %{REQUEST_FILENAME} !-d
+    RewriteRule ^ index.php [L,QSA]
+</IfModule>

@@ -1,0 +1,29 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+    <meta charset="utf-8">
+    <meta name="viewport" content="width=device-width, initial-scale=1">
+    <title>{title} · {siteName}</title>
+    <meta name="description" content="{description?}">
+    <link rel="stylesheet" href="{assets}/site.css">
+    <children slot="head" />
+</head>
+<body>
+    <site-header />
+
+    <children slot="hero" />
+
+    <div class="container page">
+        <main class="content">
+            <children />
+        </main>
+        <if cond="{sidebar?}">
+            <aside class="sidebar">
+                <blog-sidebar />
+            </aside>
+        </if>
+    </div>
+
+    <site-footer />
+</body>
+</html>

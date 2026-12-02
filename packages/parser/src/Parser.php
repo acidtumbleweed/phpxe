@@ -14,7 +14,7 @@ use Acidtumbleweed\Phpxe\Parser\Value\TextValue;
 /**
  * Splits phpxe markup into a flat stream of text and element nodes.
  *
- * phpxe markup is HTML plus inputs: a delimited handle such as {name}, {post[title]} or (*) (see
+ * phpxe markup is HTML plus inputs: a delimited handle such as {name}, {post[title]} or {...rest} (see
  * {@see ParserOptions}). Inputs may be used as an element (<{name}> outputs a variable), as an element or attribute
  * name, or anywhere inside an attribute value ("/posts/{id}"). The parser has no knowledge of instructions or
  * components: it only reports what was authored and where.
@@ -215,7 +215,7 @@ final class Parser
     }
 
     /**
-     * Reads an element or attribute name: either an input ({name}, (*), ...) or text up to one of $stop.
+     * Reads an element or attribute name: either an input ({name}, {...rest}, ...) or text up to one of $stop.
      */
     private function ReadName(string $stop): ?IValue
     {

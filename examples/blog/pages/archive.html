@@ -1,0 +1,17 @@
+<site-layout title="Archive" sidebar>
+    <h1 class="section-title">Archive</h1>
+    <foreach collection="{years}" as="year" key="i">
+        <section class="archive-year">
+            <h2>{year[year]} <span class="muted">({year[count]})</span></h2>
+            <ul class="archive-list">
+                <foreach collection="{year[posts]}" as="post">
+                    <li>
+                        <time class="muted" datetime="{post[date]}">{post[date]}</time>
+                        <a href="{base}/post/{post[slug]}">{post[title]}</a>
+                        <if cond="{i}" eq="0"><is_first><span class="badge badge-sm">Latest</span></is_first></if>
+                    </li>
+                </foreach>
+            </ul>
+        </section>
+    </foreach>
+</site-layout>

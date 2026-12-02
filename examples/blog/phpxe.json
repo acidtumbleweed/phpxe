@@ -1,0 +1,6 @@
+{
+    "componentDirectory": "components",
+    "components": {
+        "post-meta": "App\\Components\\PostMetaCompiler"
+    }
+}

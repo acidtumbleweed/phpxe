@@ -1,0 +1,12 @@
+<article class="card post-card">
+    <if cond="{post[featured]}">
+        <span class="badge">Featured</span>
+    </if>
+    <h2 class="post-card-title"><a href="{base}/post/{post[slug]}">{post[title]}</a></h2>
+    <post-meta post="{post}" />
+    <p class="post-card-excerpt">{post[excerpt]}</p>
+    <div class="post-card-footer">
+        <tag-list tags="{post[tags]}" />
+        <ui-button href="{base}/post/{post[slug]}" label="Read post →" variant="link" />
+    </div>
+</article>

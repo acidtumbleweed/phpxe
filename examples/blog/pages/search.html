@@ -1,0 +1,14 @@
+<site-layout title="Search">
+    <h1 class="section-title">Search</h1>
+    <search-form />
+
+    <if cond="{query}">
+        <p class="muted">
+            <if cond="{count}" eq="1">1 result<else />{count} results</if>
+            for “{query}”
+        </p>
+        <post-list posts="{results}" empty="No posts match “{query}”." />
+    <else />
+        <alert tone="info" title="Tip">Try searching for “components”, “escaping” or “deploy”.</alert>
+    </if>
+</site-layout>

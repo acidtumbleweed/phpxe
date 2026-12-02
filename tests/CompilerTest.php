@@ -87,8 +87,8 @@ final class CompilerTest extends TestCase
             'elseif after else' => ['<if cond="{a}">x<else />y<elseif cond="{b}" />z</if>', '<elseif /> can not follow <else />'],
             'slot outside component' => ['<slot name="x">y</slot>', '<slot> must be directly inside a component'],
             'children with content' => ['<children>x</children>', '<children> can not have content'],
-            'spread in text' => ['<p><(title)></p>', '(title) spreads component attributes onto an element'],
-            'spread in value' => ['<p class="(title)"></p>', '(title) spreads component attributes onto an element'],
+            'spread in text' => ['<p>{...rest}</p>', "{...rest} spreads attributes, so it can only be used in an element's attribute list"],
+            'spread in value' => ['<p class="{...rest}"></p>', "{...rest} spreads attributes, so it can only be used in an element's attribute list"],
         ];
     }
 

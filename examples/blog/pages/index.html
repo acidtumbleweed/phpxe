@@ -1,0 +1,22 @@
+<site-layout title="Home" description="A demo blog built with phpxe components." sidebar>
+    <slot name="hero">
+        <section class="hero">
+            <div class="container">
+                <p class="eyebrow">The {siteName}</p>
+                <h1 class="hero-title">HTML components, compiled ahead of time.</h1>
+                <p class="hero-lead">Every page here was parsed and compiled once into an assembly. Each request just runs it.</p>
+                <div class="hero-actions">
+                    <ui-button href="{base}/post/introducing-phpxe" label="Start reading" variant="primary" />
+                    <ui-button href="{base}/archive" label="Browse the archive" variant="ghost" />
+                </div>
+            </div>
+        </section>
+    </slot>
+
+    <h1 class="section-title">
+        Latest posts
+        <if cond="{pagination[current]}" gt="1"><span class="muted">· page {pagination[current]}</span></if>
+    </h1>
+    <post-list posts="{posts}" empty="No posts yet." />
+    <pagination info="{pagination}" />
+</site-layout>

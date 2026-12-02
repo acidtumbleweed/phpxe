@@ -1,0 +1,5 @@
+<if cond="{href?}">
+    <a class="btn btn-{variant?}" href="{href}" {...rest}>{label}</a>
+<else />
+    <button class="btn btn-{variant?}" {...rest}>{label}</button>
+</if>

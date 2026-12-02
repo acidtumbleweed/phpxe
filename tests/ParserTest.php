@@ -35,9 +35,10 @@ final class ParserTest extends \PHPUnit\Framework\TestCase
 
     public function testInputsAsNames(): void
     {
-        $nodes = (new Parser())->Parse('<{user[name]}><button (* - class, id)>');
+        $nodes = (new Parser())->Parse('<{user[name]}><button class="x" {...rest}>');
         $this->assertEquals(new InputValue('{}', 'user[name]'), $nodes[0]->name);
-        $this->assertEquals(new InputValue('()', '* - class, id'), $nodes[1]->attributes[0]->name);
+        $this->assertEquals(new InputValue('{}', '...rest'), $nodes[1]->attributes[1]->name);
+        $this->assertTrue($nodes[1]->attributes[1]->IsBoolean());
     }
 
     public function testBracketsThatAreNotInputsStayText(): void

@@ -1,0 +1,19 @@
+<section class="comments">
+    <h2>Comments <span class="muted">({count})</span></h2>
+    <foreach collection="{comments}" as="comment">
+        <article class="comment">
+            <header class="comment-header">
+                <strong>{comment[name]}</strong>
+                <time class="muted" datetime="{comment[date]}">{comment[date]}</time>
+            </header>
+            <p>{comment[text]}</p>
+        </article>
+    <else />
+        <empty-state title="No comments yet">
+            <p>Be the first to share your thoughts.</p>
+        </empty-state>
+    </foreach>
+    <alert tone="info" title="Demo">
+        Commenting is turned off in this example; the comments above are sample data.
+    </alert>
+</section>

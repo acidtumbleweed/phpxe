@@ -1,0 +1,20 @@
+<sidebar-widget title="Search">
+    <search-form />
+</sidebar-widget>
+
+<sidebar-widget title="About">
+    <p>A demo blog built entirely from phpxe components: layouts, cards, tags, pagination and more.</p>
+    <ui-button href="{base}/about" label="Read more" variant="ghost" />
+</sidebar-widget>
+
+<sidebar-widget title="Recent posts">
+    <ul class="link-list">
+        <foreach collection="{recent}" as="post">
+            <li><a href="{base}/post/{post[slug]}">{post[title]}</a></li>
+        </foreach>
+    </ul>
+</sidebar-widget>
+
+<sidebar-widget title="Tags">
+    <tag-list tags="{allTags}" counts />
+</sidebar-widget>

@@ -4,7 +4,6 @@ namespace Acidtumbleweed\Phpxe\Compiler;
 
 use Acidtumbleweed\Phpxe\Assembly\Instruction\Instructions\CursorInstruction;
 use Acidtumbleweed\Phpxe\Compiler\Component\ComponentDefinition;
-use Acidtumbleweed\Phpxe\Compiler\Input\Factories\AttributeSpreadInputFactory;
 use Acidtumbleweed\Phpxe\Compiler\Input\Factories\VariableInputFactory;
 use Acidtumbleweed\Phpxe\Compiler\Input\IInputFactory;
 use Acidtumbleweed\Phpxe\Compiler\Pattern\IPattern;
@@ -51,7 +50,6 @@ final class CompilerConfiguration
         $this->parser = new ParserOptions();
         $this->inputs = [
             '{}' => new VariableInputFactory(),
-            '()' => new AttributeSpreadInputFactory(),
         ];
         $this->patterns = [
             'if' => new IfPattern(),

@@ -6,7 +6,9 @@ use Acidtumbleweed\Phpxe\Assembly\Assembly;
 use Acidtumbleweed\Phpxe\Assembly\Component\ComponentRegistry;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ConcatInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\SpreadInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\StaticInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\VariableInput;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\InstructionArray;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\Instructions\ComponentInstruction;
@@ -42,6 +44,12 @@ final class CompileContext
     /** @var array<string, int> Component name => index in this assembly's registry. */
     private array $componentIndex = [];
 
+    /** @var array<string, true> Every variable name the source uses, for {...rest}. */
+    private array $usedNames = [];
+
+    /** @var SpreadInput[] The {...rest} spreads in this source. */
+    private array $restSpreads = [];
+
     public function __construct(
         private readonly Compiler $compiler,
         private readonly string $sourceName
@@ -75,6 +83,9 @@ final class CompileContext
             $top = end($this->open);
             throw $this->Error("<{$top['name']}> is never closed", $top['node']);
         }
+
+        foreach ($this->restSpreads as $spread)
+            $spread->Exclude(array_merge(array_keys($this->usedNames), ['attributes']));
 
         return new Assembly($this->root, $this->registry);
     }
@@ -282,12 +293,19 @@ final class CompileContext
 
         try
         {
-            return $factory->Create($value->handle, $position);
+            $input = $factory->Create($value->handle, $position);
         }
         catch (CompileException $e)
         {
             throw $this->Error($e->getMessage(), $node);
         }
+
+        if ($input instanceof VariableInput)
+            $this->usedNames[$input->Name()] = true;
+        elseif ($input instanceof SpreadInput && $value->handle === '...rest')
+            $this->restSpreads[] = $input;
+
+        return $input;
     }
 
     public static function Guess(string $text): \Acidtumbleweed\Phpxe\Assembly\Variable\IVariable

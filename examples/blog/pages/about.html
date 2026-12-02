@@ -1,0 +1,17 @@
+<site-layout title="About" sidebar>
+    <h1 class="section-title">About this blog</h1>
+    <div class="prose">
+        <p>This is the example blog for <strong>phpxe</strong>. It exists to show a complete site built from components:
+        a layout with named slots, a header with an active navigation link, cards, tags, pagination, an archive grouped by
+        year, search and comments, all of it plain HTML compiled ahead of time.</p>
+        <p>The PHP side is small: <code>public/index.php</code> picks a page, loads its data and sets variables. Everything
+        you see is decided by the templates in <code>pages/</code> and <code>components/</code>.</p>
+    </div>
+
+    <h2 class="section-title">Authors</h2>
+    <foreach collection="{authors}" as="author">
+        <author-card author="{author}" />
+    </foreach>
+
+    <alert tone="success" title="Fun fact">This page was compiled into a single assembly file.</alert>
+</site-layout>

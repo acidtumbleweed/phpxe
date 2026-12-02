@@ -9,8 +9,9 @@ phpxe is the successor to [Jetson](https://github.com/acidtumbleweed/Jetson). Th
 
 - [Packages](#packages)
 - [Quick start](#quick-start)
+- [Example blog](examples/blog): a complete site built from components, with instructions for running it on a server
 - [Syntax by example](#syntax-by-example): variables, indexing, escaping, conditionals, loops
-- [Components by example](#components-by-example): attributes, children, slots, spreading, component classes
+- [Components by example](#components-by-example): attributes, children, slots, `{...rest}`, component classes
 - [Parser by example](#parser-by-example)
 - [Compiler by example](#compiler-by-example): in memory, errors, building a site, custom elements
 - [Assembly by example](#assembly-by-example): loading, rendering, errors, deploying
@@ -28,7 +29,8 @@ phpxe is three Composer libraries, developed together in this repository:
 
 A site requires `phpxe-assembly` and has `phpxe-compiler` in `require-dev`. You build locally and deploy with
 `composer install --no-dev`, so production can execute assemblies but cannot compile them.
-[examples/site](examples/site) shows the whole workflow.
+[examples/site](examples/site) is a minimal version of that workflow, and [examples/blog](examples/blog) is a complete
+blog built from components.
 
 ```
  your .html ──► Parser ──► nodes ──► Compiler ──► Assembly ──► export (build/*.php|*.pxe)
@@ -348,15 +350,16 @@ A component can take several blocks of content. Perfect for layouts.
 </html>
 ```
 
-### Passing attributes through: `(*)`
+### Passing attributes through: `{...rest}`
 
-`(*)` writes the component's attributes onto an element. `(* - a, b)` skips some, and `(a, b)` picks some. `true`
-becomes a bare attribute, and `false` is left out.
+`{...rest}` writes every attribute that the template doesn't already use by name onto an element, so callers can add
+`type`, `id`, `data-*`, `aria-*` and so on without the component listing them. `true` becomes a bare attribute and
+`false` is left out.
 
 `components/ui-button.html`:
 
 ```html
-<button class="btn {variant?}" (* - label, variant)>{label}</button>
+<button class="btn {variant?}" {...rest}>{label}</button>
 ```
 
 ```html
@@ -366,6 +369,11 @@ becomes a bare attribute, and `false` is left out.
 ```html
 <button class="btn primary" type="submit" disabled>Save</button>
 ```
+
+`label` and `variant` are used in the template, so they aren't repeated. Also available:
+
+- `{...attributes}` spreads every attribute, and `{attributes[name]}` reads one;
+- `{...map}` spreads any array, e.g. `<a href="/" {...link[html]}>` with `['target' => '_blank', 'rel' => ['noopener']]`.
 
 ### Attributes keep their type
 
@@ -708,7 +716,9 @@ The compiler, the parser and the `*Compiler` component halves stay on your machi
 | `{name[key]}`, `{name[0][key]}` | Index into arrays, `ArrayAccess` objects and object properties. |
 | `{name?}` | Optional: renders nothing if undefined. Without `?`, undefined is an error. |
 | `<{tag} ...>...</{tag}>` | A dynamically named element. |
-| `(*)`, `(* - a, b)`, `(a, b)` | In a component template, as an attribute: spread the component's attributes. |
+| `<el {...rest}>` | In a component template: the attributes the template doesn't use by name. |
+| `<el {...attributes}>`, `{attributes[name]}` | In a component template: all attributes, as a spread or a map. |
+| `<el {...map}>` | Spread any array as attributes (`true` = bare, `false`/`null` = omitted, lists joined with spaces). |
 
 ### Elements
 

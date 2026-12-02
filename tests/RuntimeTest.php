@@ -254,13 +254,30 @@ final class RuntimeTest extends TestCase
         $this->assertStringContainsString('<span class="badge ok"><p class="greeting">Hello, B!</p></span>', $html);
     }
 
-    public function testAttributeSpread(): void
+    public function testRestSpreadsTheAttributesTheTemplateDoesNotUse(): void
     {
-        $this->WithComponents(['btn' => '<button (* - label)><{label}></button>', 'pick' => '<input (type, value)>']);
-        $html = $this->Render('<btn label="Go" type="submit" data-x="{x}" disabled />', ['x' => '"q"']);
-        $this->assertSame('<button type="submit" data-x="&quot;q&quot;" disabled>Go</button>', $html);
-        $this->assertSame('<input type="text">', $this->Render('<pick type="text" name="n" />'));
-        $this->assertSame('<input >', $this->Render('<pick type="{t}" />', ['t' => false]));
+        $this->WithComponents(['ui-button' => '<button class="btn {variant?}" {...rest}>{label}</button>']);
+        $html = $this->Render('<ui-button label="Go" variant="primary" type="submit" data-x="{x}" disabled hidden="{no}" />', ['x' => '"q"', 'no' => false]);
+        $this->assertSame('<button class="btn primary" type="submit" data-x="&quot;q&quot;" disabled>Go</button>', $html);
+    }
+
+    public function testSpreadAllAttributes(): void
+    {
+        $this->WithComponents(['field' => '<input {...attributes}><if cond="{attributes[required]?}">*</if>']);
+        $this->assertSame('<input name="email" required>*', $this->Render('<field name="email" required />'));
+        $this->assertSame('<input >', $this->Render('<field />'));
+    }
+
+    public function testSpreadAnyMap(): void
+    {
+        $html = $this->Render('<a href="/" {...link[html]}>x</a>', ['link' => ['html' => ['target' => '_blank', 'rel' => ['noopener', 'noreferrer'], 'download' => true]]]);
+        $this->assertSame('<a href="/" target="_blank" rel="noopener noreferrer" download>x</a>', $html);
+    }
+
+    public function testRestOutsideComponentFails(): void
+    {
+        $this->expectExceptionMessage('{...rest} and {...attributes} can only be used inside a component template.');
+        $this->Render('<p {...rest}></p>');
     }
 
     public function testRuntimeComponentProcess(): void

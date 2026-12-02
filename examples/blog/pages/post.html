@@ -1,0 +1,31 @@
+<site-layout title="{post[title]}" description="{post[excerpt]}" sidebar>
+    <slot name="head">
+        <meta property="og:title" content="{post[title]}">
+        <meta property="og:type" content="article">
+    </slot>
+
+    <article class="post">
+        <header class="post-header">
+            <tag-list tags="{post[tags]}" />
+            <h1 class="post-title">{post[title]}</h1>
+            <post-meta post="{post}" />
+        </header>
+
+        <div class="prose">{post[body]}</div>
+    </article>
+
+    <author-card author="{post[author]}" />
+
+    <if cond="{related}">
+        <section class="related">
+            <h2>More on #{post[tags][0]}</h2>
+            <ul class="link-list">
+                <foreach collection="{related}" as="item">
+                    <li><a href="{base}/post/{item[slug]}">{item[title]}</a> <span class="muted">· {item[date]}</span></li>
+                </foreach>
+            </ul>
+        </section>
+    </if>
+
+    <comment-list comments="{post[comments]}" count="{post[commentCount]}" />
+</site-layout>

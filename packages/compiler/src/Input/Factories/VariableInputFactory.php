@@ -3,16 +3,34 @@
 namespace Acidtumbleweed\Phpxe\Compiler\Input\Factories;
 
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\SpreadInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\VariableInput;
+use Acidtumbleweed\Phpxe\Compiler\CompileException;
 use Acidtumbleweed\Phpxe\Compiler\Input\IInputFactory;
 use Acidtumbleweed\Phpxe\Compiler\Input\InputPosition;
 
 /**
- * {name}, {name[key][0]}, {name?}
+ * {name}, {name[key][0]}, {name?}, and in an attribute list {...rest}, {...attributes} or {...map}.
+ *
+ * {...rest} is compiled as {...attributes}; CompileContext then excludes every variable name the template uses.
  */
 final class VariableInputFactory implements IInputFactory
 {
     public function Create(string $handle, InputPosition $position): IInput
+    {
+        if (str_starts_with($handle, '...'))
+        {
+            if ($position !== InputPosition::AttributeName)
+                throw new CompileException("{{$handle}} spreads attributes, so it can only be used in an element's attribute list, e.g. <button {...rest}>");
+
+            $name = substr($handle, 3);
+            return new SpreadInput($name === 'rest' ? new VariableInput('attributes') : self::Variable($name));
+        }
+
+        return self::Variable($handle);
+    }
+
+    private static function Variable(string $handle): VariableInput
     {
         $optional = str_ends_with($handle, '?');
         if ($optional)

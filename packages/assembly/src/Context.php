@@ -12,6 +12,7 @@ use Acidtumbleweed\Phpxe\Assembly\Scope\LoopCursor;
 use Acidtumbleweed\Phpxe\Assembly\Scope\Scope;
 use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
 use Acidtumbleweed\Phpxe\Assembly\Variable\VariableGroup;
+use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\ArrayVariable;
 
 /**
  * Everything that belongs to a single execution of an assembly: variables and the runtime stacks.
@@ -22,7 +23,7 @@ use Acidtumbleweed\Phpxe\Assembly\Variable\VariableGroup;
  *   $html = $ctx->Render();     // returns it
  *
  * Scoping is lexical. Inside a component template, {name} resolves from the template's own loops, then the
- * component's attributes, then the globals; it never sees the caller's loop variables. Children (<children />)
+ * component's attributes (also available together as {attributes}), then the globals; it never sees the caller's loop variables. Children (<children />)
  * render in the caller's scope.
  */
 final class Context
@@ -137,6 +138,9 @@ final class Context
             if ($value !== null)
                 $locals->Set($name, $values[$name] = $value);
         }
+
+        // All attributes as one map: {attributes[class]}, {...attributes}, and the basis of {...rest}.
+        $locals->Set('attributes', new ArrayVariable($values));
 
         $frame = new ComponentFrame($instruction, $assembly, count($this->scopes), $values);
         $this->frames[] = $frame;

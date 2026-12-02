@@ -16,9 +16,8 @@ final class ParserOptions
     public function __construct(
         public array $inputs = [
             // {name}, {name[key][0]}, {name?} - a variable, optionally indexed, optionally optional
-            '{}' => '/^[A-Za-z_][\w\-]*(\[[^\[\]{}<>"\'\s][^\[\]{}<>"\']*\])*\??$/',
-            // (*), (* - a, b), (a, b) - spread the current component's attributes: <button (*)>
-            '()' => '/^\s*(\*(\s*-\s*[\w\-:]+(\s*,\s*[\w\-:]+)*)?|[\w\-:]+(\s*,\s*[\w\-:]+)*)\s*$/',
+            // {...rest}, {...attributes}, {...map} - spread a map as attributes: <button {...rest}>
+            '{}' => '/^(\.\.\.)?[A-Za-z_][\w\-]*(\[[^\[\]{}<>"\'\s][^\[\]{}<>"\']*\])*\??$/',
         ],
         public array $rawText = ['script', 'style'],
         // Inputs recognized in text content ("Hello {name}"). Others only work as names and attribute values.

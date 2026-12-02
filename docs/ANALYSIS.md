@@ -67,7 +67,7 @@ behaviour was a separate, unrelated class. phpxe makes your described design exp
   position. A static page really does become a single `echo`.
 - **Typed variables** (`IntVariable`, `BoolVariable`…) instead of everything-is-a-string.
 - **Input syntax** keyed on delimiter pairs (`[]`, `{}`, `()`) and registerable from configuration is a clean,
-  extensible idea. phpxe keeps it, including `(* - a, b)`.
+  extensible idea. phpxe keeps the idea and now uses a single `{}` delimiter for all of it.
 - **Patterns** as the extension point for reserved elements (`if`, `foreach`, `vars`, `children`, `is_first`…).
 - **Components addressed by index** in a per-assembly registry, with embed-or-export per component.
 - **Two export pipelines.** The `var_export` pipeline is the more valuable one: with opcache an assembly loads from
@@ -162,7 +162,7 @@ Dependency direction: **assembly ← compiler → parser**. The assembly and par
 Rebuilt on the tumbleweed-parser approach: **pure data, no dependencies.** It returns a flat stream of `TextNode` and
 `ElementNode` (with `Attribute`s whose values are `TextValue`/`InputValue` segments) plus line and column positions.
 It handles comments, doctypes, literal `<`, raw `<script>`/`<style>` content, all three attribute quoting styles,
-inputs as names (`<{tag}>`, `(* - a, b)`), inputs *inside* attribute values (`href="/post/{post[id]}"`) and
+inputs as names (`<{tag}>`, `<button {...rest}>`), inputs *inside* attribute values (`href="/post/{post[id]}"`) and
 `{variables}` in text, none of which Jetson could do. Braces that don't look like a variable stay text
 (`x-data="{ open: false }"`), and comments, scripts and styles are never interpolated. PHP tags are rejected with a
 message. Concatenating every node's `Raw()` reproduces the source byte for byte (tested).
@@ -190,7 +190,7 @@ message. Concatenating every node's `Raw()` reproduces the source byte for byte 
 | `<[Name]>`, `attr="[Name]"` | `{name}` anywhere: text, attribute values, `<{name}>` |
 | `{field}` (current collection item) | `<foreach collection="{posts}" as="post">` then `{post[field]}` |
 | `(title)` (component attribute) | `{title}`: attributes are variables inside the component |
-| `(*)`, `(* - a, b)` | unchanged, attribute position only (spread) |
+| `(*)`, `(* - a, b)` | `{...attributes}`, and `{...rest}` (attributes the template doesn't use by name); `{...map}` for any array |
 | `<vars path="a/b">` | removed; index instead: `{a[b][c]}` |
 | collections via `AddCollection()` | any array/`Traversable` variable via `Set()` |
 | `<if cond>` truthiness only | plus `<elseif />`, `<else />`, `eq`/`gt`/`gte`/`lt`/`lte` |

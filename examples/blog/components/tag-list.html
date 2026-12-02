@@ -1,0 +1,9 @@
+<ul class="tags">
+    <foreach collection="{tags}" as="tag">
+        <if cond="{counts?}">
+            <li><a class="tag" href="{base}/tag/{tag[name]}">#{tag[name]} <span class="tag-count">{tag[count]}</span></a></li>
+        <else />
+            <li><a class="tag" href="{base}/tag/{tag}">#{tag}</a></li>
+        </if>
+    </foreach>
+</ul>
