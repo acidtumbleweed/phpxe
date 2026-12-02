@@ -5,7 +5,7 @@ package a production site needs.
 
 ```php
 $loader = new AssemblyLoader(__DIR__ . '/build', new PhpImporter());
-$loader->Context('index')->Set('Title', 'Hello')->AddCollection('posts', $rows)->Execute();
+$loader->Context('index')->Set('title', 'Hello')->Set('posts', $rows)->Execute();
 ```
 
 See the [phpxe README](../../README.md).

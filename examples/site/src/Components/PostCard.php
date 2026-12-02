@@ -14,7 +14,7 @@ class PostCard extends Component
     public function Process(Context $ctx, IComponentAttributes $attributes): bool
     {
         $body = (string)$attributes->GetAttribute($ctx, 'body');
-        $ctx->Set('Summary', mb_strimwidth($body, 0, 80, '…'));
+        $ctx->Set('summary', mb_strimwidth($body, 0, 80, '…'));
         return true;
     }
 }

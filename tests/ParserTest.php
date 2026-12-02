@@ -14,19 +14,19 @@ final class ParserTest extends \PHPUnit\Framework\TestCase
 {
     public function testSourceIsReproducedExactly(): void
     {
-        $source = "<!DOCTYPE html>\n<!-- <b>not a tag</b> -->\n<p class='x' data-a=b>a < b <[Name]></p>\n<script>if (a<b) {}</script>";
+        $source = "<!DOCTYPE html>\n<!-- <b>not a tag</b> -->\n<p class='x' data-a=b>a < b <{name}></p>\n<script>if (a<b) {}</script>";
         $raw = implode('', array_map(fn($n) => $n->Raw(), (new Parser())->Parse($source)));
         $this->assertSame($source, $raw);
     }
 
     public function testElementsAndAttributes(): void
     {
-        $nodes = (new Parser())->Parse('<a href="/post/[Id]" class=\'btn  [Theme]\' download>x</a><br/>');
+        $nodes = (new Parser())->Parse('<a href="/post/{post[id]}" class=\'btn  {theme?}\' download>x</a><br/>');
         $a = $nodes[0];
         $this->assertInstanceOf(ElementNode::class, $a);
         $this->assertSame(ElementClosure::Open, $a->closure);
-        $this->assertEquals([new TextValue('/post/'), new InputValue('[]', 'Id')], $a->Attribute('href')->value);
-        $this->assertEquals([new TextValue('btn  '), new InputValue('[]', 'Theme')], $a->Attribute('class')->value);
+        $this->assertEquals([new TextValue('/post/'), new InputValue('{}', 'post[id]')], $a->Attribute('href')->value);
+        $this->assertEquals([new TextValue('btn  '), new InputValue('{}', 'theme?')], $a->Attribute('class')->value);
         $this->assertSame("'", $a->Attribute('class')->quote);
         $this->assertTrue($a->Attribute('download')->IsBoolean());
         $this->assertSame(ElementClosure::End, $nodes[2]->closure);
@@ -35,14 +35,14 @@ final class ParserTest extends \PHPUnit\Framework\TestCase
 
     public function testInputsAsNames(): void
     {
-        $nodes = (new Parser())->Parse('<[Name]><button (* - class, id)>');
-        $this->assertEquals(new InputValue('[]', 'Name'), $nodes[0]->name);
+        $nodes = (new Parser())->Parse('<{user[name]}><button (* - class, id)>');
+        $this->assertEquals(new InputValue('{}', 'user[name]'), $nodes[0]->name);
         $this->assertEquals(new InputValue('()', '* - class, id'), $nodes[1]->attributes[0]->name);
     }
 
     public function testBracketsThatAreNotInputsStayText(): void
     {
-        $nodes = (new Parser())->Parse('<div data-json="[1,2]" title="see (a.k.a. this)">[not an input]</div>');
+        $nodes = (new Parser())->Parse('<div data-json=\'{"a":[1,2]}\' x-data="{ open: false }" title="see (a.k.a. this)">{not an input}</div>');
         $this->assertTrue($nodes[0]->IsStatic());
         $this->assertInstanceOf(TextNode::class, $nodes[1]);
     }

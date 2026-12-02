@@ -14,9 +14,9 @@ use Acidtumbleweed\Phpxe\Parser\Value\TextValue;
 /**
  * Splits phpxe markup into a flat stream of text and element nodes.
  *
- * phpxe markup is HTML plus inputs: an input is a bracketed handle such as [Name], {field} or (title) (see
- * {@see ParserOptions}). Inputs may be used as an element (<[Name]> outputs a variable), as an element or attribute
- * name, or anywhere inside an attribute value ("/posts/[Id]"). The parser has no knowledge of instructions or
+ * phpxe markup is HTML plus inputs: a delimited handle such as {name}, {post[title]} or (*) (see
+ * {@see ParserOptions}). Inputs may be used as an element (<{name}> outputs a variable), as an element or attribute
+ * name, or anywhere inside an attribute value ("/posts/{id}"). The parser has no knowledge of instructions or
  * components: it only reports what was authored and where.
  */
 final class Parser
@@ -66,9 +66,9 @@ final class Parser
             $next = $this->src[$lt + 1] ?? '';
 
             if (str_starts_with(substr($this->src, $lt, 4), '<!--'))
-                $this->SkipTo('-->', 'Unterminated comment');
+                $this->RawUntil('-->', 'Unterminated comment');
             elseif ($next === '!')
-                $this->SkipTo('>', 'Unterminated declaration');
+                $this->RawUntil('>', 'Unterminated declaration');
             elseif ($next === '?')
                 throw $this->Error('PHP tags are not supported in phpxe markup; put logic in a component class or the back end', $lt);
             elseif ($next === '/' || ctype_alpha($next) || ($this->IsInputOpen($next) && $this->MatchInput($this->src, $lt + 1) !== null))
@@ -82,11 +82,11 @@ final class Parser
     }
 
     /**
-     * Splits an attribute value into text and input segments, e.g. "btn [Theme]" -> [Text("btn "), Input([], Theme)].
+     * Splits an attribute value into text and input segments, e.g. "btn {theme}" -> [Text("btn "), Input({}, theme)].
      *
      * @return IValue[]
      */
-    public function ParseValue(string $value): array
+    public function ParseValue(string $value, ?array $delimiters = null): array
     {
         $segments = [];
         $text = '';
@@ -94,7 +94,7 @@ final class Parser
 
         for ($i = 0; $i < $length; ++$i)
         {
-            $input = $this->IsInputOpen($value[$i]) ? $this->MatchInput($value, $i) : null;
+            $input = $this->IsInputOpen($value[$i], $delimiters) ? $this->MatchInput($value, $i, $delimiters) : null;
             if ($input === null)
             {
                 $text .= $value[$i];
@@ -131,7 +131,7 @@ final class Parser
         $name = $this->ReadName(" \t\r\n/>");
         if ($name === null)
         {
-            // "</ " or "<[" that isn't a valid input: treat the '<' as text.
+            // "</ " or "<{" that isn't a valid input: treat the '<' as text.
             $this->pos = $start + 1;
             return;
         }
@@ -215,7 +215,7 @@ final class Parser
     }
 
     /**
-     * Reads an element or attribute name: either an input ([Name], (*), ...) or text up to one of $stop.
+     * Reads an element or attribute name: either an input ({name}, (*), ...) or text up to one of $stop.
      */
     private function ReadName(string $stop): ?IValue
     {
@@ -241,20 +241,24 @@ final class Parser
     private function SkipRawText(string $element): void
     {
         $close = stripos($this->src, "</$element", $this->pos);
-        $this->pos = $close === false ? $this->len : $close;
-        // The raw content stays pending text and is flushed before the end tag.
+        $end = $close === false ? $this->len : $close;
+        $this->AddRaw($this->pos, $end);
+        $this->pos = $end;
     }
 
     // endregion
 
     // region Inputs
 
-    private function IsInputOpen(string $c): bool
+    /**
+     * @param string[]|null $only Restrict to these delimiter pairs.
+     */
+    private function IsInputOpen(string $c, ?array $only = null): bool
     {
         if ($c === '')
             return false;
         foreach ($this->options->inputs as $delimiters => $_)
-            if ($delimiters[0] === $c)
+            if ($delimiters[0] === $c && ($only === null || in_array($delimiters, $only, true)))
                 return true;
         return false;
     }
@@ -263,11 +267,11 @@ final class Parser
      * Matches an input starting at $at in $subject.
      * @return array{0: InputValue, 1: int}|null The input and the offset of its closing delimiter.
      */
-    private function MatchInput(string $subject, int $at): ?array
+    private function MatchInput(string $subject, int $at, ?array $only = null): ?array
     {
         foreach ($this->options->inputs as $delimiters => $pattern)
         {
-            if ($subject[$at] !== $delimiters[0])
+            if ($subject[$at] !== $delimiters[0] || ($only !== null && !in_array($delimiters, $only, true)))
                 continue;
 
             $close = strpos($subject, $delimiters[1], $at + 1);
@@ -295,18 +299,32 @@ final class Parser
         $this->pos += strspn($this->src, " \t\r\n", $this->pos);
     }
 
-    private function SkipTo(string $terminator, string $error): void
+    /** Emits everything from the current position through $terminator as one raw text node. */
+    private function RawUntil(string $terminator, string $error): void
     {
         $end = strpos($this->src, $terminator, $this->pos + 1);
         if ($end === false)
             throw $this->Error($error, $this->pos);
+        $start = $this->pos;
         $this->pos = $end + strlen($terminator);
+        $this->AddRaw($start, $this->pos);
+    }
+
+    private function AddRaw(int $start, int $end): void
+    {
+        $this->FlushText($start);
+        if ($end > $start)
+            $this->nodes[] = new TextNode(substr($this->src, $start, $end - $start), $this->PositionAt($start), null, true);
+        $this->textStart = $end;
     }
 
     private function FlushText(int $until): void
     {
         if ($until > $this->textStart)
-            $this->nodes[] = new TextNode(substr($this->src, $this->textStart, $until - $this->textStart), $this->PositionAt($this->textStart));
+        {
+            $text = substr($this->src, $this->textStart, $until - $this->textStart);
+            $this->nodes[] = new TextNode($text, $this->PositionAt($this->textStart), $this->ParseValue($text, $this->options->textInputs));
+        }
         $this->textStart = max($this->textStart, $until);
     }
 

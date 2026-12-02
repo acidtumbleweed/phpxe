@@ -80,40 +80,44 @@ behaviour was a separate, unrelated class. phpxe makes your described design exp
 
 Severity: 🔴 breaks a feature · 🟠 wrong output or likely bug · 🟡 robustness or design.
 
+**Status: every item below is resolved in phpxe.** Each 🔴 item has a dedicated regression test in
+[`tests/RegressionTest.php`](../tests/RegressionTest.php) (R1 to R8), written against the exact failure mode described,
+so none of them can quietly come back.
+
 ### Runtime (Assembly)
 
-| | Issue | Where (Jetson) |
-|---|---|---|
-| 🔴 | **Non-embedded components could not run.** `ComponentInstruction` calls `$componentAsm->ExecuteLinkedAssembly($asm)`, but the signature is `ExecuteLinkedAssembly(Assembly $child)` and it runs `$child->instructions` in `$this`'s context. The arguments are reversed, so it re-runs the *parent's* instructions inside the component (recursion), or throws a TypeError when `$asm` isn't an `Assembly`. | `Instruction/Instructions/ComponentInstruction.php`, `Assembly.php` |
-| 🔴 | **Nested components resolve to the wrong component.** Each component template is compiled by a fresh `CompileSource()` with its own `ComponentRegistry`, but at runtime its `ComponentInstruction`s index into the *page's* registry. Embedding made it worse: `EmbedAssemblyAtIndex` stores only `$asm->Instructions()`, which drops the template's registry entirely. | `Component/ComponentRegistry.php`, `Compiler/CompilerState.php::_CompileComponents` |
-| 🔴 | **Per-request state lives on the cached Assembly.** The heap (variables), stack and collections are fields of `Assembly`, and the README caches the `Assembly` in APCu. Anything set on it is serialized into the cache or leaks between executions. | `Assembly.php` |
-| 🔴 | **`InputSequentialMixed` caches its first result forever** (`if ($this->array != null) return $this->array;`). Inside a `<foreach>`, every iteration repeats the first item's values in multi-token attributes, and the value survives into later requests. | `Input/Inputs/InputSequentialMixed.php` |
-| 🔴 | **`0`, `0.0` and `false` count as "no value".** `IntVariable::HasValue()` and the others use `!= null`, and `HtmlInstruction` fails the render when `!HasValue()`. `<[Count]>` with a count of 0 aborts the page. | `Variable/Variables/*Variable.php` |
-| 🔴 | **The PHP pipeline exports the wrong object**: `var_export($this, true)` exports the exporter, not `$asm`. Separately, `GenericArrayVariable::__set_state` and `StaticArrayVariable::__set_state` read `$arr['variables']` (and `InputArrayVariable` reads `$arr['inputs']`), but the property is `value`, so a correct export still couldn't be imported. | `Compiler/Pipeline/Export/PhpExporter.php`, `Variable/Variables/*` |
-| 🟠 | **No output escaping.** Every variable is echoed raw, which is an XSS hole by default. | `HtmlInstruction`, `InputInstruction` |
-| 🟠 | **`<children />` inside `<if>`/`<foreach>` recurses.** `level` counts *array instructions* on the stack, so inside a component template `<if><children/></if>` resolves level 0 to the `if` itself and re-renders its own children. Children also execute with the component's scope rather than the caller's. | `ChildrenInstruction.php` |
-| 🟠 | `VariableGroup::SetVariable($k, $v, $overwrite)` is inverted: it refuses to write when `$overwrite` is true. | `Variable/VariableGroup.php` |
-| 🟠 | `IfInstruction` treats every string as false, so the README's `<if cond="LoggedIn">` (a static string) is always false. The README also documents a `Conditions()->SetCondition()` API that no longer exists. | `IfInstruction.php`, `README.md` |
-| 🟠 | Component attribute values lose their spaces: `class="a b"` becomes `StaticArrayVariable(['a','b'])` and `Compile()` returns `implode('', …)`, giving `"ab"`. | `InputSequentialStatic`, `StaticArrayVariable` |
-| 🟡 | `ComponentRegistry` stores the *build machine's* absolute export path and `Prime()` ignores import failures, so a moved build directory fails silently, with no error until something else breaks. | `Component/ComponentRegistry.php` |
-| 🟡 | Output is echoed as it goes, so a failure halfway leaves half a page and an `InstructionResult::Fail` with no reason. | `InstructionProcessor.php` |
-| 🟡 | `ProcessStack::LastStack()` returns false when the top is at index 0 (`$last == null`). `Count()` and `PeekLevel()` read undefined keys. | `Stack/ProcessStack.php` |
-| 🟡 | `InstructionProcessor` loops `while ($result == Pending)` with nothing that can make progress, so any instruction that returns `Pending` hangs the request. | `Instruction/InstructionProcessor.php` |
+| | Issue | Where (Jetson) | phpxe |
+|---|---|---|---|
+| 🔴 | **Non-embedded components could not run.** `ComponentInstruction` calls `$componentAsm->ExecuteLinkedAssembly($asm)`, but the signature is `ExecuteLinkedAssembly(Assembly $child)` and it runs `$child->instructions` in `$this`'s context. The arguments are reversed, so it re-runs the *parent's* instructions inside the component (recursion), or throws a TypeError when `$asm` isn't an `Assembly`. | `Instruction/Instructions/ComponentInstruction.php`, `Assembly.php` | ✅ R1: `RegressionTest::testR1_NonEmbeddedComponentsRun` |
+| 🔴 | **Nested components resolve to the wrong component.** Each component template is compiled by a fresh `CompileSource()` with its own `ComponentRegistry`, but at runtime its `ComponentInstruction`s index into the *page's* registry. Embedding made it worse: `EmbedAssemblyAtIndex` stores only `$asm->Instructions()`, which drops the template's registry entirely. | `Component/ComponentRegistry.php`, `Compiler/CompilerState.php::_CompileComponents` | ✅ R2: `testR2_NestedComponentsResolveTheRightComponent` |
+| 🔴 | **Per-request state lives on the cached Assembly.** The heap (variables), stack and collections are fields of `Assembly`, and the README caches the `Assembly` in APCu. Anything set on it is serialized into the cache or leaks between executions. | `Assembly.php` | ✅ R3: `testR3_ExecutingLeavesTheAssemblyUnchanged` |
+| 🔴 | **`InputSequentialMixed` caches its first result forever** (`if ($this->array != null) return $this->array;`). Inside a `<foreach>`, every iteration repeats the first item's values in multi-token attributes, and the value survives into later requests. | `Input/Inputs/InputSequentialMixed.php` | ✅ R4: `testR4_AttributeValuesAreResolvedEveryTime` |
+| 🔴 | **`0`, `0.0` and `false` count as "no value".** `IntVariable::HasValue()` and the others use `!= null`, and `HtmlInstruction` fails the render when `!HasValue()`. `<[Count]>` with a count of 0 aborts the page. | `Variable/Variables/*Variable.php` | ✅ R5: `testR5_FalsyValuesRender` |
+| 🔴 | **The PHP pipeline exports the wrong object**: `var_export($this, true)` exports the exporter, not `$asm`. Separately, `GenericArrayVariable::__set_state` and `StaticArrayVariable::__set_state` read `$arr['variables']` (and `InputArrayVariable` reads `$arr['inputs']`), but the property is `value`, so a correct export still couldn't be imported. | `Compiler/Pipeline/Export/PhpExporter.php`, `Variable/Variables/*` | ✅ R6: `testR6_PhpPipelineRoundTrips` |
+| 🟠 | **No output escaping.** Every variable is echoed raw, which is an XSS hole by default. | `HtmlInstruction`, `InputInstruction` | ✅ Auto-escaping; `HtmlVariable` opts out |
+| 🟠 | **`<children />` inside `<if>`/`<foreach>` recurses.** `level` counts *array instructions* on the stack, so inside a component template `<if><children/></if>` resolves level 0 to the `if` itself and re-renders its own children. Children also execute with the component's scope rather than the caller's. | `ChildrenInstruction.php` | ✅ `<children>` targets component frames, renders in the caller's scope |
+| 🟠 | `VariableGroup::SetVariable($k, $v, $overwrite)` is inverted: it refuses to write when `$overwrite` is true. | `Variable/VariableGroup.php` | ✅ API replaced (`Set()`) |
+| 🟠 | `IfInstruction` treats every string as false, so the README's `<if cond="LoggedIn">` (a static string) is always false. The README also documents a `Conditions()->SetCondition()` API that no longer exists. | `IfInstruction.php`, `README.md` | ✅ Defined truthiness rules + comparisons |
+| 🟠 | Component attribute values lose their spaces: `class="a b"` becomes `StaticArrayVariable(['a','b'])` and `Compile()` returns `implode('', …)`, giving `"ab"`. | `InputSequentialStatic`, `StaticArrayVariable` | ✅ Values kept verbatim |
+| 🟡 | `ComponentRegistry` stores the *build machine's* absolute export path and `Prime()` ignores import failures, so a moved build directory fails silently, with no error until something else breaks. | `Component/ComponentRegistry.php` | ✅ Paths resolved at runtime; load failures throw |
+| 🟡 | Output is echoed as it goes, so a failure halfway leaves half a page and an `InstructionResult::Fail` with no reason. | `InstructionProcessor.php` | ✅ `Render()` buffers and discards on failure |
+| 🟡 | `ProcessStack::LastStack()` returns false when the top is at index 0 (`$last == null`). `Count()` and `PeekLevel()` read undefined keys. | `Stack/ProcessStack.php` | ✅ Stack replaced by lexical scopes |
+| 🟡 | `InstructionProcessor` loops `while ($result == Pending)` with nothing that can make progress, so any instruction that returns `Pending` hangs the request. | `Instruction/InstructionProcessor.php` | ✅ Removed (instructions return `void`) |
 
 ### Compiler and parser
 
-| | Issue | Where (Jetson) |
-|---|---|---|
-| 🔴 | **Custom instructions crash the compiler.** `_ConfigureInstructions` calls `$patterns->Register($name, $class)`, but `PatternService::Register` requires a third `CompileLog` argument, which doesn't exist yet: the log is created *after* the configuration in `Compiler::__construct`. | `CompilerConfiguration.php`, `Compiler.php` |
-| 🔴 | The configuration example says `"embedded": true`, but the code reads `embed`. | `CompilerConfiguration.php` |
-| 🟠 | `$root . $paths['export'] ?? $default`: `.` binds tighter than `??`, so the default never applies, and a missing key raises a warning. | `CompilerConfiguration::_ConfigureSettings` |
-| 🟠 | Real-world HTML breaks the parser: comments (`<!-- <b> -->`), `<!DOCTYPE>`, a literal `<` in text, `<script>`/`<style>` bodies (`if (a<b)`), single-quoted or unquoted attributes. Whitespace inside attribute values is collapsed. | `Compiler/Parser/Parser.php` |
-| 🟠 | A global static flag (`Parser::$parsingAttributeQuotes`) tells input patterns whether they're inside an attribute; an early `return false` leaves it stuck at `true`. | `Parser.php`, `ComponentAttributeInputPattern.php` |
-| 🟠 | Recursive components (`a` uses `b` uses `a`) recurse until the stack overflows. Each page also recompiles every component template it uses. | `CompilerState::_CompileComponents` |
-| 🟡 | `CompilerTask::__construct` does `return $log->LeaveMessage(...)` on an unknown pipeline, leaving the readonly `$pipelineEntry` uninitialized. `CompileSource()` ignores its `$exporter` argument. | `CompilerTask.php`, `Compiler.php` |
-| 🟡 | Tick-based async compilation (`Pending`, `ParseJobs` with a 64-entry bitmask) adds a lot of complexity for no gain, since PHP runs one thread per request. | `Compiler.php`, `CompilerState.php` |
-| 🟡 | Every parse step is logged through monolog at Debug level, and the compiler can't run without a writable log directory. | `Logging/CompileLog.php` |
-| 🟡 | Errors carry no source position: you get "Failed to parse open or single element" with no line or column. | throughout |
+| | Issue | Where (Jetson) | phpxe |
+|---|---|---|---|
+| 🔴 | **Custom instructions crash the compiler.** `_ConfigureInstructions` calls `$patterns->Register($name, $class)`, but `PatternService::Register` requires a third `CompileLog` argument, which doesn't exist yet: the log is created *after* the configuration in `Compiler::__construct`. | `CompilerConfiguration.php`, `Compiler.php` | ✅ R7: `testR7_CustomPatternsFromConfiguration` |
+| 🔴 | The configuration example says `"embedded": true`, but the code reads `embed`. | `CompilerConfiguration.php` | ✅ R8: `testR8_EmbedSettingIsHonoured` |
+| 🟠 | `$root . $paths['export'] ?? $default`: `.` binds tighter than `??`, so the default never applies, and a missing key raises a warning. | `CompilerConfiguration::_ConfigureSettings` | ✅ Configuration rewritten |
+| 🟠 | Real-world HTML breaks the parser: comments (`<!-- <b> -->`), `<!DOCTYPE>`, a literal `<` in text, `<script>`/`<style>` bodies (`if (a<b)`), single-quoted or unquoted attributes. Whitespace inside attribute values is collapsed. | `Compiler/Parser/Parser.php` | ✅ New parser (`ParserTest`) |
+| 🟠 | A global static flag (`Parser::$parsingAttributeQuotes`) tells input patterns whether they're inside an attribute; an early `return false` leaves it stuck at `true`. | `Parser.php`, `ComponentAttributeInputPattern.php` | ✅ Removed (position is passed explicitly) |
+| 🟠 | Recursive components (`a` uses `b` uses `a`) recurse until the stack overflows. Each page also recompiles every component template it uses. | `CompilerState::_CompileComponents` | ✅ Recursion reported; templates compiled once |
+| 🟡 | `CompilerTask::__construct` does `return $log->LeaveMessage(...)` on an unknown pipeline, leaving the readonly `$pipelineEntry` uninitialized. `CompileSource()` ignores its `$exporter` argument. | `CompilerTask.php`, `Compiler.php` | ✅ Removed |
+| 🟡 | Tick-based async compilation (`Pending`, `ParseJobs` with a 64-entry bitmask) adds a lot of complexity for no gain, since PHP runs one thread per request. | `Compiler.php`, `CompilerState.php` | ✅ Removed (single pass) |
+| 🟡 | Every parse step is logged through monolog at Debug level, and the compiler can't run without a writable log directory. | `Logging/CompileLog.php` | ✅ Removed |
+| 🟡 | Errors carry no source position: you get "Failed to parse open or single element" with no line or column. | throughout | ✅ Every error has file:line:column |
 
 ---
 
@@ -134,15 +138,18 @@ Dependency direction: **assembly ← compiler → parser**. The assembly and par
 
 ### Assembly (runtime)
 
-- **`Assembly` is immutable; request state moved to `Context`.** Variables, collections, scopes, loop cursors and
-  component frames are per-request. One assembly can be cached and run concurrently by any number of contexts.
+- **`Assembly` is immutable; request state moved to `Context`.** Variables, scopes, loop cursors and component frames
+  are per-request. One assembly can be cached and run concurrently by any number of contexts.
 - **Component execution is fixed and scoped correctly.** Each frame records the component's assembly, so nested
-  templates use their own registry. Embedded components keep their full `Assembly`. Children and attribute values
-  run in the *caller's* scope (registry, variables, outer component attributes). Components get a local variable
-  scope that their `Process()` can fill.
-- **Inputs resolve fresh every time** (no caching) and return `null` when the value isn't there. *Strict*
-  positions (output, collection names) throw an `AssemblyException` with a clear message, such as
-  `Undefined variable 'Titel'.`. Non-strict positions (`<if cond>`) treat missing as false.
+  templates use their own registry. Embedded components keep their full `Assembly`. Attribute values are resolved
+  in the *caller's* scope and become the component's local variables; children and slots also render in the
+  caller's scope.
+- **Inputs resolve fresh every time** (no caching). An undefined variable or index throws an `AssemblyException`
+  that names it (`Undefined index {user[address][zip]}.`), except in `<if cond>` (missing is false) and with the
+  optional form `{name?}`.
+- **Lexical scoping.** A component template sees its own attributes, its own loop variables and the globals, never
+  the caller's loop variables. Collections are no longer a separate registry: any array or `Traversable` variable
+  can be looped over.
 - **Auto-escaping.** All dynamic output goes through `htmlspecialchars`; `HtmlVariable` is the explicit opt-out.
 - **`Render()`** buffers output and discards it on failure. **`Execute()`** streams.
 - `AssemblyLoader` resolves `build/<name>` at runtime (build directories can move), memoizes, and can cache in APCu.
@@ -155,9 +162,10 @@ Dependency direction: **assembly ← compiler → parser**. The assembly and par
 Rebuilt on the tumbleweed-parser approach: **pure data, no dependencies.** It returns a flat stream of `TextNode` and
 `ElementNode` (with `Attribute`s whose values are `TextValue`/`InputValue` segments) plus line and column positions.
 It handles comments, doctypes, literal `<`, raw `<script>`/`<style>` content, all three attribute quoting styles,
-inputs as names (`<[Tag]>`, `(* - a, b)`) and inputs *inside* attribute values (`href="/post/[Id]"`, which Jetson
-couldn't do). Bracketed text that doesn't match an input's handle pattern stays text (`data-json="[1,2]"`). PHP
-tags are rejected with a message. Concatenating every node's `Raw()` reproduces the source byte for byte (tested).
+inputs as names (`<{tag}>`, `(* - a, b)`), inputs *inside* attribute values (`href="/post/{post[id]}"`) and
+`{variables}` in text, none of which Jetson could do. Braces that don't look like a variable stay text
+(`x-data="{ open: false }"`), and comments, scripts and styles are never interpolated. PHP tags are rejected with a
+message. Concatenating every node's `Raw()` reproduces the source byte for byte (tested).
 
 ### Compiler
 
@@ -175,6 +183,19 @@ tags are rejected with a message. Concatenating every node's `Raw()` reproduces 
 - Configuration from JSON or an array, with relative paths resolved against the config file. Logging and the
   tick/async machinery were removed.
 
+### Syntax (decided)
+
+| Jetson | phpxe |
+|---|---|
+| `<[Name]>`, `attr="[Name]"` | `{name}` anywhere: text, attribute values, `<{name}>` |
+| `{field}` (current collection item) | `<foreach collection="{posts}" as="post">` then `{post[field]}` |
+| `(title)` (component attribute) | `{title}`: attributes are variables inside the component |
+| `(*)`, `(* - a, b)` | unchanged, attribute position only (spread) |
+| `<vars path="a/b">` | removed; index instead: `{a[b][c]}` |
+| collections via `AddCollection()` | any array/`Traversable` variable via `Set()` |
+| `<if cond>` truthiness only | plus `<elseif />`, `<else />`, `eq`/`gt`/`gte`/`lt`/`lte` |
+| | new: `{name?}`, `key="i"`, `<foreach>…<else />`, named `<slot>`s |
+
 ### Not carried over (yet)
 
 - **Component compile hooks** (Jetson's per-component `pattern`) aren't implemented yet. `ICompilerComponent` is
@@ -188,10 +209,9 @@ tags are rejected with a message. Concatenating every node's `Raw()` reproduces 
 What it gets right, and phpxe adopted: data-only output, so it's reusable by tools other than the compiler; position
 tracking for errors; a node model.
 
-New ideas in it that phpxe has **not** adopted yet:
+Adopted later: `{name}` for variables (with `[]` for indexing).
 
-- `{name}` for named variables. In Jetson and phpxe, `{}` means a *collection field* and `[]` a variable.
-- `:Class.Method(args)` and `:Class.Property`: calling PHP from markup.
+Deferred by decision: `:Class.Method(args)` and `:Class.Property` (calling PHP from markup).
 
 Bugs to know about if you keep developing it:
 
@@ -207,15 +227,17 @@ Bugs to know about if you keep developing it:
 
 ## 6. Recommendations and roadmap
 
-1. **Decide the value syntax** (see the question in the hand-off): keep `[var] {field} (attr)`, or move to
-   tumbleweed's `{var}` and add `:Class.Method()`. Both are a small change in the parser options and input factories.
+1. ~~Decide the value syntax~~ Done: `{name}` and `[key]` indexing. Class and method calls are deferred.
 2. **Code generation as a third pipeline.** This is where the name "PHP Executable" leads. Instead of exporting an
    object graph, emit a PHP function per assembly (`echo '<h1>', $e($ctx->v('Title')), '</h1>';`). With opcache and
    JIT that removes nearly all remaining runtime overhead, and the current instruction set maps onto it one to one.
 3. **Dev-mode loader** (opt-in, compiler package): an `AssemblyLoader` that recompiles a page when its source is
    newer than its assembly. This covers "no compiling in production unless the user wants it".
-4. **Template ergonomics:** `<else>`, named slots (`<children name="footer"/>`), default attribute values, and safe
-   JSON output of inputs inside `<script>` (`json_encode` with the HTML-safe flags).
+4. **Template ergonomics:** ~~`<else>`, named slots~~ (done). Still open:
+   - conditional attribute values (`class="card {featured ? 'hot'}"`-style; today you branch the whole element);
+   - default attribute values for components;
+   - variable indexes (`{posts[{i}]}`);
+   - safe JSON output of variables inside `<script>` (`json_encode` with the HTML-safe flags).
 5. **Component assets:** let a component ship CSS/JS that the compiler collects into per-page bundles. That completes
    the "PHP, HTML, CSS and JavaScript" story.
 6. **Compile-time constants:** variables known at build time (site name, asset hashes) folded into static markup.

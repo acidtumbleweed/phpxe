@@ -2,44 +2,83 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly\Instruction\Instructions;
 
-use Acidtumbleweed\Phpxe\Assembly\Collection\CollectionCursor;
 use Acidtumbleweed\Phpxe\Assembly\Context;
 use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
+use Acidtumbleweed\Phpxe\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\InstructionArray;
 use Acidtumbleweed\Phpxe\Assembly\RestoresState;
+use Acidtumbleweed\Phpxe\Assembly\Scope\LoopCursor;
+use Acidtumbleweed\Phpxe\Assembly\Scope\Scope;
+use Acidtumbleweed\Phpxe\Assembly\Variable\Variables;
+use Acidtumbleweed\Phpxe\Assembly\Variable\VariableGroup;
 
 /**
- * <foreach collection="posts"> - repeats its children for each item of a registered collection.
+ * <foreach collection="{posts}" as="post" key="i">...<else />No posts.</foreach>
+ * Repeats its children for each item of an array or Traversable, with the item (and optionally its key) bound as
+ * loop variables. The <else /> part runs when there is nothing to loop over.
  */
 final class ForEachInstruction extends InstructionArray
 {
     use RestoresState;
 
+    /** @var IInstruction[]|null */
+    private ?array $empty = null;
+
     public function __construct(
-        private IInput $collection
+        private IInput $collection,
+        private string $as,
+        private ?string $key = null
     ) {}
+
+    public function AppendChild(IInstruction $instruction): void
+    {
+        if ($this->empty === null)
+            $this->children[] = $instruction;
+        else
+            $this->empty[] = $instruction;
+    }
+
+    public function HasElse(): bool { return $this->empty !== null; }
+
+    public function AddElse(): void
+    {
+        if ($this->empty !== null)
+            throw new AssemblyException('<foreach> can only have one <else>.');
+        $this->empty = [];
+    }
 
     public function Process(Context $ctx): void
     {
-        $name = (string)$this->collection->Resolve($ctx);
-        $collection = $ctx->Collections()->Get($name)
-            ?? throw new AssemblyException("Collection '$name' has not been registered.");
+        $variable = $this->collection->Resolve($ctx);
+        $items = $variable === null ? [] : Variables::Iterable($variable);
+        if ($items === null)
+            throw new AssemblyException('<foreach> can only loop over an array or Traversable, got ' . get_debug_type($variable->GetValue()) . '.');
 
-        $count = $collection->Count();
-        if ($count === 0)
+        if ($items === [])
+        {
+            if ($this->empty !== null)
+                $ctx->ExecuteInstructions($this->empty);
             return;
+        }
 
-        $cursor = new CollectionCursor($collection);
-        $ctx->PushCursor($cursor);
+        $cursor = new LoopCursor(count($items));
+        $variables = new VariableGroup();
+        $ctx->PushScope(new Scope($variables, $cursor));
         try
         {
-            for ($cursor->index = 0; $cursor->index < $count; ++$cursor->index)
+            foreach ($items as $key => $item)
+            {
+                $variables->Set($this->as, $item);
+                if ($this->key !== null)
+                    $variables->Set($this->key, $key);
                 $ctx->ExecuteInstructions($this->children);
+                ++$cursor->index;
+            }
         }
         finally
         {
-            $ctx->PopCursor();
+            $ctx->PopScope();
         }
     }
 }

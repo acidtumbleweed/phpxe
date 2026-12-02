@@ -2,15 +2,27 @@
 <html lang="en">
 <head>
     <meta charset="utf-8">
-    <title><(title)> · <[SiteName]></title>
+    <title>{title} · {siteName}</title>
     <style>
         body { font-family: system-ui, sans-serif; max-width: 40rem; margin: 2rem auto; padding: 0 1rem; }
+        nav a { margin-right: 1rem; }
+        nav a.active { font-weight: bold; }
         .post-card { border: 1px solid #ddd; border-radius: 8px; padding: 1rem; margin: 1rem 0; }
-        .post-card.featured { border-color: #c60; }
     </style>
+    <children slot="head" />
 </head>
 <body>
-    <header><a href="/"><[SiteName]></a></header>
+    <header>
+        <nav>
+            <foreach collection="{menu}" as="link">
+                <if cond="{link[url]}" eq="{path}">
+                    <a class="active" href="{link[url]}">{link[text]}</a>
+                <else />
+                    <a href="{link[url]}">{link[text]}</a>
+                </if>
+            </foreach>
+        </nav>
+    </header>
     <main><children /></main>
 </body>
 </html>

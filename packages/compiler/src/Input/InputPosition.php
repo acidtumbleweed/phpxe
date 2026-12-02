@@ -7,12 +7,12 @@ namespace Acidtumbleweed\Phpxe\Compiler\Input;
  */
 enum InputPosition
 {
-    /** <[Name]> */
+    /** {name} in text, or <{name}> */
     case Text;
-    /** <[Tag] ...> */
+    /** <{tag} ...> */
     case ElementName;
     /** <div (*)> */
     case AttributeName;
-    /** <div class="[Theme]"> */
+    /** <div class="{theme}"> */
     case AttributeValue;
 }

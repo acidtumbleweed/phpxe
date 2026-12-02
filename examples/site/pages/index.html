@@ -1,9 +1,12 @@
 <layout title="Home">
+    <slot name="head"><meta name="description" content="Latest posts"></slot>
+
     <h1>Latest posts</h1>
-    <if not cond="HasPosts"><p>Nothing here yet.</p></if>
-    <foreach collection="posts">
-        <post-card id="{id}" title="{title}" body="{body}">
+    <foreach collection="{posts}" as="post">
+        <post-card id="{post[id]}" title="{post[title]}" body="{post[body]}">
             <is_first><strong>Newest!</strong></is_first>
         </post-card>
+    <else />
+        <p>Nothing here yet.</p>
     </foreach>
 </layout>

@@ -11,6 +11,6 @@ final class GreetingCompiler extends Greeting implements ICompilerComponent
 {
     public static function Template(): string
     {
-        return '<p class="greeting"><[Message]></p>';
+        return '<p class="greeting"><{Message}></p>';
     }
 }

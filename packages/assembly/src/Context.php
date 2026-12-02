@@ -2,38 +2,33 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly;
 
-use Acidtumbleweed\Phpxe\Assembly\Collection\ArrayCollection;
-use Acidtumbleweed\Phpxe\Assembly\Collection\CollectionCursor;
-use Acidtumbleweed\Phpxe\Assembly\Collection\CollectionRegistry;
-use Acidtumbleweed\Phpxe\Assembly\Collection\ICollection;
 use Acidtumbleweed\Phpxe\Assembly\Component\ComponentFrame;
 use Acidtumbleweed\Phpxe\Assembly\Component\ComponentRegistry;
 use Acidtumbleweed\Phpxe\Assembly\Component\IComponent;
 use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
-use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\Instructions\ComponentInstruction;
+use Acidtumbleweed\Phpxe\Assembly\Scope\LoopCursor;
+use Acidtumbleweed\Phpxe\Assembly\Scope\Scope;
 use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
 use Acidtumbleweed\Phpxe\Assembly\Variable\VariableGroup;
 
 /**
- * Everything that belongs to a single execution of an assembly: variables, collections and the runtime stacks.
+ * Everything that belongs to a single execution of an assembly: variables and the runtime stacks.
  *
- * Usage:
  *   $ctx = $loader->Context('index');
- *   $ctx->Set('SiteTitle', 'phpxe')->AddCollection('posts', $rows);
+ *   $ctx->Set('SiteName', 'phpxe')->Set('posts', $rows);
  *   $ctx->Execute();            // echoes the page, or
  *   $html = $ctx->Render();     // returns it
+ *
+ * Scoping is lexical. Inside a component template, {name} resolves from the template's own loops, then the
+ * component's attributes, then the globals; it never sees the caller's loop variables. Children (<children />)
+ * render in the caller's scope.
  */
 final class Context
 {
-    private VariableGroup $globals;
-
-    /** @var VariableGroup[] Variable scopes, innermost last. Index 0 is always $globals. */
+    /** @var Scope[] Innermost last. Index 0 is always the globals. */
     private array $scopes;
-
-    /** @var CollectionCursor[] Active foreach loops, innermost last. */
-    private array $cursors = [];
 
     /** @var ComponentFrame[] Active component invocations, innermost last. */
     private array $frames = [];
@@ -41,16 +36,12 @@ final class Context
     /** @var array<class-string, IComponent> */
     private array $componentInstances = [];
 
-    private CollectionRegistry $collections;
-
     public function __construct(
         private readonly Assembly $assembly,
         private readonly ?AssemblyLoader $loader = null
     )
     {
-        $this->globals = new VariableGroup();
-        $this->scopes = [$this->globals];
-        $this->collections = new CollectionRegistry();
+        $this->scopes = [new Scope()];
     }
 
     public function Assembly(): Assembly { return $this->assembly; }
@@ -59,34 +50,37 @@ final class Context
 
     // region Variables
 
-    /** The root variable group for this request. */
-    public function Globals(): VariableGroup { return $this->globals; }
+    /** The global variables for this request. */
+    public function Globals(): VariableGroup { return $this->scopes[0]->variables; }
 
-    /** The innermost variable scope (the component's local scope while a component is processing). */
-    public function Variables(): VariableGroup { return $this->scopes[count($this->scopes) - 1]; }
+    /** The innermost scope's variables (a component's locals while its Process() runs). */
+    public function Variables(): VariableGroup { return $this->scopes[count($this->scopes) - 1]->variables; }
 
     /**
-     * Sets a variable in the current scope, converting plain PHP values (string, int, float, bool, array) to variables.
+     * Sets a variable in the current scope. Plain PHP values are converted: strings, numbers, bools, arrays
+     * (lists of rows for <foreach>, or maps to index with {name[key]}) and objects.
      */
-    public function Set(string|int $name, mixed $value): self
+    public function Set(string $name, mixed $value): self
     {
         $this->Variables()->Set($name, $value);
         return $this;
     }
 
-    /** Resolves a variable by walking the scopes from the innermost outwards. */
-    public function LookupVariable(string|int $name): ?IVariable
+    public function LookupVariable(string $name): ?IVariable
     {
-        for ($i = count($this->scopes) - 1; $i >= 0; --$i)
+        for ($i = count($this->scopes) - 1; $i > 0; --$i)
         {
-            $variable = $this->scopes[$i]->GetVariable($name);
+            $scope = $this->scopes[$i];
+            $variable = $scope->variables->GetVariable($name);
             if ($variable !== null)
                 return $variable;
+            if ($scope->boundary)
+                break;
         }
-        return null;
+        return $this->scopes[0]->variables->GetVariable($name);
     }
 
-    public function PushScope(VariableGroup $scope): void { $this->scopes[] = $scope; }
+    public function PushScope(Scope $scope): void { $this->scopes[] = $scope; }
 
     public function PopScope(): void
     {
@@ -94,29 +88,17 @@ final class Context
             array_pop($this->scopes);
     }
 
-    // endregion
-
-    // region Collections
-
-    public function Collections(): CollectionRegistry { return $this->collections; }
-
-    /**
-     * Registers a collection for <foreach collection="...">. Accepts an ICollection or any iterable of rows,
-     * where each row is an array/object whose fields are read with {field} inputs.
-     */
-    public function AddCollection(string $name, ICollection|iterable $collection): self
+    /** The innermost <foreach> in the current lexical scope. */
+    public function Loop(): ?LoopCursor
     {
-        $this->collections->Add($name, $collection instanceof ICollection ? $collection : new ArrayCollection($collection));
-        return $this;
-    }
-
-    public function PushCursor(CollectionCursor $cursor): void { $this->cursors[] = $cursor; }
-
-    public function PopCursor(): void { array_pop($this->cursors); }
-
-    public function Cursor(): ?CollectionCursor
-    {
-        return $this->cursors[count($this->cursors) - 1] ?? null;
+        for ($i = count($this->scopes) - 1; $i > 0; --$i)
+        {
+            if ($this->scopes[$i]->loop !== null)
+                return $this->scopes[$i]->loop;
+            if ($this->scopes[$i]->boundary)
+                break;
+        }
+        return null;
     }
 
     // endregion
@@ -137,8 +119,8 @@ final class Context
     }
 
     /**
-     * Invokes a component: runs its runtime class (if any), then executes its template assembly with the
-     * invocation's attributes and children available to it.
+     * Invokes a component: resolves its attributes (in the caller's scope), makes them the component's local
+     * variables, runs its runtime class (if any), then executes its template.
      */
     public function RunComponent(ComponentInstruction $instruction): void
     {
@@ -147,14 +129,23 @@ final class Context
         $meta = $registry->MetaData($index);
         $assembly = $registry->ResolveAssembly($index, $this->loader);
 
-        $frame = new ComponentFrame($instruction, $assembly, count($this->scopes));
+        $values = [];
+        $locals = new VariableGroup();
+        foreach ($instruction->AttributeInputs() as $name => $input)
+        {
+            $value = $input->Resolve($this);
+            if ($value !== null)
+                $locals->Set($name, $values[$name] = $value);
+        }
+
+        $frame = new ComponentFrame($instruction, $assembly, count($this->scopes), $values);
         $this->frames[] = $frame;
-        $this->scopes[] = new VariableGroup();
+        $this->scopes[] = new Scope($locals, null, true);
 
         try
         {
             $class = $meta->RuntimeClass();
-            if ($class !== null && !$this->ComponentInstance($class)->Process($this, $instruction))
+            if ($class !== null && !$this->ComponentInstance($class)->Process($this, $frame))
                 return;
 
             $this->ExecuteInstructions($assembly->Instructions());
@@ -167,47 +158,28 @@ final class Context
     }
 
     /**
-     * Renders the children authored inside a component invocation. Children belong to the caller, so they run with
-     * the caller's component registry, variable scopes and attribute scope ($level 0 = the innermost component).
+     * Renders the content authored inside a component invocation: the default children, or a named <slot>.
+     * It runs in the caller's scope ($level 0 = the innermost component).
      */
-    public function RenderChildren(int $level = 0): void
+    public function RenderChildren(int $level = 0, ?string $slot = null): void
     {
         $index = count($this->frames) - 1 - $level;
         if ($index < 0)
             throw new AssemblyException('<children /> was used outside of a component template.');
 
         $frame = $this->frames[$index];
-        $this->InCallerScope($index, fn() => $this->ExecuteInstructions($frame->instruction->Children()));
-    }
+        $instructions = $slot === null ? $frame->instruction->Children() : $frame->instruction->Slot($slot);
+        if ($instructions === [])
+            return;
 
-    /**
-     * Resolves one of a component invocation's attribute inputs in the scope of whoever invoked the component.
-     */
-    public function ResolveInCallerScope(ComponentInstruction $owner, IInput $input): ?IVariable
-    {
-        for ($index = count($this->frames) - 1; $index >= 0; --$index)
-        {
-            if ($this->frames[$index]->instruction === $owner)
-                return $this->InCallerScope($index, fn() => $input->Resolve($this));
-        }
-
-        // Not currently executing (e.g. inspected by a test): resolve in the current scope.
-        return $input->Resolve($this);
-    }
-
-    /**
-     * Runs $fn as if the component frame at $index (and everything inside it) had not been entered yet.
-     */
-    private function InCallerScope(int $index, callable $fn): mixed
-    {
         $savedFrames = $this->frames;
         $savedScopes = $this->scopes;
-        $this->scopes = array_slice($this->scopes, 0, $this->frames[$index]->scopeDepth);
+        $this->scopes = array_slice($this->scopes, 0, $frame->scopeDepth);
         $this->frames = array_slice($this->frames, 0, $index);
 
         try
         {
-            return $fn();
+            $this->ExecuteInstructions($instructions);
         }
         finally
         {
@@ -220,9 +192,9 @@ final class Context
     {
         if (!isset($this->componentInstances[$class]))
         {
-            $instance = new $class();
+            $instance = class_exists($class) ? new $class() : null;
             if (!$instance instanceof IComponent)
-                throw new AssemblyException("Component class '$class' does not implement IComponent.");
+                throw new AssemblyException("Component class '$class' does not exist or does not implement IComponent.");
             $this->componentInstances[$class] = $instance;
         }
         return $this->componentInstances[$class];

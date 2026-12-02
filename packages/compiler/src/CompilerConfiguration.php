@@ -4,16 +4,17 @@ namespace Acidtumbleweed\Phpxe\Compiler;
 
 use Acidtumbleweed\Phpxe\Assembly\Instruction\Instructions\CursorInstruction;
 use Acidtumbleweed\Phpxe\Compiler\Component\ComponentDefinition;
-use Acidtumbleweed\Phpxe\Compiler\Input\Factories\CollectionItemInputFactory;
-use Acidtumbleweed\Phpxe\Compiler\Input\Factories\ComponentAttributeInputFactory;
-use Acidtumbleweed\Phpxe\Compiler\Input\Factories\NamedVariableInputFactory;
+use Acidtumbleweed\Phpxe\Compiler\Input\Factories\AttributeSpreadInputFactory;
+use Acidtumbleweed\Phpxe\Compiler\Input\Factories\VariableInputFactory;
 use Acidtumbleweed\Phpxe\Compiler\Input\IInputFactory;
 use Acidtumbleweed\Phpxe\Compiler\Pattern\IPattern;
 use Acidtumbleweed\Phpxe\Compiler\Pattern\Patterns\ChildrenPattern;
 use Acidtumbleweed\Phpxe\Compiler\Pattern\Patterns\CursorPattern;
+use Acidtumbleweed\Phpxe\Compiler\Pattern\Patterns\ElseIfPattern;
+use Acidtumbleweed\Phpxe\Compiler\Pattern\Patterns\ElsePattern;
 use Acidtumbleweed\Phpxe\Compiler\Pattern\Patterns\ForEachPattern;
 use Acidtumbleweed\Phpxe\Compiler\Pattern\Patterns\IfPattern;
-use Acidtumbleweed\Phpxe\Compiler\Pattern\Patterns\VarsPattern;
+use Acidtumbleweed\Phpxe\Compiler\Pattern\Patterns\SlotPattern;
 use Acidtumbleweed\Phpxe\Parser\ParserOptions;
 
 /**
@@ -49,15 +50,16 @@ final class CompilerConfiguration
     {
         $this->parser = new ParserOptions();
         $this->inputs = [
-            '[]' => new NamedVariableInputFactory(),
-            '{}' => new CollectionItemInputFactory(),
-            '()' => new ComponentAttributeInputFactory(),
+            '{}' => new VariableInputFactory(),
+            '()' => new AttributeSpreadInputFactory(),
         ];
         $this->patterns = [
             'if' => new IfPattern(),
+            'elseif' => new ElseIfPattern(),
+            'else' => new ElsePattern(),
             'foreach' => new ForEachPattern(),
-            'vars' => new VarsPattern(),
             'children' => new ChildrenPattern(),
+            'slot' => new SlotPattern(),
             'is_first' => new CursorPattern(CursorInstruction::FIRST),
             'is_last' => new CursorPattern(CursorInstruction::LAST),
             'is_at' => new CursorPattern(CursorInstruction::AT),

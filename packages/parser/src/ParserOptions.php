@@ -10,18 +10,19 @@ final class ParserOptions
     /**
      * @param array<string, string> $inputs    Two-character delimiter pair => regex the handle must match.
      *                                          A bracketed token whose handle doesn't match stays plain text.
-     * @param string[]              $rawText   Elements whose content is passed through untouched.
+     * @param string[]              $rawText    Elements whose content is passed through untouched.
+     * @param string[]              $textInputs Delimiter pairs that are also recognized in text content.
      */
     public function __construct(
         public array $inputs = [
-            // [Name] - named variable
-            '[]' => '/^[A-Za-z_][\w.\-]*$/',
-            // {field} - field of the current foreach item, {.} is the item itself
-            '{}' => '/^(\.|[A-Za-z_][\w.\-]*|\d+)$/',
-            // (name), (a, b), (*), (* - a, b) - component attributes
+            // {name}, {name[key][0]}, {name?} - a variable, optionally indexed, optionally optional
+            '{}' => '/^[A-Za-z_][\w\-]*(\[[^\[\]{}<>"\'\s][^\[\]{}<>"\']*\])*\??$/',
+            // (*), (* - a, b), (a, b) - spread the current component's attributes: <button (*)>
             '()' => '/^\s*(\*(\s*-\s*[\w\-:]+(\s*,\s*[\w\-:]+)*)?|[\w\-:]+(\s*,\s*[\w\-:]+)*)\s*$/',
         ],
         public array $rawText = ['script', 'style'],
+        // Inputs recognized in text content ("Hello {name}"). Others only work as names and attribute values.
+        public array $textInputs = ['{}'],
     ) {}
 
     public function WithInput(string $delimiters, string $handlePattern): self

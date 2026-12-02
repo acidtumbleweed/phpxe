@@ -13,7 +13,7 @@ use Acidtumbleweed\Phpxe\Parser\Parser;
  * Compiles phpxe markup into assemblies.
  *
  *   $compiler = new Compiler(CompilerConfiguration::FromFile('phpxe.json'));
- *   $assembly = $compiler->Compile('<h1><[Title]></h1>');        // in memory
+ *   $assembly = $compiler->Compile('<h1>{title}</h1>');          // in memory
  *   $compiler->Build('pages', 'build');                          // a whole site, ready to deploy
  *
  * Each component template is compiled once per Compiler instance and shared by every page that uses it.

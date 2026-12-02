@@ -38,14 +38,21 @@ abstract class TestCase extends \PHPUnit\Framework\TestCase
         return $assembly->CreateContext($loader);
     }
 
-    protected function Render(string $source, array $variables = [], array $collections = []): string
+    protected function Render(string $source, array $variables = []): string
     {
         $ctx = $this->Context($source);
         foreach ($variables as $name => $value)
             $ctx->Set($name, $value);
-        foreach ($collections as $name => $rows)
-            $ctx->AddCollection($name, $rows);
         return $ctx->Render();
+    }
+
+    /** Compiles with extra template-only components given inline as name => markup. */
+    protected function WithComponents(array $templates): void
+    {
+        $dir = self::TempDir();
+        foreach ($templates as $name => $markup)
+            file_put_contents("$dir/$name.html", $markup);
+        $this->compiler = new Compiler($this->Configuration()->DiscoverComponents($dir, true));
     }
 
     protected static function TempDir(): string

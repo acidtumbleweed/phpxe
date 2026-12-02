@@ -3,7 +3,7 @@
 namespace Acidtumbleweed\Phpxe\Parser\Value;
 
 /**
- * An input such as [Name], {field} or (title). The parser only identifies it; the compiler decides what it means.
+ * An input such as {name}, {post[title]} or (*). The parser only identifies it; the compiler decides what it means.
  */
 final class InputValue implements IValue
 {

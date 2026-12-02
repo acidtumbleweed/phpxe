@@ -6,7 +6,6 @@ use Acidtumbleweed\Phpxe\Assembly\Assembly;
 use Acidtumbleweed\Phpxe\Assembly\Component\ComponentRegistry;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ConcatInput;
-use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\NamedVariableInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\StaticInput;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\InstructionArray;
@@ -63,7 +62,10 @@ final class CompileContext
         foreach ($nodes as $node)
         {
             if ($node instanceof TextNode)
-                $this->Html($node->text);
+            {
+                foreach ($node->segments as $segment)
+                    $this->Html($segment instanceof InputValue ? $this->Input($segment, InputPosition::Text, $node) : $segment->Raw());
+            }
             elseif ($node instanceof ElementNode)
                 $this->Element($node);
         }
@@ -83,7 +85,7 @@ final class CompileContext
     {
         if (!$element->HasStaticName())
         {
-            // <[Name]> on its own outputs the input; with attributes or as an end tag it is a dynamically named element.
+            // <{name}> on its own outputs the input; with attributes or as an end tag it is a dynamically named element.
             if ($element->closure !== ElementClosure::End && $element->attributes === [])
                 $this->Html($this->Input($element->name, InputPosition::Text, $element));
             else
@@ -108,6 +110,12 @@ final class CompileContext
         }
 
         $instruction = $pattern !== null ? $pattern->Compile($element, $this) : $this->ComponentInstruction($element);
+        if ($instruction === null)
+        {
+            // The pattern modified the enclosing element (e.g. <else />); following content starts a new HTML run.
+            $this->html = null;
+            return;
+        }
         $this->Add($instruction);
 
         if ($element->closure === ElementClosure::Open)
@@ -233,14 +241,35 @@ final class CompileContext
     }
 
     /**
-     * Like RequireAttributeInput, but a bare name (cond="LoggedIn") is shorthand for the variable [LoggedIn].
+     * An attribute that must hold a variable, such as cond="{loggedIn}" or collection="{posts}".
      */
-    public function NameOrInput(ElementNode $element, string $name): IInput
+    public function VariableAttributeInput(ElementNode $element, string $name, string $example): IInput
     {
         $attribute = $element->Attribute($name);
-        if ($attribute !== null && $attribute->IsStaticValue() && preg_match('/^[A-Za-z_][\w.\-]*$/', $attribute->RawValue()))
-            return new NamedVariableInput($attribute->RawValue());
-        return $this->RequireAttributeInput($element, $name);
+        if ($attribute === null || $attribute->value === null || $attribute->IsStaticValue())
+            throw $this->Error("<{$element->Name()}> needs a variable in $name=\"...\", e.g. $example", $element);
+        return $this->AttributeInput($attribute, $element);
+    }
+
+    /**
+     * An attribute that must be a plain name known at compile time, such as as="post" or slot="head".
+     */
+    public function NameAttribute(ElementNode $element, string $name, bool $required): ?string
+    {
+        $attribute = $element->Attribute($name);
+        if ($attribute === null)
+            return $required ? throw $this->Error("<{$element->Name()}> requires a $name=\"...\" attribute", $element) : null;
+
+        $value = $attribute->RawValue();
+        if (!$attribute->IsStaticValue() || !preg_match('/^[A-Za-z_][\w\-]*$/', $value))
+            throw $this->Error("<{$element->Name()}> $name=\"...\" must be a plain name like \"post\", not \"$value\"", $element);
+        return $value;
+    }
+
+    /** The innermost open phpxe element's instruction (if, foreach, a component...), or null at the top level. */
+    public function OpenInstruction(): ?InstructionArray
+    {
+        return $this->open === [] ? null : end($this->open)['instruction'];
     }
 
     public function Input(IValue $value, InputPosition $position, INode $node): IInput
@@ -251,7 +280,14 @@ final class CompileContext
         $factory = $this->compiler->Configuration()->InputFactory($value->delimiters)
             ?? throw $this->Error("No input factory is registered for {$value->delimiters}", $node);
 
-        return $factory->Create($value->handle, $position);
+        try
+        {
+            return $factory->Create($value->handle, $position);
+        }
+        catch (CompileException $e)
+        {
+            throw $this->Error($e->getMessage(), $node);
+        }
     }
 
     public static function Guess(string $text): \Acidtumbleweed\Phpxe\Assembly\Variable\IVariable

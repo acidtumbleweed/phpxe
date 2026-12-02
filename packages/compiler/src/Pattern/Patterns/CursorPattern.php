@@ -17,7 +17,7 @@ final class CursorPattern implements IPattern
         private readonly int $kind
     ) {}
 
-    public function Compile(ElementNode $element, CompileContext $ctx): IInstruction
+    public function Compile(ElementNode $element, CompileContext $ctx): ?IInstruction
     {
         $index = $this->kind === CursorInstruction::AT ? $ctx->RequireAttributeInput($element, 'index') : null;
         return new CursorInstruction($this->kind, $element->HasAttribute('not'), $index);

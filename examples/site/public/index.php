@@ -10,8 +10,8 @@ use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\PhpImporter;
 require __DIR__ . '/../vendor/autoload.php';
 
 $posts = [
-    ['id' => 2, 'title' => 'Compiling HTML', 'body' => 'phpxe does the guesswork at build time so requests just run instructions in order.'],
-    ['id' => 1, 'title' => 'Hello <world>', 'body' => 'Variables are escaped automatically, so this title is safe.'],
+    ['id' => 2, 'title' => 'Compiling HTML', 'tags' => ['phpxe', 'performance'], 'body' => 'phpxe does the guesswork at build time so requests just run instructions in order.'],
+    ['id' => 1, 'title' => 'Hello <world>', 'tags' => [], 'body' => 'Variables are escaped automatically, so this title is safe.'],
 ];
 
 // "php" format + opcache: assemblies load from shared memory. Pass an APCu prefix as a third argument to also cache.
@@ -27,11 +27,14 @@ if ($path === '/blog/post')
         http_response_code(404);
         exit('Not found');
     }
-    $ctx = $loader->Context('blog/post')->Set('PostTitle', $post['title'])->Set('PostBody', $post['body']);
+    $ctx = $loader->Context('blog/post')->Set('post', $post);
 }
 else
 {
-    $ctx = $loader->Context('index')->Set('HasPosts', $posts !== [])->AddCollection('posts', $posts);
+    $ctx = $loader->Context('index')->Set('posts', $posts);
 }
 
-$ctx->Set('SiteName', 'phpxe example')->Execute();
+$ctx->Set('siteName', 'phpxe example')
+    ->Set('path', $path)
+    ->Set('menu', [['url' => '/', 'text' => 'Home'], ['url' => '/blog/post', 'text' => 'Latest post']])
+    ->Execute();

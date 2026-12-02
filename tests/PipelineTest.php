@@ -24,8 +24,8 @@ final class PipelineTest extends TestCase
         $pages = self::TempDir();
         $out = self::TempDir();
         mkdir("$pages/blog");
-        file_put_contents("$pages/index.html", '<h1><[Title]></h1><card title="[Title]"><greeting name="[Title]" /></card>');
-        file_put_contents("$pages/blog/post.html", '<foreach collection="posts"><badge tone="{tone}"><{title}></badge></foreach>');
+        file_put_contents("$pages/index.html", '<h1><{title}></h1><card title="{title}"><greeting name="{title}" /></card>');
+        file_put_contents("$pages/blog/post.html", '<foreach collection="{posts}" as="p"><badge tone="{p[tone]}"><{p[title]}></badge></foreach>');
 
         // Card is exported to com/card; greeting and badge are embedded.
         $config = $this->Configuration();
@@ -35,10 +35,10 @@ final class PipelineTest extends TestCase
 
         // From here on only the assembly package is used.
         $loader = new AssemblyLoader($out, $exporter->Importer());
-        $html = $loader->Context('index')->Set('Title', 'T')->Render();
+        $html = $loader->Context('index')->Set('title', 'T')->Render();
         $this->assertSame("<h1>T</h1><section class=\"card \">\n  <h2>T</h2>\n  <p class=\"greeting\">Hello, T!</p>\n</section>", $html);
 
-        $html = $loader->Context('blog/post')->AddCollection('posts', [['tone' => 'new', 'title' => 'A']])->Render();
+        $html = $loader->Context('blog/post')->Set('posts', [['tone' => 'new', 'title' => 'A']])->Render();
         $this->assertSame('<span class="badge new">A</span>', $html);
     }
 

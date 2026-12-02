@@ -7,19 +7,20 @@ use Acidtumbleweed\Phpxe\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Phpxe\Assembly\RestoresState;
 
 /**
- * <children /> inside a component template renders the markup authored between the component's tags.
- * level="1" renders the children of the component one level further out, and so on.
+ * Inside a component template: <children /> renders the markup authored between the component's tags,
+ * <children slot="head" /> renders a named <slot>, and level="1" reaches one component further out.
  */
 final class ChildrenInstruction implements IInstruction
 {
     use RestoresState;
 
     public function __construct(
-        private int $level = 0
+        private int $level = 0,
+        private ?string $slot = null
     ) {}
 
     public function Process(Context $ctx): void
     {
-        $ctx->RenderChildren($this->level);
+        $ctx->RenderChildren($this->level, $this->slot);
     }
 }

@@ -2,20 +2,22 @@
 
 namespace Acidtumbleweed\Phpxe\Assembly\Instruction\Instructions;
 
-use Acidtumbleweed\Phpxe\Assembly\Component\IComponentAttributes;
 use Acidtumbleweed\Phpxe\Assembly\Context;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
+use Acidtumbleweed\Phpxe\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\InstructionArray;
 use Acidtumbleweed\Phpxe\Assembly\RestoresState;
-use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
 
 /**
- * An invocation of a component, e.g. <card title="[PostTitle]">...</card>. Its children are the markup between the
- * tags, rendered by <children /> in the component's template.
+ * An invocation of a component, e.g. <card title="{post[title]}">...</card>. The markup between the tags is its
+ * children (rendered by <children />); <slot name="x"> blocks among them are named content (<children slot="x" />).
  */
-final class ComponentInstruction extends InstructionArray implements IComponentAttributes
+final class ComponentInstruction extends InstructionArray
 {
     use RestoresState;
+
+    /** @var array<string, SlotInstruction> */
+    private array $slots = [];
 
     /**
      * @param int                   $component  Index into the owning assembly's component registry.
@@ -28,28 +30,25 @@ final class ComponentInstruction extends InstructionArray implements IComponentA
 
     public function ComponentIndex(): int { return $this->component; }
 
+    /** @return array<string, IInput> */
+    public function AttributeInputs(): array { return $this->attributes; }
+
+    public function AppendChild(IInstruction $instruction): void
+    {
+        if ($instruction instanceof SlotInstruction)
+            $this->slots[$instruction->Name()] = $instruction;
+        else
+            parent::AppendChild($instruction);
+    }
+
+    /** @return IInstruction[] */
+    public function Slot(string $name): array
+    {
+        return isset($this->slots[$name]) ? $this->slots[$name]->Children() : [];
+    }
+
     public function Process(Context $ctx): void
     {
         $ctx->RunComponent($this);
-    }
-
-    public function AttributeNames(): array
-    {
-        return array_map('strval', array_keys($this->attributes));
-    }
-
-    public function HasAttribute(string $name): bool
-    {
-        return isset($this->attributes[$name]);
-    }
-
-    public function GetAttribute(Context $ctx, string $name): ?IVariable
-    {
-        $input = $this->attributes[$name] ?? null;
-        if ($input === null)
-            return null;
-
-        // Attribute values belong to the caller: resolve them outside of this component's own scope.
-        return $ctx->ResolveInCallerScope($this, $input);
     }
 }

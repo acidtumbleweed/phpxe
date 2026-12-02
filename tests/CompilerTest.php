@@ -10,6 +10,7 @@ use Acidtumbleweed\Phpxe\Compiler\Component\ComponentDefinition;
 use Acidtumbleweed\Phpxe\Tests\Fixtures\Badge;
 use Acidtumbleweed\Phpxe\Tests\Fixtures\Greeting;
 use Acidtumbleweed\Phpxe\Tests\Fixtures\GreetingCompiler;
+use PHPUnit\Framework\Attributes\DataProvider;
 
 final class CompilerTest extends TestCase
 {
@@ -23,8 +24,7 @@ final class CompilerTest extends TestCase
 
     public function testInputsAreSplicedIntoTheSurroundingMarkup(): void
     {
-        $assembly = $this->compiler->Compile('<p>Hi <[Name]>!</p>');
-        $instruction = $assembly->Instructions()[0];
+        $instruction = $this->compiler->Compile('<p>Hi <{name}>!</p>')->Instructions()[0];
         $this->assertInstanceOf(HtmlInstruction::class, $instruction);
         $this->assertCount(3, $instruction->Segments());
     }
@@ -37,7 +37,7 @@ final class CompilerTest extends TestCase
 
     public function testCompiledAssembliesReferenceNoCompilerClasses(): void
     {
-        $assembly = $this->compiler->Compile('<greeting name="x" /><badge tone="ok">b</badge><card title="t">c</card><if cond="A">a</if>');
+        $assembly = $this->compiler->Compile('<greeting name="x" /><badge tone="ok">b</badge><card title="t">c</card><if cond="{a}">a<else />b</if>');
         $serialized = serialize($assembly);
         $this->assertStringNotContainsString('Phpxe\\Compiler', $serialized);
         $this->assertStringNotContainsString('Phpxe\\Parser', $serialized);
@@ -64,29 +64,39 @@ final class CompilerTest extends TestCase
         $compiler->Compile('<a />');
     }
 
-    public function testMismatchedEndTag(): void
-    {
-        $this->expectException(CompileException::class);
-        $this->expectExceptionMessage('</if> found, but <foreach> (opened at 1:15) is still open (test:1:39)');
-        $this->compiler->Compile('<if cond="A"> <foreach collection="x"></if>', 'test');
-    }
-
-    public function testUnclosedPattern(): void
-    {
-        $this->expectException(CompileException::class);
-        $this->expectExceptionMessage('<if> is never closed');
-        $this->compiler->Compile('<if cond="A">');
-    }
-
-    public function testRequiredAttribute(): void
-    {
-        $this->expectException(CompileException::class);
-        $this->expectExceptionMessage('<foreach> requires a collection="..." attribute');
-        $this->compiler->Compile('<foreach></foreach>');
-    }
-
     public function testHtmlEndTagsDoNotNeedToMatch(): void
     {
         $this->assertSame('<ul><li>a<li>b</ul><br>', $this->Render('<ul><li>a<li>b</ul><br>'));
+    }
+
+    public static function Errors(): array
+    {
+        return [
+            'mismatched end tag' => ['<if cond="{a}"> <foreach collection="{x}" as="y"></if>', '</if> found, but <foreach> (opened at 1:17) is still open (test:1:50)'],
+            'unclosed' => ['<if cond="{a}">', '<if> is never closed (test:1:1)'],
+            'stray end tag' => ['</foreach>', '</foreach> has no matching <foreach>'],
+            'static condition' => ['<if cond="loggedIn">x</if>', '<if> needs a variable in cond="...", e.g. <if cond="{loggedIn}">'],
+            'two operators' => ['<if cond="{a}" eq="1" gt="2">x</if>', '<if> can only use one of eq, gt, gte, lt, lte'],
+            'self-closing if' => ['<if cond="{a}" />', '<if> needs content and a closing </if>'],
+            'foreach without as' => ['<foreach collection="{posts}">x</foreach>', '<foreach> requires a as="..." attribute'],
+            'foreach dynamic as' => ['<foreach collection="{posts}" as="{x}">x</foreach>', 'as="..." must be a plain name'],
+            'foreach static collection' => ['<foreach collection="posts" as="p">x</foreach>', 'needs a variable in collection="..."'],
+            'else outside if' => ['<p><else /></p>', '<else /> must be directly inside an <if> or <foreach>'],
+            'else not self-closing' => ['<if cond="{a}">x<else>y</else></if>', '<else> separates branches and must be written as <else />'],
+            'two elses' => ['<if cond="{a}">x<else />y<else />z</if>', 'Only one <else /> is allowed here'],
+            'elseif after else' => ['<if cond="{a}">x<else />y<elseif cond="{b}" />z</if>', '<elseif /> can not follow <else />'],
+            'slot outside component' => ['<slot name="x">y</slot>', '<slot> must be directly inside a component'],
+            'children with content' => ['<children>x</children>', '<children> can not have content'],
+            'spread in text' => ['<p><(title)></p>', '(title) spreads component attributes onto an element'],
+            'spread in value' => ['<p class="(title)"></p>', '(title) spreads component attributes onto an element'],
+        ];
+    }
+
+    #[DataProvider('Errors')]
+    public function testCompileErrors(string $source, string $message): void
+    {
+        $this->expectException(CompileException::class);
+        $this->expectExceptionMessage($message);
+        $this->compiler->Compile($source, 'test');
     }
 }
