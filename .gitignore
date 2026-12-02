@@ -6,3 +6,6 @@ composer.phar
 /examples/*/build/
 /examples/*/vendor/
 /examples/*/composer.lock
+/benchmarks/vendor/
+/benchmarks/var/
+/benchmarks/composer.lock

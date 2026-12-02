@@ -1,0 +1,27 @@
+{
+    "name": "acidtumbleweed/phpxe-benchmarks",
+    "description": "Compares phpxe with plain PHP, Twig, Blade, Latte and Smarty, and compares ways to store assemblies.",
+    "type": "project",
+    "license": "MIT",
+    "require": {
+        "php": ">=8.2",
+        "acidtumbleweed/phpxe-assembly": "@dev",
+        "acidtumbleweed/phpxe-compiler": "@dev",
+        "twig/twig": "^3.0",
+        "latte/latte": "^3.0",
+        "smarty/smarty": "^5.0",
+        "illuminate/view": "^11.0",
+        "illuminate/filesystem": "^11.0",
+        "illuminate/events": "^11.0"
+    },
+    "repositories": [
+        { "type": "path", "url": "../packages/assembly" },
+        { "type": "path", "url": "../packages/parser" },
+        { "type": "path", "url": "../packages/compiler" }
+    ],
+    "autoload": {
+        "psr-4": { "Bench\\": "src/" }
+    },
+    "minimum-stability": "dev",
+    "prefer-stable": true
+}

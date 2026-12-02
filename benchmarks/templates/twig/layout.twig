@@ -1,0 +1,5 @@
+<!DOCTYPE html><html><head><title>{{ title }} | {{ siteName }}</title></head><body>
+<nav>{% for item in menu %}<a class="nav{{ item.url == current ? ' active' }}" href="{{ item.url }}">{{ item.label }}</a>{% endfor %}</nav>
+<main>{% block content %}{% endblock %}</main>
+<aside><h3>Recent</h3><ul>{% for p in recent %}<li><a href="/post/{{ p.slug }}">{{ p.title }}</a></li>{% endfor %}</ul></aside>
+<footer>© {{ year }} {{ siteName }}</footer></body></html>

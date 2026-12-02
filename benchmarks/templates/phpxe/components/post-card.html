@@ -1,0 +1,3 @@
+<article class="card" class:featured="{post[featured]}"><h2><a href="/post/{post[slug]}">{post[title]}</a></h2>
+<p class="meta">By {post[author]} on {post[date]}</p><if cond="{post[featured]}"><span class="badge">Featured</span></if>
+<p>{post[excerpt]}</p><ul class="tags"><foreach collection="{post[tags]}" as="tag"><li>#{tag}</li></foreach></ul></article>
