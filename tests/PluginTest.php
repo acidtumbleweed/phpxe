@@ -84,6 +84,24 @@ final class PluginTest extends TestCase
         $this->assertSame('x-', CompilerConfiguration::FromArray(['vendorDirectory' => $vendor, 'plugins' => ['acme/bulma' => ['prefix' => 'x-']]])->Plugins()['acme/bulma']['prefix']);
     }
 
+    public function testPluginDirectories(): void
+    {
+        $theme = self::TempDir();
+        mkdir("$theme/components");
+        mkdir("$theme/src");
+        file_put_contents("$theme/phpxe.json", json_encode(['name' => 'my-theme', 'componentDirectory' => 'components',
+            'components' => ['shout' => ['class' => 'MyTheme\\Shout', 'template' => 'components/shout.html']], 'runtime' => ['MyTheme\\' => 'src']]));
+        file_put_contents("$theme/components/layout.html", '<main><children /></main>');
+        file_put_contents("$theme/components/shout.html", '<b>{loud}</b>');
+        // A runtime class Composer knows nothing about: the plugin's runtime map must make it loadable for compiling.
+        file_put_contents("$theme/src/Shout.php", '<?php namespace MyTheme; class Shout extends \\Acidtumbleweed\\Phpxe\\Assembly\\Component\\Component {
+            public function Process(\\Acidtumbleweed\\Phpxe\\Assembly\\Context $ctx, \\Acidtumbleweed\\Phpxe\\Assembly\\Component\\IComponentAttributes $a): bool { $ctx->Set("loud", strtoupper((string)$a->GetAttribute($ctx, "text"))); return true; } }');
+
+        $config = CompilerConfiguration::FromArray(['pluginDirectories' => [$theme => ['prefix' => 'theme-']]]);
+        $this->assertArrayHasKey('my-theme', $config->Plugins());
+        $this->assertSame('<main><b>HI</b></main>', $this->RenderWith(new Compiler($config), '<theme-layout><theme-shout text="hi" /></theme-layout>'));
+    }
+
     public function testBuildBundlesRuntimeAndPublishesAssets(): void
     {
         $pages = self::TempDir();

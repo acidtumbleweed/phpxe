@@ -28,7 +28,17 @@ phpxe is three Composer libraries, developed together in this repository:
 | `acidtumbleweed/phpxe-parser` | [packages/parser](packages/parser) | nothing | No |
 | `acidtumbleweed/phpxe-compiler` | [packages/compiler](packages/compiler) | assembly, parser | No (unless you want on-server compiling) |
 
-A site requires `phpxe-assembly` and has `phpxe-compiler` in `require-dev`. You build locally and deploy with
+Until the libraries are published on Packagist, install all of phpxe (the three libraries and the Bulma plugin)
+straight from this repository:
+
+```json
+{
+    "repositories": [{ "type": "vcs", "url": "https://github.com/acidtumbleweed/phpxe" }],
+    "require": { "acidtumbleweed/phpxe": "dev-main" }
+}
+```
+
+Once published separately, a site requires `phpxe-assembly` and has `phpxe-compiler` in `require-dev`. You build locally and deploy with
 `composer install --no-dev`, so production can execute assemblies but cannot compile them.
 [examples/site](examples/site) is a minimal version of that workflow, [examples/blog](examples/blog) is a complete
 blog built from components, and [examples/bulma](examples/bulma) is a site built with the Bulma plugin.

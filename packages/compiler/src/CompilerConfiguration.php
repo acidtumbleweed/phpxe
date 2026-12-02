@@ -33,6 +33,7 @@ use Acidtumbleweed\Phpxe\Parser\ParserOptions;
  *     "patterns": { "markdown": "App\\Patterns\\MarkdownPattern" },
  *     "inputs": { "<>": { "factory": "App\\Inputs\\TranslationFactory", "pattern": "/^[a-z.]+$/" } },
  *     "plugins": "auto",                           // or false, ["vendor/a"], or { "vendor/a": { "prefix": "x-" } }
+ *     "pluginDirectories": { "themes/default": { "prefix": "theme-" } },   // plugins not installed by Composer
  *     "publicDirectory": "public"                  // where plugin assets are published by `phpxe build`
  * }
  *
@@ -124,6 +125,14 @@ final class CompilerConfiguration
             }
         }
 
+        // Plugins that live in a folder instead of being installed by Composer (e.g. an app's own theme):
+        // ["themes/default"] or { "themes/default": { "prefix": "theme-" } }.
+        foreach ($data['pluginDirectories'] ?? [] as $key => $value)
+        {
+            [$directory, $overrides] = is_int($key) ? [$value, []] : [$key, (array)$value];
+            $config->AddPlugin(self::Resolve($baseDir, $directory), $overrides['prefix'] ?? null, $overrides['name'] ?? null);
+        }
+
         if (isset($data['publicDirectory']))
             $config->publicDirectory = self::Resolve($baseDir, $data['publicDirectory']);
 
@@ -152,6 +161,15 @@ final class CompilerConfiguration
     /** Applies one package's settings (the app, or a plugin). */
     private function Apply(array $data, string $baseDir, string $prefix, string $package): void
     {
+        // Runtime namespaces first: component classes below may live in them.
+        foreach ($data['runtime'] ?? [] as $namespace => $directory)
+        {
+            $entry = ['package' => $package, 'namespace' => rtrim($namespace, '\\') . '\\', 'directory' => self::Resolve($baseDir, $directory)];
+            $this->runtime[] = $entry;
+            // Make the classes loadable while compiling, for plugins that Composer didn't install.
+            self::Autoload($entry['namespace'], $entry['directory']);
+        }
+
         $embedDefault = (bool)($data['embedComponents'] ?? false);
 
         if (isset($data['componentDirectory']))
@@ -178,8 +196,6 @@ final class CompilerConfiguration
         foreach ($data['inputs'] ?? [] as $delimiters => $entry)
             $this->AddInput($delimiters, self::Instantiate($entry['factory'], IInputFactory::class), $entry['pattern'] ?? '/^[A-Za-z_][\w.\-]*$/');
 
-        foreach ($data['runtime'] ?? [] as $namespace => $directory)
-            $this->runtime[] = ['package' => $package, 'namespace' => rtrim($namespace, '\\') . '\\', 'directory' => self::Resolve($baseDir, $directory)];
 
         if (isset($data['services']))
         {
@@ -226,6 +242,23 @@ final class CompilerConfiguration
     {
         $this->publicDirectory = $directory;
         return $this;
+    }
+
+    /** A PSR-4 fallback autoloader for a plugin's runtime namespace (Composer's, if any, takes precedence). */
+    private static function Autoload(string $namespace, string $directory): void
+    {
+        static $registered = [];
+        if (isset($registered[$namespace . $directory]))
+            return;
+        $registered[$namespace . $directory] = true;
+
+        spl_autoload_register(static function (string $class) use ($namespace, $directory): void {
+            if (!str_starts_with($class, $namespace))
+                return;
+            $file = $directory . '/' . str_replace('\\', '/', substr($class, strlen($namespace))) . '.php';
+            if (is_file($file))
+                require $file;
+        });
     }
 
     private static function Resolve(string $baseDir, string $path): string
