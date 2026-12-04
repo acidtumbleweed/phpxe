@@ -182,11 +182,18 @@ final class Runtime
     /** class="..." merged with class:name toggles, like ClassListInput. Returns the raw class list. */
     public static function Cls(mixed $base, array $toggles): string
     {
-        $classes = trim(self::S($base));
+        $classes = self::Classes(self::S($base));
         foreach ($toggles as $name => $on)
-            if ($on)
+            if ($on && !in_array($name, explode(' ', $classes), true))
                 $classes .= ($classes === '' ? '' : ' ') . $name;
         return $classes;
+    }
+
+    /** A class list tidied: one space between names, none at the ends, each name once ("box  box mt-4 " = "box mt-4"). */
+    public static function Classes(string $classes): string
+    {
+        $names = preg_split('/\s+/', $classes, -1, PREG_SPLIT_NO_EMPTY);
+        return implode(' ', array_unique($names));
     }
 
     /** An element name from a variable: a plain tag name, or an error (see TagNameInput). */

@@ -169,6 +169,14 @@ final class CompileContext
             return;
         }
 
+        // Spreads ({...rest}, {...map}) are compiled first: a class they carry joins the element's own class="...".
+        $spreads = [];
+        foreach ($element->attributes as $attribute)
+            if (self::IsSpread($attribute))
+                $spreads[spl_object_id($attribute)] = $this->Input($attribute->name, InputPosition::AttributeName, $element);
+        if ($spreads !== [] && self::HasClassAttribute($element))
+            $classList = $this->MergeSpreadClasses($element, $classList, $spreads);
+
         $this->Html($element->closure === ElementClosure::End ? '</' : '<');
         // A tag name from a variable is checked when the page runs: it must be a plain tag name, never markup.
         $this->Html($element->name instanceof InputValue
@@ -191,15 +199,19 @@ final class CompileContext
                 continue;
             }
 
-            // A spread ({...rest}) writes its own leading space, so nothing is left behind when it's empty.
-            $isSpread = $attribute->name instanceof InputValue && str_starts_with($attribute->name->handle, '...');
-            if (!$isSpread)
-                $this->Html(' ');
-            if ($attribute->name instanceof InputValue && !$isSpread)
+            // A spread writes its own leading space, so nothing is left behind when it's empty.
+            if (isset($spreads[spl_object_id($attribute)]))
+            {
+                $this->Html($spreads[spl_object_id($attribute)]);
+                continue;
+            }
+
+            $this->Html(' ');
+            if ($attribute->name instanceof InputValue)
                 // A name from a variable is checked when the page runs: it can never add other attributes or markup.
                 $this->Html(new AttributeNameInput($this->Input($attribute->name, InputPosition::AttributeName, $element)));
             else
-                $this->Segments([$attribute->name], InputPosition::AttributeName, $element);
+                $this->Html($attribute->name->Raw());
             if ($attribute->value !== null)
             {
                 $quote = $attribute->quote !== '' ? $attribute->quote : '"';
@@ -210,6 +222,40 @@ final class CompileContext
         }
 
         $this->Html($element->closure === ElementClosure::SelfClosing ? ' />' : '>');
+    }
+
+    /**
+     * <div class="box" {...rest}> called with class="mt-4" renders class="box mt-4": the spreads' "class" keys are
+     * added to the element's class list (after it) and left out of the spreads, so the element never gets two class
+     * attributes (browsers ignore the second).
+     *
+     * @param array<int, IInput> $spreads
+     */
+    private function MergeSpreadClasses(ElementNode $element, ?ClassListInput $classList, array $spreads): ClassListInput
+    {
+        $parts = [];
+        $base = $classList?->Base();
+        if ($classList === null)
+            foreach ($element->attributes as $attribute)
+                if ($attribute->IsStaticName() && $attribute->Name() === 'class' && $attribute->value !== null)
+                {
+                    $base = $this->AttributeInput($attribute, $element);
+                    break;
+                }
+        if ($base !== null)
+            $parts[] = $base;
+
+        foreach ($spreads as $spread)
+        {
+            if (!$spread instanceof SpreadInput)
+                continue;
+            $source = $spread->Source();
+            $parts[] = new StaticInput(new StringVariable(' '));
+            $parts[] = new VariableInput($source->Name(), [...$source->Path(), 'class'], true);
+            $spread->Exclude(['class']);
+        }
+
+        return new ClassListInput(new ConcatInput($parts), $classList?->Toggles() ?? []);
     }
 
     /**
@@ -363,6 +409,19 @@ final class CompileContext
     // endregion
 
     // region Class toggles
+
+    private static function IsSpread(Attribute $attribute): bool
+    {
+        return $attribute->name instanceof InputValue && str_starts_with($attribute->name->handle, '...');
+    }
+
+    private static function HasClassAttribute(ElementNode $element): bool
+    {
+        foreach ($element->attributes as $attribute)
+            if (self::IsClassAttribute($attribute))
+                return true;
+        return false;
+    }
 
     private static function IsClassAttribute(Attribute $attribute): bool
     {

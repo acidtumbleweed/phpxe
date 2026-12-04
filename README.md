@@ -418,6 +418,13 @@ A component can take several blocks of content. Perfect for layouts.
 - `{...attributes}` spreads every attribute, and `{attributes[name]}` reads one;
 - `{...map}` spreads any array, e.g. `<a href="/" {...link[html]}>` with `['target' => '_blank', 'rel' => ['noopener']]`.
 
+A `class` in a spread joins the element's own class instead of becoming a second `class` attribute (which browsers
+ignore): `<ui-button label="Save" class="wide" />` gives `<button class="btn wide">`. Class lists are tidied: one
+space between names, each name once.
+
+Attribute names from variables (`<div {name}="1">`) and the keys of a spread are checked when the page runs: a name
+with a space, a quote, `<`, `>`, `/` or `=` stops the render, so data can never add attributes such as `onclick`.
+
 ### Attributes keep their type
 
 `count="3"` is the number 3 and `count="{n}"` is whatever `n` is, so components can compare and branch on them.

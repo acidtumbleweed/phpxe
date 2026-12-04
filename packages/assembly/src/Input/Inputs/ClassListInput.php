@@ -5,6 +5,7 @@ namespace Acidtumbleweed\Phpxe\Assembly\Input\Inputs;
 use Acidtumbleweed\Phpxe\Assembly\Context;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\Condition;
+use Acidtumbleweed\Phpxe\Assembly\Native\Runtime;
 use Acidtumbleweed\Phpxe\Assembly\RestoresState;
 use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\StringVariable;
@@ -36,10 +37,10 @@ final class ClassListInput implements IInput
 
     public function Resolve(Context $ctx, bool $strict = true): ?IVariable
     {
-        $classes = $this->base === null ? '' : trim((string)$this->base->Resolve($ctx, $strict));
+        $classes = $this->base === null ? '' : Runtime::Classes((string)$this->base->Resolve($ctx, $strict));
 
         foreach ($this->toggles as $name => $condition)
-            if ($condition->Test($ctx))
+            if ($condition->Test($ctx) && !in_array($name, explode(' ', $classes), true))
                 $classes .= ($classes === '' ? '' : ' ') . $name;
 
         return new StringVariable($classes);
