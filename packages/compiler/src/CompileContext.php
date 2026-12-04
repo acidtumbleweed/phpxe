@@ -5,6 +5,7 @@ namespace Acidtumbleweed\Phpxe\Compiler;
 use Acidtumbleweed\Phpxe\Assembly\Assembly;
 use Acidtumbleweed\Phpxe\Assembly\Component\ComponentRegistry;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\AttributeNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ClassListInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ConcatInput;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\Condition;
@@ -194,7 +195,11 @@ final class CompileContext
             $isSpread = $attribute->name instanceof InputValue && str_starts_with($attribute->name->handle, '...');
             if (!$isSpread)
                 $this->Html(' ');
-            $this->Segments([$attribute->name], InputPosition::AttributeName, $element);
+            if ($attribute->name instanceof InputValue && !$isSpread)
+                // A name from a variable is checked when the page runs: it can never add other attributes or markup.
+                $this->Html(new AttributeNameInput($this->Input($attribute->name, InputPosition::AttributeName, $element)));
+            else
+                $this->Segments([$attribute->name], InputPosition::AttributeName, $element);
             if ($attribute->value !== null)
             {
                 $quote = $attribute->quote !== '' ? $attribute->quote : '"';

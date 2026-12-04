@@ -3,6 +3,7 @@
 namespace Acidtumbleweed\Phpxe\Assembly\Native;
 
 use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\AttributeNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\TagNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables;
@@ -164,8 +165,9 @@ final class Runtime
         $parts = [];
         foreach ($map as $key => $value)
         {
-            if (!is_string($key) || in_array($key, $exclusions, true))
+            if (!is_string($key) || $key === '' || in_array($key, $exclusions, true))
                 continue;
+            AttributeNameInput::Check($key);
             if ($value instanceof IVariable && !$value instanceof HtmlVariable)
                 $value = $value->GetValue();
             if ($value === false || $value === null)
@@ -191,6 +193,12 @@ final class Runtime
     public static function Tag(mixed $value): string
     {
         return TagNameInput::Check(self::S($value));
+    }
+
+    /** An attribute name from a variable: no spaces, quotes, <, >, / or = (see AttributeNameInput; empty is allowed, for {name?}). */
+    public static function AttrName(mixed $value): string
+    {
+        return AttributeNameInput::Check(self::S($value));
     }
 
     public static function Fail(string $message): never

@@ -4,6 +4,7 @@ namespace Acidtumbleweed\Phpxe\Compiler\Native;
 
 use Acidtumbleweed\Phpxe\Assembly\Assembly;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\AttributeNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ClassListInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ConcatInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\SpreadInput;
@@ -245,6 +246,7 @@ final class NativeGenerator
             $input instanceof ConcatInput => self::R . '::Cat([' . implode(', ', array_map(fn($part) => $this->Value($part, $strict), $input->Inputs())) . '])',
             $input instanceof ClassListInput => $this->ClassList($input),
             $input instanceof TagNameInput => self::R . '::Tag(' . $this->Value($input->Name(), $strict) . ')',
+            $input instanceof AttributeNameInput => self::R . '::AttrName(' . $this->Value($input->Name(), $strict) . ')',
             $input instanceof SpreadInput => "new \\Acidtumbleweed\\Phpxe\\Assembly\\Variable\\Variables\\HtmlVariable(" . $this->Spread($input) . ")",
             default => throw new CompileException('The native exporter does not support the input ' . get_class($input) . '; export with --format=php or --format=pxe instead.'),
         };

@@ -17,7 +17,8 @@ use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\HtmlVariable;
  *   <button {...rest}>         those the component's template doesn't use by name
  *   <input {...field[html]}>   any array or object
  *
- * true renders a bare attribute (disabled), false and null are left out, lists are joined with spaces.
+ * true renders a bare attribute (disabled), false and null are left out, lists are joined with spaces. A key that isn't
+ * a plain attribute name (a space, a quote, <, >, / or =) stops the render, so a map can never add markup.
  */
 final class SpreadInput implements IInput
 {
@@ -58,8 +59,9 @@ final class SpreadInput implements IInput
         $parts = [];
         foreach ($map as $name => $value)
         {
-            if (!is_string($name) || in_array($name, $this->exclusions, true))
+            if (!is_string($name) || $name === '' || in_array($name, $this->exclusions, true))
                 continue;
+            AttributeNameInput::Check($name);
 
             $value = Variables::From($value);
             $raw = $value->GetValue();

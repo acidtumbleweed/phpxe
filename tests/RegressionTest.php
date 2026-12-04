@@ -147,4 +147,28 @@ final class RegressionTest extends TestCase
             }
         }
     }
+
+    /** An attribute name from a variable, or a {...map} key, can't add other attributes (onclick=...) or markup. */
+    public function testDynamicAttributeNamesAreChecked(): void
+    {
+        $this->assertSame('<div data-x="1">t</div>', $this->Render('<div {name}="1">t</div>', ['name' => 'data-x']));
+        $this->assertSame('<input disabled>', $this->Render('<input {flag}>', ['flag' => 'disabled']));
+        $this->assertSame('<a @click.prevent="go" x-on:key="k">t</a>',
+            $this->Render('<a {...on}>t</a>', ['on' => ['@click.prevent' => 'go', 'x-on:key' => 'k', '' => 'skipped']]));
+
+        $bad = ['a onmouseover=alert(1) b', 'a"b', "a'b", 'a>b', 'a/b', 'a=b', "a\tb"];
+        foreach ($bad as $name)
+            foreach (['<div {name}="1">t</div>' => ['name' => $name], '<div {...map}>t</div>' => ['map' => [$name => 'v']]] as $source => $variables)
+            {
+                try
+                {
+                    $html = $this->Render($source, $variables);
+                    $this->fail("Attribute name \"$name\" got through: $html");
+                }
+                catch (\Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException $e)
+                {
+                    $this->assertStringContainsString('An attribute name can not contain', $e->getMessage());
+                }
+            }
+    }
 }
