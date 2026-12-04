@@ -10,6 +10,7 @@ use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ConcatInput;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\Condition;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\SpreadInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\StaticInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\TagNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\VariableInput;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\IInstruction;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\InstructionArray;
@@ -168,7 +169,10 @@ final class CompileContext
         }
 
         $this->Html($element->closure === ElementClosure::End ? '</' : '<');
-        $this->Segments([$element->name], InputPosition::ElementName, $element);
+        // A tag name from a variable is checked when the page runs: it must be a plain tag name, never markup.
+        $this->Html($element->name instanceof InputValue
+            ? new TagNameInput($this->Input($element->name, InputPosition::ElementName, $element))
+            : $element->name->Raw());
 
         $classWritten = false;
         foreach ($element->attributes as $attribute)

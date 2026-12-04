@@ -60,7 +60,8 @@ final class ForEachInstruction extends InstructionArray
     public function Process(Context $ctx): void
     {
         $variable = $this->collection->Resolve($ctx);
-        $items = $variable === null ? [] : Variables::Iterable($variable);
+        // null (set, but nothing in it) loops as an empty list, as in natively compiled code.
+        $items = $variable === null || $variable->GetValue() === null ? [] : Variables::Iterable($variable);
         if ($items === null)
             throw new AssemblyException('<foreach> can only loop over an array or Traversable, got ' . get_debug_type($variable->GetValue()) . '.');
 

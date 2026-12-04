@@ -7,6 +7,7 @@ use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ClassListInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ConcatInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\SpreadInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\TagNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\StaticInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\VariableInput;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\Condition;
@@ -243,6 +244,7 @@ final class NativeGenerator
             $input instanceof VariableInput => $this->Variable($input, $strict),
             $input instanceof ConcatInput => self::R . '::Cat([' . implode(', ', array_map(fn($part) => $this->Value($part, $strict), $input->Inputs())) . '])',
             $input instanceof ClassListInput => $this->ClassList($input),
+            $input instanceof TagNameInput => self::R . '::Tag(' . $this->Value($input->Name(), $strict) . ')',
             $input instanceof SpreadInput => "new \\Acidtumbleweed\\Phpxe\\Assembly\\Variable\\Variables\\HtmlVariable(" . $this->Spread($input) . ")",
             default => throw new CompileException('The native exporter does not support the input ' . get_class($input) . '; export with --format=php or --format=pxe instead.'),
         };
