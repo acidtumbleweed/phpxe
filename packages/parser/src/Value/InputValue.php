@@ -13,4 +13,6 @@ final class InputValue implements IValue
     ) {}
 
     public function Raw(): string { return $this->delimiters[0] . $this->handle . $this->delimiters[1]; }
+
+    public function Text(): string { return $this->Raw(); }
 }

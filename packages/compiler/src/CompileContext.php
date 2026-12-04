@@ -97,7 +97,7 @@ final class CompileContext
                         $this->inputAt = null;
                     }
                     else
-                        $this->Html($segment->Raw());
+                        $this->Html($segment->Text());
 
                     $raw = $segment->Raw();
                     $breaks = substr_count($raw, "\n");
@@ -292,7 +292,7 @@ final class CompileContext
     private function Segments(array $segments, InputPosition $position, ElementNode $element): void
     {
         foreach ($segments as $segment)
-            $this->Html($segment instanceof InputValue ? $this->Input($segment, $position, $element) : $segment->Raw());
+            $this->Html($segment instanceof InputValue ? $this->Input($segment, $position, $element) : $segment->Text());
     }
 
     // endregion
@@ -352,7 +352,7 @@ final class CompileContext
         return new ConcatInput(array_map(
             fn(IValue $segment) => $segment instanceof InputValue
                 ? $this->Input($segment, InputPosition::AttributeValue, $node)
-                : new StaticInput(new StringVariable($segment->Raw())),
+                : new StaticInput(new StringVariable($segment->Text())),
             $attribute->value
         ));
     }
@@ -400,7 +400,7 @@ final class CompileContext
     public function Input(IValue $value, InputPosition $position, INode $node): IInput
     {
         if (!$value instanceof InputValue)
-            return new StaticInput(new StringVariable($value->Raw()));
+            return new StaticInput(new StringVariable($value->Text()));
 
         $factory = $this->compiler->Configuration()->InputFactory($value->delimiters)
             ?? throw $this->Error("No input factory is registered for {$value->delimiters}", $node);
@@ -507,7 +507,7 @@ final class CompileContext
             if ($segment instanceof InputValue)
                 $tokens[] = $segment;
             else
-                foreach (preg_split('/\s+/', $segment->Raw(), -1, PREG_SPLIT_NO_EMPTY) as $word)
+                foreach (preg_split('/\s+/', $segment->Text(), -1, PREG_SPLIT_NO_EMPTY) as $word)
                     $tokens[] = $word;
         }
 

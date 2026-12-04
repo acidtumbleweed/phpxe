@@ -49,6 +49,20 @@ final class NativeTest extends TestCase
         $this->assertSame('T/S', $page->CreateContext($loader)->Set('site', 'S')->Render());
     }
 
+    /** A loader with an APCu prefix serves native builds (a closure can't go into APCu: opcache keeps them). */
+    public function testApcuPrefixWithNativeBuilds(): void
+    {
+        if (!function_exists('apcu_enabled') || !apcu_enabled())
+            $this->markTestSkipped('APCu is not enabled (php -d apc.enable_cli=1).');
+
+        $out = self::TempDir();
+        $pages = self::TempDir();
+        file_put_contents("$pages/index.html", '<p>{a}</p>');
+        (new Compiler(new CompilerConfiguration()))->Build($pages, $out);
+        foreach ([1, 2] as $_)
+            $this->assertSame('<p>x</p>', (new AssemblyLoader($out, new PhpImporter(), 'test:'))->Context('index')->Set('a', 'x')->Render());
+    }
+
     public function testBuildAndLoadNativeSite(): void
     {
         $pages = self::TempDir();

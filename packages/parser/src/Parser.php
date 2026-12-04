@@ -9,6 +9,7 @@ use Acidtumbleweed\Phpxe\Parser\Node\INode;
 use Acidtumbleweed\Phpxe\Parser\Node\TextNode;
 use Acidtumbleweed\Phpxe\Parser\Value\InputValue;
 use Acidtumbleweed\Phpxe\Parser\Value\IValue;
+use Acidtumbleweed\Phpxe\Parser\Value\EscapedValue;
 use Acidtumbleweed\Phpxe\Parser\Value\TextValue;
 
 /**
@@ -94,6 +95,18 @@ final class Parser
 
         for ($i = 0; $i < $length; ++$i)
         {
+            // \{name} prints {name}: a backslash only escapes what would otherwise be an input.
+            if ($value[$i] === '\\' && $i + 1 < $length && $this->IsInputOpen($value[$i + 1], $delimiters)
+                && ($escaped = $this->MatchInput($value, $i + 1, $delimiters)) !== null)
+            {
+                if ($text !== '')
+                    $segments[] = new TextValue($text);
+                $text = '';
+                $segments[] = new EscapedValue(substr($value, $i + 1, $escaped[1] - $i));
+                $i = $escaped[1];
+                continue;
+            }
+
             $input = $this->IsInputOpen($value[$i], $delimiters) ? $this->MatchInput($value, $i, $delimiters) : null;
             if ($input === null)
             {

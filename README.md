@@ -108,7 +108,8 @@ $ctx->Set('user', ['name' => 'Ann', 'address' => ['city' => 'Phoenix'], 'tags' =
 
 ### Optional variables with `?`
 
-An undefined variable is an error (so typos don't silently render blank). Add `?` when a value is optional.
+An undefined variable is an error (so typos don't silently render blank). Add `?` when a value is optional
+(`{user[name]?}`, or `{user?[name]}`: the same).
 
 ```html
 <p class="note {extra?}">{subtitle?}</p>
@@ -143,7 +144,8 @@ $ctx->Set('comment', '<script>alert("hi")</script>')
 ```
 
 Braces are only treated as a variable when they look like one, and never inside comments, `<script>` or `<style>`.
-So CSS, JavaScript and JSON are safe to write as normal. Use `&#123;name}` for a literal `{name}`.
+So CSS, JavaScript and JSON are safe to write as normal. Write `\{name}` for a literal `{name}` (a backslash only
+escapes something that would otherwise be a variable; `&#123;name}` works too).
 
 ### Dynamic element names
 
@@ -883,6 +885,7 @@ execution modes (native and interpreted) to keep them identical.
 composer install
 composer test                      # interpreted
 PHPXE_NATIVE=1 composer test       # the same suite against generated (native) code
+php -d apc.enable_cli=1 vendor/bin/phpunit   # also runs the APCu test
 ```
 
 ## License

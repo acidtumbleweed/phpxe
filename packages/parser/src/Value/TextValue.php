@@ -9,4 +9,6 @@ final class TextValue implements IValue
     ) {}
 
     public function Raw(): string { return $this->text; }
+
+    public function Text(): string { return $this->text; }
 }

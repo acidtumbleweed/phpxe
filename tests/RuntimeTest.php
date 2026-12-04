@@ -112,6 +112,20 @@ final class RuntimeTest extends TestCase
         (new \Acidtumbleweed\Phpxe\Compiler\CompilerConfiguration())->SetDefaults(['x' => new \stdClass()]);
     }
 
+    /** \{name} prints {name}; a backslash before anything else stays as written. */
+    public function testEscapedBraces(): void
+    {
+        $this->assertSame('<p>{name} x \\{ not } a\\b</p>', $this->Render('<p>\\{name} {name} \\{ not } a\\b</p>', ['name' => 'x']));
+        $this->assertSame('<a title="{name} x">t</a>', $this->Render('<a title="\\{name} {name}">t</a>', ['name' => 'x']));
+        $this->assertSame('<a title="{name}">t</a>', $this->Render('<a title="\\{name}">t</a>'));
+    }
+
+    /** {name?[key]} is read as {name[key]?}. */
+    public function testOptionalMarkBeforeTheIndex(): void
+    {
+        $this->assertSame('<p>[][b]</p>', $this->Render('<p>[{user?[name]}][{post?[t]}]</p>', ['post' => ['t' => 'b']]));
+    }
+
     public function testTextInterpolation(): void
     {
         $this->assertSame('<p>Hello, Ann! You have 0 messages.</p>', $this->Render('<p>Hello, {user[name]}! You have {count} messages.</p>', ['user' => ['name' => 'Ann'], 'count' => 0]));

@@ -37,12 +37,19 @@ final class VariableInputFactory implements IInputFactory
             $handle = substr($handle, 0, -1);
 
         $bracket = strpos($handle, '[');
+        $name = $bracket === false ? $handle : substr($handle, 0, $bracket);
+        // {name?[key]} reads like {name[key]?}: the whole thing is optional.
+        if (str_ends_with($name, '?'))
+        {
+            $optional = true;
+            $name = substr($name, 0, -1);
+        }
         if ($bracket === false)
-            return new VariableInput($handle, [], $optional);
+            return new VariableInput($name, [], $optional);
 
         preg_match_all('/\[([^\]]*)\]/', substr($handle, $bracket), $matches);
         $path = array_map(fn(string $key) => preg_match('/^-?\d+$/', $key = trim($key)) ? (int)$key : $key, $matches[1]);
 
-        return new VariableInput(substr($handle, 0, $bracket), $path, $optional);
+        return new VariableInput($name, $path, $optional);
     }
 }

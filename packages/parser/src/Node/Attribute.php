@@ -2,6 +2,7 @@
 
 namespace Acidtumbleweed\Phpxe\Parser\Node;
 
+use Acidtumbleweed\Phpxe\Parser\Value\EscapedValue;
 use Acidtumbleweed\Phpxe\Parser\Value\IValue;
 use Acidtumbleweed\Phpxe\Parser\Value\InputValue;
 use Acidtumbleweed\Phpxe\Parser\Value\TextValue;
@@ -25,11 +26,11 @@ final class Attribute
 
     public function IsBoolean(): bool { return $this->value === null; }
 
-    /** True when the value contains no inputs. */
+    /** True when the value contains no inputs (nor escapes, which aren't output as written). */
     public function IsStaticValue(): bool
     {
         foreach ($this->value ?? [] as $segment)
-            if ($segment instanceof InputValue)
+            if ($segment instanceof InputValue || $segment instanceof EscapedValue)
                 return false;
         return true;
     }
