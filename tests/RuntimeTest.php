@@ -58,15 +58,58 @@ final class RuntimeTest extends TestCase
         }
         catch (AssemblyException $e)
         {
-            $this->assertSame('Undefined variable {missing}.', $e->getMessage());
+            $this->assertSame('Undefined variable {missing} (test:1:14). Set it, or write {missing?} where it may be missing.', $e->getMessage());
         }
         $this->assertSame('', ob_get_clean());
     }
 
     public function testUndefinedIndexNamesThePath(): void
     {
-        $this->expectExceptionMessage('Undefined index {user[address][zip]}.');
+        $this->expectExceptionMessage('Undefined index {user[address][zip]} (test:1:1)');
         $this->Render('<{user[address][zip]}>', ['user' => ['address' => ['city' => 'x']]]);
+    }
+
+    /** Runtime errors say where the variable is written: the template and its line and column. */
+    public function testUndefinedVariablesAreLocated(): void
+    {
+        foreach ([
+            "<h1>Hi</h1>\n<p>\n  Dear {who},\n</p>" => '(test:3:8)',
+            "<p>{a} and\n {b}</p>" => '(test:2:2)',
+            '<a href="/u/{user[id]}">x</a>' => '(test:1:1)',
+        ] as $source => $where)
+        {
+            try
+            {
+                $this->Render($source, ['a' => 1, 'user' => []]);
+                $this->fail("No error for $source");
+            }
+            catch (AssemblyException $e)
+            {
+                $this->assertStringContainsString($where, $e->getMessage(), $source);
+            }
+        }
+
+        // Inside a component: its template file.
+        $this->WithComponents(['note-box' => "<div>\n{body}</div>"]);
+        $this->expectExceptionMessageMatches('/Undefined variable \{body\} \(phpxe-test-\w+\/note-box\.html:2:1\)/');
+        $this->Render('<note-box />');
+    }
+
+    /** Declared defaults: an unset variable takes its default; undeclared names stay strict. */
+    public function testDeclaredDefaults(): void
+    {
+        $this->compiler = new \Acidtumbleweed\Phpxe\Compiler\Compiler($this->Configuration()->SetDefaults(['comments' => '', 'site' => ['name' => 'X'], 'n' => 0]));
+        $this->assertSame('<p>[] X 0</p>', $this->Render('<p>[{comments}] {site[name]} {n}</p>'));
+        $this->assertSame('<p>[c] Y 0</p>', $this->Render('<p>[{comments}] {site[name]} {n}</p>', ['comments' => 'c', 'site' => ['name' => 'Y']]));
+        $this->assertSame('none', $this->Render('<if cond="{n}">some<else />none</if>'));
+        $this->expectExceptionMessage('Undefined variable {other}');
+        $this->Render('{comments}{other}');
+    }
+
+    public function testDefaultsMustBePlainValues(): void
+    {
+        $this->expectException(\Acidtumbleweed\Phpxe\Compiler\CompileException::class);
+        (new \Acidtumbleweed\Phpxe\Compiler\CompilerConfiguration())->SetDefaults(['x' => new \stdClass()]);
     }
 
     public function testTextInterpolation(): void
@@ -288,7 +331,7 @@ final class RuntimeTest extends TestCase
 
     public function testComponentLocalsDoNotLeak(): void
     {
-        $this->expectExceptionMessage('Undefined variable {Message}.');
+        $this->expectExceptionMessage('Undefined variable {Message} (test:1:13)');
         $this->Render('<greeting /><{Message}>');
     }
 

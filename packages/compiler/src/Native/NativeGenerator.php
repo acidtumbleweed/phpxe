@@ -256,16 +256,21 @@ final class NativeGenerator
     {
         $strict = $strict && !$input->IsOptional();
         $name = $input->Name();
+        $at = self::Literal($input->Location());
         $local = $this->Local($name);
-        $expr = $local ?? '($v[' . self::Literal($name) . '] ?? ' . self::R . '::Var($v, ' . self::Literal($name) . ', ' . self::Literal($strict) . '))';
+        $fallback = $input->HasDefault()
+            ? self::Literal($input->Default())
+            : self::R . '::Var($v, ' . self::Literal($name) . ', ' . self::Literal($strict) . ", $at)";
+        $expr = $local ?? '($v[' . self::Literal($name) . "] ?? $fallback)";
 
         $path = $name;
+        $full = $name . implode('', array_map(fn($k) => "[$k]", $input->Path()));
         foreach ($input->Path() as $key)
         {
             $path .= "[$key]";
             $t = '$t' . $this->counter++;
             $k = self::Literal($key);
-            $expr = "((\\is_array($t = $expr) && isset({$t}[$k])) ? {$t}[$k] : " . self::R . "::Idx($t, $k, " . self::Literal($path) . ', ' . self::Literal($strict) . '))';
+            $expr = "((\\is_array($t = $expr) && isset({$t}[$k])) ? {$t}[$k] : " . self::R . "::Idx($t, $k, " . self::Literal($path) . ', ' . self::Literal($strict) . ", $at, " . self::Literal($full) . '))';
         }
         return $expr;
     }
@@ -291,7 +296,7 @@ final class NativeGenerator
     {
         $source = $input->Source();
         return self::R . '::Spread(' . $this->Value($source, false) . ', ' . self::Literal($input->Exclusions()) . ', '
-            . self::Literal($source->Name()) . ', ' . self::Literal(!$source->IsOptional()) . ')';
+            . self::Literal($source->Name()) . ', ' . self::Literal(!$source->IsOptional()) . ', ' . self::Literal($source->Location()) . ')';
     }
 
     /** The PHP local holding a loop variable visible here, or null if the name comes from $v. */

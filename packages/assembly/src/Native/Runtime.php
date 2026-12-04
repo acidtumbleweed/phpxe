@@ -5,6 +5,7 @@ namespace Acidtumbleweed\Phpxe\Assembly\Native;
 use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\AttributeNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\TagNameInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\VariableInput;
 use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\ArrayVariable;
@@ -43,19 +44,19 @@ final class Runtime
     }
 
     /** Called when $v[$name] is null: either the variable holds null, or it is undefined. */
-    public static function Var(array $v, string $name, bool $strict): mixed
+    public static function Var(array $v, string $name, bool $strict, ?string $at = null): mixed
     {
         if ($strict && !array_key_exists($name, $v))
-            throw new AssemblyException("Undefined variable {{$name}}.");
+            throw VariableInput::Undefined("variable {{$name}}", $at, $name);
         return null;
     }
 
     /** {a[key]} slow path: ArrayAccess, objects, null values and undefined keys. */
-    public static function Idx(mixed $value, string|int $key, string $path, bool $strict): mixed
+    public static function Idx(mixed $value, string|int $key, string $path, bool $strict, ?string $at = null, ?string $full = null): mixed
     {
         $result = Variables::Index($value, $key, $found);
         if (!$found && $strict)
-            throw new AssemblyException("Undefined index {{$path}}.");
+            throw VariableInput::Undefined("index {{$path}}", $at, $full ?? $path);
         return $result;
     }
 
@@ -151,13 +152,13 @@ final class Runtime
     }
 
     /** {...map}, like SpreadInput. Returns escaped markup. */
-    public static function Spread(mixed $map, array $exclusions, string $name, bool $strict): string
+    public static function Spread(mixed $map, array $exclusions, string $name, bool $strict, ?string $at = null): string
     {
         if ($map === null)
         {
             if ($name === 'attributes')
                 throw new AssemblyException('{...rest} and {...attributes} can only be used inside a component template.');
-            return $strict ? throw new AssemblyException("Undefined variable {{$name}}.") : '';
+            return $strict ? throw VariableInput::Undefined("variable {{$name}}", $at, $name) : '';
         }
         if (!is_iterable($map) && !is_object($map))
             throw new AssemblyException("{...$name} must be an array or object to spread as attributes.");

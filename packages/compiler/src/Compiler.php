@@ -44,23 +44,24 @@ final class Compiler
     }
 
     /**
-     * @param string $sourceName Used in error messages, e.g. the file name.
+     * @param string      $sourceName  Used in compile error messages, e.g. the file name.
+     * @param string[]    $consumed    Attributes used by the component's class, left out of {...rest}.
+     * @param string|null $runtimeName Names the source in runtime errors ("article.html:12:5"); defaults to $sourceName.
+     *                                 It is written into the build, so keep it short and free of server paths.
      * @throws CompileException|ParseException
      */
-    /**
-     * @param string[] $consumed Attributes used by the component's class, left out of {...rest}.
-     */
-    public function Compile(string $source, string $sourceName = 'source', array $consumed = []): Assembly
+    public function Compile(string $source, string $sourceName = 'source', array $consumed = [], ?string $runtimeName = null): Assembly
     {
-        return (new CompileContext($this, $sourceName, $consumed))->Compile($this->parser->Parse($source, $sourceName));
+        return (new CompileContext($this, $sourceName, $consumed, $runtimeName))->Compile($this->parser->Parse($source, $sourceName));
     }
 
-    public function CompileFile(string $file): Assembly
+    /** @param string|null $runtimeName See Compile(); defaults to the file's name. */
+    public function CompileFile(string $file, ?string $runtimeName = null): Assembly
     {
         $source = is_file($file) ? file_get_contents($file) : false;
         if ($source === false)
             throw new CompileException("Can not read '$file'.");
-        return $this->Compile($source, $file);
+        return $this->Compile($source, $file, [], $runtimeName ?? basename($file));
     }
 
     /**
@@ -84,7 +85,8 @@ final class Compiler
         {
             $class = $definition->runtimeClass;
             $consumed = $class !== null && is_a($class, IConsumesAttributes::class, true) ? $class::ConsumedAttributes() : [];
-            return $this->components[$name] = $this->Compile($definition->Source(), "component <$name> ($definition->origin)", $consumed);
+            $runtimeName = is_file($definition->origin) ? basename(dirname($definition->origin)) . '/' . basename($definition->origin) : "<$name>";
+            return $this->components[$name] = $this->Compile($definition->Source(), "component <$name> ($definition->origin)", $consumed, $runtimeName);
         }
         finally
         {
@@ -135,7 +137,7 @@ final class Compiler
 
             $relative = substr($file->getPathname(), strlen($pagesDir) + 1);
             $name = str_replace('\\', '/', substr($relative, 0, -strlen('.html')));
-            $exporter->ExportAssembly($this->CompileFile($file->getPathname()), $outDir . '/' . $name);
+            $exporter->ExportAssembly($this->CompileFile($file->getPathname(), str_replace('\\', '/', $relative)), $outDir . '/' . $name);
             $built[] = $name;
         }
 

@@ -118,6 +118,11 @@ An undefined variable is an error (so typos don't silently render blank). Add `?
 <p class="note "></p>
 ```
 
+When an application always provides a variable on some pages and not on others, it can declare a **default** once
+instead: `"defaults": { "comments": "" }` in phpxe.json (or `CompilerConfiguration::SetDefaults()`). An unset
+`{comments}` then renders as `""` everywhere, with no `?`, while every undeclared name stays strict. Defaults are
+compiled into the templates, so they cost nothing when the page runs.
+
 ### Escaping
 
 Every value is HTML-escaped. Wrap markup you trust in an `HtmlVariable` to output it as-is.
@@ -648,11 +653,13 @@ Pages mirror their folders (`pages/blog/post.html` → `build/blog/post.php`).
     },
     "patterns": { "year": "App\\Patterns\\YearPattern" },
     "plugins": "auto",
-    "publicDirectory": "public"
+    "publicDirectory": "public",
+    "defaults": { "comments": "", "sidebar": [] }
 }
 ```
 
-Paths are relative to the config file. `plugins` can be `"auto"` (default: every installed plugin), `false`, a list of
+Paths are relative to the config file. `defaults` gives variables a value for pages that don't set them (plain values:
+strings, numbers, booleans, null and arrays of those); see [Optional variables](#optional-variables-with-). `plugins` can be `"auto"` (default: every installed plugin), `false`, a list of
 package names, or `{ "vendor/plugin": { "prefix": "x-" } }` to rename a plugin's components.
 
 ### Custom elements (patterns)
@@ -787,9 +794,13 @@ try
 }
 catch (AssemblyException $e)
 {
-    echo $e->getMessage();   // Undefined variable {user}.
+    echo $e->getMessage();
+    // Undefined variable {user} (index.html:4:12). Set it, or write {user?} where it may be missing.
 }
 ```
+
+Errors name the template and the line and column where the variable is written (`components/card.html:2:5` inside a
+component).
 
 `Render()` emits nothing when it fails, so you can show an error page instead of half a page.
 

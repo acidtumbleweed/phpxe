@@ -26,6 +26,7 @@ use Acidtumbleweed\Phpxe\Parser\Node\ElementClosure;
 use Acidtumbleweed\Phpxe\Parser\Node\ElementNode;
 use Acidtumbleweed\Phpxe\Parser\Node\INode;
 use Acidtumbleweed\Phpxe\Parser\Node\TextNode;
+use Acidtumbleweed\Phpxe\Parser\Position;
 use Acidtumbleweed\Phpxe\Parser\Value\InputValue;
 use Acidtumbleweed\Phpxe\Parser\Value\IValue;
 
@@ -54,13 +55,18 @@ final class CompileContext
     /** @var SpreadInput[] The {...rest} spreads in this source. */
     private array $restSpreads = [];
 
+    /** The input being compiled is at this position (text inputs), else at its node. */
+    private ?Position $inputAt = null;
+
     /**
-     * @param string[] $consumed Attributes the component's class uses itself; never forwarded by {...rest}.
+     * @param string[]    $consumed    Attributes the component's class uses itself; never forwarded by {...rest}.
+     * @param string|null $runtimeName How runtime errors name this source ("article.html"); defaults to $sourceName.
      */
     public function __construct(
         private readonly Compiler $compiler,
         private readonly string $sourceName,
-        private readonly array $consumed = []
+        private readonly array $consumed = [],
+        private readonly ?string $runtimeName = null
     )
     {
         $this->registry = new ComponentRegistry();
@@ -79,8 +85,30 @@ final class CompileContext
         {
             if ($node instanceof TextNode)
             {
+                // Each {variable} in text is located exactly (for runtime errors), counting from the node's start.
+                $line = $node->Position()->line;
+                $column = $node->Position()->column;
                 foreach ($node->segments as $segment)
-                    $this->Html($segment instanceof InputValue ? $this->Input($segment, InputPosition::Text, $node) : $segment->Raw());
+                {
+                    if ($segment instanceof InputValue)
+                    {
+                        $this->inputAt = new Position(0, $line, $column);
+                        $this->Html($this->Input($segment, InputPosition::Text, $node));
+                        $this->inputAt = null;
+                    }
+                    else
+                        $this->Html($segment->Raw());
+
+                    $raw = $segment->Raw();
+                    $breaks = substr_count($raw, "\n");
+                    if ($breaks === 0)
+                        $column += strlen($raw);
+                    else
+                    {
+                        $line += $breaks;
+                        $column = strlen($raw) - strrpos($raw, "\n");
+                    }
+                }
             }
             elseif ($node instanceof ElementNode)
                 $this->Element($node);
@@ -384,6 +412,15 @@ final class CompileContext
         catch (CompileException $e)
         {
             throw $this->Error($e->getMessage(), $node);
+        }
+
+        $variable = $input instanceof SpreadInput ? $input->Source() : $input;
+        if ($variable instanceof VariableInput)
+        {
+            $variable->SetLocation(($this->runtimeName ?? $this->sourceName) . ':' . ($this->inputAt ?? $node->Position()));
+            $defaults = $this->compiler->Configuration()->Defaults();
+            if (array_key_exists($variable->Name(), $defaults))
+                $variable->SetDefault($defaults[$variable->Name()]);
         }
 
         if ($input instanceof VariableInput)

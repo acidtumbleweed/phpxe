@@ -49,7 +49,7 @@ final class RegressionTest extends TestCase
 
         $this->assertSame($before, serialize($assembly));
         $this->assertStringNotContainsString('request-1-data', serialize($assembly));
-        $this->expectExceptionMessage('Undefined variable {rows}.');
+        $this->expectExceptionMessage('Undefined variable {rows}');
         $assembly->CreateContext()->Render();
     }
 
