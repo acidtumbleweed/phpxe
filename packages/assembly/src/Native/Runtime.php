@@ -3,6 +3,7 @@
 namespace Acidtumbleweed\Phpxe\Assembly\Native;
 
 use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\TagNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\ArrayVariable;
@@ -184,6 +185,12 @@ final class Runtime
             if ($on)
                 $classes .= ($classes === '' ? '' : ' ') . $name;
         return $classes;
+    }
+
+    /** An element name from a variable: a plain tag name, or an error (see TagNameInput). */
+    public static function Tag(mixed $value): string
+    {
+        return TagNameInput::Check(self::S($value));
     }
 
     public static function Fail(string $message): never

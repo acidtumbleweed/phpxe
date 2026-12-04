@@ -120,4 +120,31 @@ final class RegressionTest extends TestCase
         $this->expectExceptionMessage("Component 'card' is not embedded");
         $exported->Compile('<card title="x" />')->CreateContext()->Render();
     }
+
+    /** A null collection loops as an empty list in both modes (the interpreter used to throw). */
+    public function testNullLoopCollectionIsEmpty(): void
+    {
+        $html = $this->Render('<foreach collection="{items}" as="i">{i}<else />none</foreach>', ['items' => null]);
+        $this->assertSame('none', $html);
+    }
+
+    /** A dynamic element name must be a plain tag name: it can't smuggle attributes or markup in. */
+    public function testDynamicTagNamesAreChecked(): void
+    {
+        $source = '<{tag} class="x">t</{tag}>';
+        $this->assertSame('<h2 class="x">t</h2>', $this->Render($source, ['tag' => 'h2']));
+        $this->assertSame('<my-box class="x">t</my-box>', $this->Render($source, ['tag' => 'my-box']));
+        foreach (['h2 onclick=x', 'h2><script', '', '2h', 'a"b'] as $bad)
+        {
+            try
+            {
+                $this->Render($source, ['tag' => $bad]);
+                $this->fail("Tag name \"$bad\" got through.");
+            }
+            catch (\Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException $e)
+            {
+                $this->assertStringContainsString('needs a tag name', $e->getMessage());
+            }
+        }
+    }
 }

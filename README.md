@@ -150,6 +150,11 @@ So CSS, JavaScript and JSON are safe to write as normal. Use `&#123;name}` for a
 $ctx->Set('tag', 'h2');
 ```
 
+The value must be a plain tag name (`h2`, `section`, `my-widget`): letters and digits, starting with a letter, with
+single hyphens between. Anything else (`h2 onclick=x`, a quote, a `>`) stops the render with an error, so a value can
+never add attributes or markup through the name. `<{name}>` with no attributes is not an element: it prints the
+variable, like `{name}`.
+
 ```html
 <h2 class="title">Hi</h2>
 ```
@@ -223,7 +228,7 @@ receives.
 
 ### Loops: `<foreach>`
 
-Loop over any array or `Traversable` (query results, generators...). `as` names the current item.
+Loop over any array or `Traversable` (query results, generators...); `null` counts as an empty list. `as` names the current item.
 
 ```html
 <ul>
