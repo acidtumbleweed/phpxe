@@ -29,6 +29,26 @@ final class NativeTest extends TestCase
         $this->assertStringNotContainsString('Phpxe\\Compiler', $source);
     }
 
+    /** Builds made before native ABI 2 (globals merged into $v) still run, alone and as components of new builds. */
+    public function testOlderNativeBuildsStillRun(): void
+    {
+        $old = new \Acidtumbleweed\Phpxe\Assembly\Assembly([], new \Acidtumbleweed\Phpxe\Assembly\Component\ComponentRegistry(),
+            static function (\Acidtumbleweed\Phpxe\Assembly\Context $ctx, array $v): void {
+                echo $v['title'] ?? \Acidtumbleweed\Phpxe\Assembly\Native\Runtime::Var($v, 'title', false), '/', $v['site'];
+            });
+        $this->assertSame(1, $old->NativeAbi());
+        $this->assertSame('/S', $old->CreateContext()->Set('site', 'S')->Render());
+
+        $dir = self::TempDir();
+        file_put_contents("$dir/old-card.html", 'replaced by the old build');
+        $compiler = new Compiler((new CompilerConfiguration())->DiscoverComponents($dir, false));
+        $page = NativeExporter::Load($compiler->Compile('<old-card title="T" />'));
+        $this->assertSame(2, $page->NativeAbi());
+        $loader = new AssemblyLoader(sys_get_temp_dir());
+        $loader->Register('com/old-card', $old);
+        $this->assertSame('T/S', $page->CreateContext($loader)->Set('site', 'S')->Render());
+    }
+
     public function testBuildAndLoadNativeSite(): void
     {
         $pages = self::TempDir();

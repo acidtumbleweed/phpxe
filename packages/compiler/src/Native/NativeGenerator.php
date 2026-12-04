@@ -69,9 +69,10 @@ final class NativeGenerator
         }
 
         $body = $this->Block($assembly->Instructions(), '        ');
-        $lines[] = "    return new \\Acidtumbleweed\\Phpxe\\Assembly\\Assembly([], \$r, static function (\\Acidtumbleweed\\Phpxe\\Assembly\\Context \$ctx, array \$v): void {";
+        // $v = the template's own variables (a component's attributes), $g = the globals (native ABI 2).
+        $lines[] = "    return new \\Acidtumbleweed\\Phpxe\\Assembly\\Assembly([], \$r, static function (\\Acidtumbleweed\\Phpxe\\Assembly\\Context \$ctx, array \$v, array \$g): void {";
         $lines[] = rtrim($body);
-        $lines[] = "    });";
+        $lines[] = "    }, 2);";
         $lines[] = "})()";
 
         [$this->loops, $this->cursors, $this->depth] = $saved;
@@ -218,7 +219,7 @@ final class NativeGenerator
     /** Content passed to a component, as a closure that captures the caller's lexical scope. */
     private function Closure(array $instructions, string $i): string
     {
-        $captured = ['$ctx', '$v'];
+        $captured = ['$ctx', '$v', '$g'];
         foreach ($this->loops as $scope)
             foreach ($scope as $local)
                 $captured[] = $local;
@@ -260,8 +261,8 @@ final class NativeGenerator
         $local = $this->Local($name);
         $fallback = $input->HasDefault()
             ? self::Literal($input->Default())
-            : self::R . '::Var($v, ' . self::Literal($name) . ', ' . self::Literal($strict) . ", $at)";
-        $expr = $local ?? '($v[' . self::Literal($name) . "] ?? $fallback)";
+            : self::R . '::Undef($v, $g, ' . self::Literal($name) . ', ' . self::Literal($strict) . ", $at)";
+        $expr = $local ?? '($v[' . self::Literal($name) . '] ?? $g[' . self::Literal($name) . "] ?? $fallback)";
 
         $path = $name;
         $full = $name . implode('', array_map(fn($k) => "[$k]", $input->Path()));

@@ -175,7 +175,10 @@ final class Context
                 $raw = [];
                 foreach ($values as $name => $value)
                     $raw[$name] = $value instanceof IVariable ? Runtime::Raw($value) : $value;
-                $native($this, ['attributes' => $raw] + $raw + $this->RawGlobals());
+                if ($assembly->NativeAbi() >= 2)
+                    $native($this, ['attributes' => $raw] + $raw, $this->RawGlobals());
+                else
+                    $native($this, ['attributes' => $raw] + $raw + $this->RawGlobals());
                 return;
             }
 
@@ -191,7 +194,9 @@ final class Context
                 if ($class !== null && !$this->ComponentInstance($class)->Process($this, $frame))
                     return;
 
-                if ($native !== null)
+                if ($native !== null && $assembly->NativeAbi() >= 2)
+                    $native($this, Runtime::RawAll($locals->All()), $this->RawGlobals());
+                elseif ($native !== null)
                     $native($this, Runtime::RawAll($locals->All()) + $this->RawGlobals());
                 else
                     $this->ExecuteInstructions($assembly->Instructions());
@@ -290,7 +295,9 @@ final class Context
     {
         $this->rawGlobals = null;
         $native = $this->assembly->Native();
-        if ($native !== null)
+        if ($native !== null && $this->assembly->NativeAbi() >= 2)
+            $native($this, $this->RawGlobals(), []);
+        elseif ($native !== null)
             $native($this, $this->RawGlobals());
         else
             $this->ExecuteInstructions($this->assembly->Instructions());

@@ -25,17 +25,30 @@ final class Assembly
     private array $instructions = [];
     private ComponentRegistry $components;
     private ?\Closure $native = null;
+    /**
+     * How the native function takes its variables. 1 (older builds): function (Context $ctx, array $v), with the
+     * globals merged into $v. 2: function (Context $ctx, array $v, array $g), locals and globals apart, so calling a
+     * component never copies the globals.
+     */
+    private int $abi = 1;
 
-    public function __construct(array $instructions, ComponentRegistry $components = new ComponentRegistry(), ?\Closure $native = null)
+    public function __construct(array $instructions, ComponentRegistry $components = new ComponentRegistry(), ?\Closure $native = null, int $abi = 1)
     {
         $this->instructions = $instructions;
         $this->components = $components;
         $this->native = $native;
+        $this->abi = $abi;
     }
 
     public function Native(): ?\Closure
     {
         return $this->native;
+    }
+
+    /** See $abi. */
+    public function NativeAbi(): int
+    {
+        return $this->abi;
     }
 
     /**

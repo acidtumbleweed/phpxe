@@ -43,10 +43,18 @@ final class Runtime
         return $raw;
     }
 
-    /** Called when $v[$name] is null: either the variable holds null, or it is undefined. */
+    /** Builds from before native ABI 2: called when $v[$name] is null (the variable holds null, or is undefined). */
     public static function Var(array $v, string $name, bool $strict, ?string $at = null): mixed
     {
         if ($strict && !array_key_exists($name, $v))
+            throw VariableInput::Undefined("variable {{$name}}", $at, $name);
+        return null;
+    }
+
+    /** Called when neither $v[$name] nor $g[$name] has a value: either one holds null, or it is undefined. */
+    public static function Undef(array $v, array $g, string $name, bool $strict, ?string $at = null): mixed
+    {
+        if ($strict && !array_key_exists($name, $v) && !array_key_exists($name, $g))
             throw VariableInput::Undefined("variable {{$name}}", $at, $name);
         return null;
     }
