@@ -29,6 +29,41 @@ final class VariableInput implements IInput
         private bool $optional = false
     ) {}
 
+    // Declared with defaults (not promoted) so assemblies exported by older versions still load.
+    /** Where the input is in its template ("article.html:12:5"), for error messages. */
+    private ?string $at = null;
+    private bool $hasDefault = false;
+    /** The value used when the variable is undefined: a default the application declared for this name. */
+    private mixed $default = null;
+
+    /** Notes where the input is written, for error messages. */
+    public function SetLocation(?string $at): self
+    {
+        $this->at = $at;
+        return $this;
+    }
+
+    public function Location(): ?string { return $this->at; }
+
+    /** A value to use when the variable isn't set (a plain value: null, scalar or array). */
+    public function SetDefault(mixed $value): self
+    {
+        $this->hasDefault = true;
+        $this->default = $value;
+        return $this;
+    }
+
+    public function HasDefault(): bool { return $this->hasDefault; }
+
+    public function Default(): mixed { return $this->default; }
+
+    /** "Undefined variable {x} (page.html:3:5). ..." */
+    public static function Undefined(string $what, ?string $at, string $name): AssemblyException
+    {
+        $where = $at === null ? '' : " ($at)";
+        return new AssemblyException("Undefined $what$where. Set it, or write {{$name}?} where it may be missing.");
+    }
+
     public function Name(): string { return $this->name; }
 
     /** @return array<string|int> */
@@ -42,7 +77,12 @@ final class VariableInput implements IInput
 
         $variable = $ctx->LookupVariable($this->name);
         if ($variable === null)
-            return $strict ? throw new AssemblyException("Undefined variable {{$this->name}}.") : null;
+        {
+            if ($this->hasDefault)
+                $variable = Variables::From($this->default);
+            else
+                return $strict ? throw self::Undefined("variable {{$this->name}}", $this->at, $this->name) : null;
+        }
 
         if ($this->path === [])
             return $variable;
@@ -56,7 +96,7 @@ final class VariableInput implements IInput
                 if (!$strict)
                     return null;
                 $where = $this->name . implode('', array_map(fn($k) => "[$k]", array_slice($this->path, 0, $depth + 1)));
-                throw new AssemblyException("Undefined index {{$where}}.");
+                throw self::Undefined("index {{$where}}", $this->at, $this->name . implode('', array_map(fn($k) => "[$k]", $this->path)));
             }
         }
 

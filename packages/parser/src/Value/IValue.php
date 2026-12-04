@@ -9,4 +9,7 @@ interface IValue
 {
     /** The value exactly as authored. */
     function Raw(): string;
+
+    /** The value as it is output: the same as Raw(), except an escape (\{name}) loses its backslash. */
+    function Text(): string;
 }

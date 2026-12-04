@@ -4,6 +4,7 @@ namespace Acidtumbleweed\Phpxe\Compiler\Native;
 
 use Acidtumbleweed\Phpxe\Assembly\Assembly;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\AttributeNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ClassListInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ConcatInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\SpreadInput;
@@ -68,9 +69,10 @@ final class NativeGenerator
         }
 
         $body = $this->Block($assembly->Instructions(), '        ');
-        $lines[] = "    return new \\Acidtumbleweed\\Phpxe\\Assembly\\Assembly([], \$r, static function (\\Acidtumbleweed\\Phpxe\\Assembly\\Context \$ctx, array \$v): void {";
+        // $v = the template's own variables (a component's attributes), $g = the globals (native ABI 2).
+        $lines[] = "    return new \\Acidtumbleweed\\Phpxe\\Assembly\\Assembly([], \$r, static function (\\Acidtumbleweed\\Phpxe\\Assembly\\Context \$ctx, array \$v, array \$g): void {";
         $lines[] = rtrim($body);
-        $lines[] = "    });";
+        $lines[] = "    }, 2);";
         $lines[] = "})()";
 
         [$this->loops, $this->cursors, $this->depth] = $saved;
@@ -217,7 +219,7 @@ final class NativeGenerator
     /** Content passed to a component, as a closure that captures the caller's lexical scope. */
     private function Closure(array $instructions, string $i): string
     {
-        $captured = ['$ctx', '$v'];
+        $captured = ['$ctx', '$v', '$g'];
         foreach ($this->loops as $scope)
             foreach ($scope as $local)
                 $captured[] = $local;
@@ -245,6 +247,7 @@ final class NativeGenerator
             $input instanceof ConcatInput => self::R . '::Cat([' . implode(', ', array_map(fn($part) => $this->Value($part, $strict), $input->Inputs())) . '])',
             $input instanceof ClassListInput => $this->ClassList($input),
             $input instanceof TagNameInput => self::R . '::Tag(' . $this->Value($input->Name(), $strict) . ')',
+            $input instanceof AttributeNameInput => self::R . '::AttrName(' . $this->Value($input->Name(), $strict) . ')',
             $input instanceof SpreadInput => "new \\Acidtumbleweed\\Phpxe\\Assembly\\Variable\\Variables\\HtmlVariable(" . $this->Spread($input) . ")",
             default => throw new CompileException('The native exporter does not support the input ' . get_class($input) . '; export with --format=php or --format=pxe instead.'),
         };
@@ -254,16 +257,21 @@ final class NativeGenerator
     {
         $strict = $strict && !$input->IsOptional();
         $name = $input->Name();
+        $at = self::Literal($input->Location());
         $local = $this->Local($name);
-        $expr = $local ?? '($v[' . self::Literal($name) . '] ?? ' . self::R . '::Var($v, ' . self::Literal($name) . ', ' . self::Literal($strict) . '))';
+        $fallback = $input->HasDefault()
+            ? self::Literal($input->Default())
+            : self::R . '::Undef($v, $g, ' . self::Literal($name) . ', ' . self::Literal($strict) . ", $at)";
+        $expr = $local ?? '($v[' . self::Literal($name) . '] ?? $g[' . self::Literal($name) . "] ?? $fallback)";
 
         $path = $name;
+        $full = $name . implode('', array_map(fn($k) => "[$k]", $input->Path()));
         foreach ($input->Path() as $key)
         {
             $path .= "[$key]";
             $t = '$t' . $this->counter++;
             $k = self::Literal($key);
-            $expr = "((\\is_array($t = $expr) && isset({$t}[$k])) ? {$t}[$k] : " . self::R . "::Idx($t, $k, " . self::Literal($path) . ', ' . self::Literal($strict) . '))';
+            $expr = "((\\is_array($t = $expr) && isset({$t}[$k])) ? {$t}[$k] : " . self::R . "::Idx($t, $k, " . self::Literal($path) . ', ' . self::Literal($strict) . ", $at, " . self::Literal($full) . '))';
         }
         return $expr;
     }
@@ -289,7 +297,7 @@ final class NativeGenerator
     {
         $source = $input->Source();
         return self::R . '::Spread(' . $this->Value($source, false) . ', ' . self::Literal($input->Exclusions()) . ', '
-            . self::Literal($source->Name()) . ', ' . self::Literal(!$source->IsOptional()) . ')';
+            . self::Literal($source->Name()) . ', ' . self::Literal(!$source->IsOptional()) . ', ' . self::Literal($source->Location()) . ')';
     }
 
     /** The PHP local holding a loop variable visible here, or null if the name comes from $v. */

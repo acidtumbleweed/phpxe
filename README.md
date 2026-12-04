@@ -108,7 +108,8 @@ $ctx->Set('user', ['name' => 'Ann', 'address' => ['city' => 'Phoenix'], 'tags' =
 
 ### Optional variables with `?`
 
-An undefined variable is an error (so typos don't silently render blank). Add `?` when a value is optional.
+An undefined variable is an error (so typos don't silently render blank). Add `?` when a value is optional
+(`{user[name]?}`, or `{user?[name]}`: the same).
 
 ```html
 <p class="note {extra?}">{subtitle?}</p>
@@ -117,6 +118,11 @@ An undefined variable is an error (so typos don't silently render blank). Add `?
 ```html
 <p class="note "></p>
 ```
+
+When an application always provides a variable on some pages and not on others, it can declare a **default** once
+instead: `"defaults": { "comments": "" }` in phpxe.json (or `CompilerConfiguration::SetDefaults()`). An unset
+`{comments}` then renders as `""` everywhere, with no `?`, while every undeclared name stays strict. Defaults are
+compiled into the templates, so they cost nothing when the page runs.
 
 ### Escaping
 
@@ -138,7 +144,8 @@ $ctx->Set('comment', '<script>alert("hi")</script>')
 ```
 
 Braces are only treated as a variable when they look like one, and never inside comments, `<script>` or `<style>`.
-So CSS, JavaScript and JSON are safe to write as normal. Use `&#123;name}` for a literal `{name}`.
+So CSS, JavaScript and JSON are safe to write as normal. Write `\{name}` for a literal `{name}` (a backslash only
+escapes something that would otherwise be a variable; `&#123;name}` works too).
 
 ### Dynamic element names
 
@@ -418,6 +425,13 @@ A component can take several blocks of content. Perfect for layouts.
 - `{...attributes}` spreads every attribute, and `{attributes[name]}` reads one;
 - `{...map}` spreads any array, e.g. `<a href="/" {...link[html]}>` with `['target' => '_blank', 'rel' => ['noopener']]`.
 
+A `class` in a spread joins the element's own class instead of becoming a second `class` attribute (which browsers
+ignore): `<ui-button label="Save" class="wide" />` gives `<button class="btn wide">`. Class lists are tidied: one
+space between names, each name once.
+
+Attribute names from variables (`<div {name}="1">`) and the keys of a spread are checked when the page runs: a name
+with a space, a quote, `<`, `>`, `/` or `=` stops the render, so data can never add attributes such as `onclick`.
+
 ### Attributes keep their type
 
 `count="3"` is the number 3 and `count="{n}"` is whatever `n` is, so components can compare and branch on them.
@@ -641,11 +655,13 @@ Pages mirror their folders (`pages/blog/post.html` → `build/blog/post.php`).
     },
     "patterns": { "year": "App\\Patterns\\YearPattern" },
     "plugins": "auto",
-    "publicDirectory": "public"
+    "publicDirectory": "public",
+    "defaults": { "comments": "", "sidebar": [] }
 }
 ```
 
-Paths are relative to the config file. `plugins` can be `"auto"` (default: every installed plugin), `false`, a list of
+Paths are relative to the config file. `defaults` gives variables a value for pages that don't set them (plain values:
+strings, numbers, booleans, null and arrays of those); see [Optional variables](#optional-variables-with-). `plugins` can be `"auto"` (default: every installed plugin), `false`, a list of
 package names, or `{ "vendor/plugin": { "prefix": "x-" } }` to rename a plugin's components.
 
 ### Custom elements (patterns)
@@ -780,9 +796,13 @@ try
 }
 catch (AssemblyException $e)
 {
-    echo $e->getMessage();   // Undefined variable {user}.
+    echo $e->getMessage();
+    // Undefined variable {user} (index.html:4:12). Set it, or write {user?} where it may be missing.
 }
 ```
+
+Errors name the template and the line and column where the variable is written (`components/card.html:2:5` inside a
+component).
 
 `Render()` emits nothing when it fails, so you can show an error page instead of half a page.
 
@@ -865,6 +885,7 @@ execution modes (native and interpreted) to keep them identical.
 composer install
 composer test                      # interpreted
 PHPXE_NATIVE=1 composer test       # the same suite against generated (native) code
+php -d apc.enable_cli=1 vendor/bin/phpunit   # also runs the APCu test
 ```
 
 ## License

@@ -56,6 +56,21 @@ final class ClassToggleTest extends TestCase
         $this->assertSame('<a class="link on" href="/x">Go</a>', $this->Render('<ui-link label="Go" href="/x" class:on="{on}" />', ['on' => true]));
     }
 
+    /** A class passed to a component joins the class of the element that spreads its attributes (never a second class=""). */
+    public function testSpreadClassesMergeIntoTheElementsClass(): void
+    {
+        $this->WithComponents(['ui-box' => '<div class="box {kind?}" {...rest}><children /></div>']);
+        $this->assertSame('<div class="box mt-4" id="x">t</div>', $this->Render('<ui-box class="mt-4" id="x">t</ui-box>'));
+        $this->assertSame('<div class="box">t</div>', $this->Render('<ui-box>t</ui-box>'));
+        $this->assertSame('<div class="box wide on">t</div>', $this->Render('<ui-box kind="wide" class="on">t</ui-box>'));
+        $this->assertSame('<div class="box on">t</div>', $this->Render('<ui-box class="box on">t</ui-box>'), 'each name once');
+
+        // Any spread, with toggles too.
+        $this->assertSame('<p class="a b c" id="i">t</p>',
+            $this->Render('<p class="a" class:c="{on}" {...m}>t</p>', ['on' => true, 'm' => ['class' => 'b', 'id' => 'i']]));
+        $this->assertSame('<p class="a" id="i">t</p>', $this->Render('<p class="a" {...m}>t</p>', ['m' => ['id' => 'i']]));
+    }
+
     public static function Errors(): array
     {
         return [

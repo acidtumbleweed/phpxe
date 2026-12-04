@@ -65,7 +65,9 @@ final class AssemblyLoader
         if ($assembly === false)
             throw new AssemblyException("Failed to load assembly '$name' from '$path'.");
 
-        if ($useApcu)
+        // A natively compiled assembly holds a closure, which can't be stored in APCu; opcache already keeps it
+        // in shared memory.
+        if ($useApcu && $assembly->Native() === null)
             apcu_store($key, $assembly);
 
         return $this->loaded[$name] = $assembly;

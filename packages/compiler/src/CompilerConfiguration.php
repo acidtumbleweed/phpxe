@@ -71,6 +71,9 @@ final class CompilerConfiguration
 
     private ?string $publicDirectory = null;
 
+    /** @var array<string, mixed> Variable name => the value used when a page doesn't set it ("defaults"). */
+    private array $defaults = [];
+
     public function __construct()
     {
         $this->parser = new ParserOptions();
@@ -136,9 +139,54 @@ final class CompilerConfiguration
         if (isset($data['publicDirectory']))
             $config->publicDirectory = self::Resolve($baseDir, $data['publicDirectory']);
 
+        if (isset($data['defaults']))
+            $config->SetDefaults((array)$data['defaults']);
+
         $config->Apply($data, $baseDir, '', 'app');
         return $config;
     }
+
+    // region Defaults
+
+    /**
+     * Values for variables an application may leave unset: {comments} with a default of "" renders nothing when a
+     * page doesn't set it, instead of stopping with "Undefined variable". The defaults are compiled into the
+     * templates, so they cost nothing at runtime. Names without one stay strict, so typos are still caught.
+     *
+     * @param array<string, null|scalar|array> $defaults Plain values only (they are written into the build).
+     */
+    public function SetDefaults(array $defaults): self
+    {
+        foreach ($defaults as $name => $value)
+        {
+            if (!is_string($name) || !preg_match('/^[A-Za-z_][\w.\-]*$/', $name))
+                throw new CompileException("A default needs a variable name, got '$name'.");
+            if (!self::IsPlain($value))
+                throw new CompileException("The default for {{$name}} must be null, a string, number, bool or array of those.");
+            $this->defaults[$name] = $value;
+        }
+        return $this;
+    }
+
+    /** @return array<string, mixed> */
+    public function Defaults(): array
+    {
+        return $this->defaults;
+    }
+
+    private static function IsPlain(mixed $value): bool
+    {
+        if (is_array($value))
+        {
+            foreach ($value as $item)
+                if (!self::IsPlain($item))
+                    return false;
+            return true;
+        }
+        return $value === null || is_scalar($value);
+    }
+
+    // endregion
 
     /**
      * Loads a plugin from its directory (the one holding its phpxe.json). Its components and patterns get the

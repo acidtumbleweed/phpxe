@@ -3,7 +3,9 @@
 namespace Acidtumbleweed\Phpxe\Assembly\Native;
 
 use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\AttributeNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\TagNameInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\VariableInput;
 use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\ArrayVariable;
@@ -41,20 +43,28 @@ final class Runtime
         return $raw;
     }
 
-    /** Called when $v[$name] is null: either the variable holds null, or it is undefined. */
-    public static function Var(array $v, string $name, bool $strict): mixed
+    /** Builds from before native ABI 2: called when $v[$name] is null (the variable holds null, or is undefined). */
+    public static function Var(array $v, string $name, bool $strict, ?string $at = null): mixed
     {
         if ($strict && !array_key_exists($name, $v))
-            throw new AssemblyException("Undefined variable {{$name}}.");
+            throw VariableInput::Undefined("variable {{$name}}", $at, $name);
+        return null;
+    }
+
+    /** Called when neither $v[$name] nor $g[$name] has a value: either one holds null, or it is undefined. */
+    public static function Undef(array $v, array $g, string $name, bool $strict, ?string $at = null): mixed
+    {
+        if ($strict && !array_key_exists($name, $v) && !array_key_exists($name, $g))
+            throw VariableInput::Undefined("variable {{$name}}", $at, $name);
         return null;
     }
 
     /** {a[key]} slow path: ArrayAccess, objects, null values and undefined keys. */
-    public static function Idx(mixed $value, string|int $key, string $path, bool $strict): mixed
+    public static function Idx(mixed $value, string|int $key, string $path, bool $strict, ?string $at = null, ?string $full = null): mixed
     {
         $result = Variables::Index($value, $key, $found);
         if (!$found && $strict)
-            throw new AssemblyException("Undefined index {{$path}}.");
+            throw VariableInput::Undefined("index {{$path}}", $at, $full ?? $path);
         return $result;
     }
 
@@ -150,13 +160,13 @@ final class Runtime
     }
 
     /** {...map}, like SpreadInput. Returns escaped markup. */
-    public static function Spread(mixed $map, array $exclusions, string $name, bool $strict): string
+    public static function Spread(mixed $map, array $exclusions, string $name, bool $strict, ?string $at = null): string
     {
         if ($map === null)
         {
             if ($name === 'attributes')
                 throw new AssemblyException('{...rest} and {...attributes} can only be used inside a component template.');
-            return $strict ? throw new AssemblyException("Undefined variable {{$name}}.") : '';
+            return $strict ? throw VariableInput::Undefined("variable {{$name}}", $at, $name) : '';
         }
         if (!is_iterable($map) && !is_object($map))
             throw new AssemblyException("{...$name} must be an array or object to spread as attributes.");
@@ -164,8 +174,9 @@ final class Runtime
         $parts = [];
         foreach ($map as $key => $value)
         {
-            if (!is_string($key) || in_array($key, $exclusions, true))
+            if (!is_string($key) || $key === '' || in_array($key, $exclusions, true))
                 continue;
+            AttributeNameInput::Check($key);
             if ($value instanceof IVariable && !$value instanceof HtmlVariable)
                 $value = $value->GetValue();
             if ($value === false || $value === null)
@@ -180,17 +191,30 @@ final class Runtime
     /** class="..." merged with class:name toggles, like ClassListInput. Returns the raw class list. */
     public static function Cls(mixed $base, array $toggles): string
     {
-        $classes = trim(self::S($base));
+        $classes = self::Classes(self::S($base));
         foreach ($toggles as $name => $on)
-            if ($on)
+            if ($on && !in_array($name, explode(' ', $classes), true))
                 $classes .= ($classes === '' ? '' : ' ') . $name;
         return $classes;
+    }
+
+    /** A class list tidied: one space between names, none at the ends, each name once ("box  box mt-4 " = "box mt-4"). */
+    public static function Classes(string $classes): string
+    {
+        $names = preg_split('/\s+/', $classes, -1, PREG_SPLIT_NO_EMPTY);
+        return implode(' ', array_unique($names));
     }
 
     /** An element name from a variable: a plain tag name, or an error (see TagNameInput). */
     public static function Tag(mixed $value): string
     {
         return TagNameInput::Check(self::S($value));
+    }
+
+    /** An attribute name from a variable: no spaces, quotes, <, >, / or = (see AttributeNameInput; empty is allowed, for {name?}). */
+    public static function AttrName(mixed $value): string
+    {
+        return AttributeNameInput::Check(self::S($value));
     }
 
     public static function Fail(string $message): never

@@ -5,6 +5,7 @@ namespace Acidtumbleweed\Phpxe\Compiler;
 use Acidtumbleweed\Phpxe\Assembly\Assembly;
 use Acidtumbleweed\Phpxe\Assembly\Component\ComponentRegistry;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\AttributeNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ClassListInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ConcatInput;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\Condition;
@@ -25,6 +26,7 @@ use Acidtumbleweed\Phpxe\Parser\Node\ElementClosure;
 use Acidtumbleweed\Phpxe\Parser\Node\ElementNode;
 use Acidtumbleweed\Phpxe\Parser\Node\INode;
 use Acidtumbleweed\Phpxe\Parser\Node\TextNode;
+use Acidtumbleweed\Phpxe\Parser\Position;
 use Acidtumbleweed\Phpxe\Parser\Value\InputValue;
 use Acidtumbleweed\Phpxe\Parser\Value\IValue;
 
@@ -53,13 +55,18 @@ final class CompileContext
     /** @var SpreadInput[] The {...rest} spreads in this source. */
     private array $restSpreads = [];
 
+    /** The input being compiled is at this position (text inputs), else at its node. */
+    private ?Position $inputAt = null;
+
     /**
-     * @param string[] $consumed Attributes the component's class uses itself; never forwarded by {...rest}.
+     * @param string[]    $consumed    Attributes the component's class uses itself; never forwarded by {...rest}.
+     * @param string|null $runtimeName How runtime errors name this source ("article.html"); defaults to $sourceName.
      */
     public function __construct(
         private readonly Compiler $compiler,
         private readonly string $sourceName,
-        private readonly array $consumed = []
+        private readonly array $consumed = [],
+        private readonly ?string $runtimeName = null
     )
     {
         $this->registry = new ComponentRegistry();
@@ -78,8 +85,30 @@ final class CompileContext
         {
             if ($node instanceof TextNode)
             {
+                // Each {variable} in text is located exactly (for runtime errors), counting from the node's start.
+                $line = $node->Position()->line;
+                $column = $node->Position()->column;
                 foreach ($node->segments as $segment)
-                    $this->Html($segment instanceof InputValue ? $this->Input($segment, InputPosition::Text, $node) : $segment->Raw());
+                {
+                    if ($segment instanceof InputValue)
+                    {
+                        $this->inputAt = new Position(0, $line, $column);
+                        $this->Html($this->Input($segment, InputPosition::Text, $node));
+                        $this->inputAt = null;
+                    }
+                    else
+                        $this->Html($segment->Text());
+
+                    $raw = $segment->Raw();
+                    $breaks = substr_count($raw, "\n");
+                    if ($breaks === 0)
+                        $column += strlen($raw);
+                    else
+                    {
+                        $line += $breaks;
+                        $column = strlen($raw) - strrpos($raw, "\n");
+                    }
+                }
             }
             elseif ($node instanceof ElementNode)
                 $this->Element($node);
@@ -168,6 +197,14 @@ final class CompileContext
             return;
         }
 
+        // Spreads ({...rest}, {...map}) are compiled first: a class they carry joins the element's own class="...".
+        $spreads = [];
+        foreach ($element->attributes as $attribute)
+            if (self::IsSpread($attribute))
+                $spreads[spl_object_id($attribute)] = $this->Input($attribute->name, InputPosition::AttributeName, $element);
+        if ($spreads !== [] && self::HasClassAttribute($element))
+            $classList = $this->MergeSpreadClasses($element, $classList, $spreads);
+
         $this->Html($element->closure === ElementClosure::End ? '</' : '<');
         // A tag name from a variable is checked when the page runs: it must be a plain tag name, never markup.
         $this->Html($element->name instanceof InputValue
@@ -190,11 +227,19 @@ final class CompileContext
                 continue;
             }
 
-            // A spread ({...rest}) writes its own leading space, so nothing is left behind when it's empty.
-            $isSpread = $attribute->name instanceof InputValue && str_starts_with($attribute->name->handle, '...');
-            if (!$isSpread)
-                $this->Html(' ');
-            $this->Segments([$attribute->name], InputPosition::AttributeName, $element);
+            // A spread writes its own leading space, so nothing is left behind when it's empty.
+            if (isset($spreads[spl_object_id($attribute)]))
+            {
+                $this->Html($spreads[spl_object_id($attribute)]);
+                continue;
+            }
+
+            $this->Html(' ');
+            if ($attribute->name instanceof InputValue)
+                // A name from a variable is checked when the page runs: it can never add other attributes or markup.
+                $this->Html(new AttributeNameInput($this->Input($attribute->name, InputPosition::AttributeName, $element)));
+            else
+                $this->Html($attribute->name->Raw());
             if ($attribute->value !== null)
             {
                 $quote = $attribute->quote !== '' ? $attribute->quote : '"';
@@ -208,12 +253,46 @@ final class CompileContext
     }
 
     /**
+     * <div class="box" {...rest}> called with class="mt-4" renders class="box mt-4": the spreads' "class" keys are
+     * added to the element's class list (after it) and left out of the spreads, so the element never gets two class
+     * attributes (browsers ignore the second).
+     *
+     * @param array<int, IInput> $spreads
+     */
+    private function MergeSpreadClasses(ElementNode $element, ?ClassListInput $classList, array $spreads): ClassListInput
+    {
+        $parts = [];
+        $base = $classList?->Base();
+        if ($classList === null)
+            foreach ($element->attributes as $attribute)
+                if ($attribute->IsStaticName() && $attribute->Name() === 'class' && $attribute->value !== null)
+                {
+                    $base = $this->AttributeInput($attribute, $element);
+                    break;
+                }
+        if ($base !== null)
+            $parts[] = $base;
+
+        foreach ($spreads as $spread)
+        {
+            if (!$spread instanceof SpreadInput)
+                continue;
+            $source = $spread->Source();
+            $parts[] = new StaticInput(new StringVariable(' '));
+            $parts[] = new VariableInput($source->Name(), [...$source->Path(), 'class'], true);
+            $spread->Exclude(['class']);
+        }
+
+        return new ClassListInput(new ConcatInput($parts), $classList?->Toggles() ?? []);
+    }
+
+    /**
      * @param IValue[] $segments
      */
     private function Segments(array $segments, InputPosition $position, ElementNode $element): void
     {
         foreach ($segments as $segment)
-            $this->Html($segment instanceof InputValue ? $this->Input($segment, $position, $element) : $segment->Raw());
+            $this->Html($segment instanceof InputValue ? $this->Input($segment, $position, $element) : $segment->Text());
     }
 
     // endregion
@@ -273,7 +352,7 @@ final class CompileContext
         return new ConcatInput(array_map(
             fn(IValue $segment) => $segment instanceof InputValue
                 ? $this->Input($segment, InputPosition::AttributeValue, $node)
-                : new StaticInput(new StringVariable($segment->Raw())),
+                : new StaticInput(new StringVariable($segment->Text())),
             $attribute->value
         ));
     }
@@ -321,7 +400,7 @@ final class CompileContext
     public function Input(IValue $value, InputPosition $position, INode $node): IInput
     {
         if (!$value instanceof InputValue)
-            return new StaticInput(new StringVariable($value->Raw()));
+            return new StaticInput(new StringVariable($value->Text()));
 
         $factory = $this->compiler->Configuration()->InputFactory($value->delimiters)
             ?? throw $this->Error("No input factory is registered for {$value->delimiters}", $node);
@@ -333,6 +412,15 @@ final class CompileContext
         catch (CompileException $e)
         {
             throw $this->Error($e->getMessage(), $node);
+        }
+
+        $variable = $input instanceof SpreadInput ? $input->Source() : $input;
+        if ($variable instanceof VariableInput)
+        {
+            $variable->SetLocation(($this->runtimeName ?? $this->sourceName) . ':' . ($this->inputAt ?? $node->Position()));
+            $defaults = $this->compiler->Configuration()->Defaults();
+            if (array_key_exists($variable->Name(), $defaults))
+                $variable->SetDefault($defaults[$variable->Name()]);
         }
 
         if ($input instanceof VariableInput)
@@ -358,6 +446,19 @@ final class CompileContext
     // endregion
 
     // region Class toggles
+
+    private static function IsSpread(Attribute $attribute): bool
+    {
+        return $attribute->name instanceof InputValue && str_starts_with($attribute->name->handle, '...');
+    }
+
+    private static function HasClassAttribute(ElementNode $element): bool
+    {
+        foreach ($element->attributes as $attribute)
+            if (self::IsClassAttribute($attribute))
+                return true;
+        return false;
+    }
 
     private static function IsClassAttribute(Attribute $attribute): bool
     {
@@ -406,7 +507,7 @@ final class CompileContext
             if ($segment instanceof InputValue)
                 $tokens[] = $segment;
             else
-                foreach (preg_split('/\s+/', $segment->Raw(), -1, PREG_SPLIT_NO_EMPTY) as $word)
+                foreach (preg_split('/\s+/', $segment->Text(), -1, PREG_SPLIT_NO_EMPTY) as $word)
                     $tokens[] = $word;
         }
 
