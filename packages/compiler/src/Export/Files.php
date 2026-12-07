@@ -25,9 +25,15 @@ final class Files
         }
     }
 
-    /** Writes atomically (temp file + rename) so a running site never reads a half-written assembly. */
+    /**
+     * Writes atomically (temp file + rename) so a running site never reads a half-written assembly. A file that already
+     * holds exactly these bytes is left alone (no needless writes; and a read-only copy, such as a packed app's phar,
+     * builds when its exported files are already in place).
+     */
     public static function Write(string $file, string $contents): void
     {
+        if (is_file($file) && filesize($file) === strlen($contents) && file_get_contents($file) === $contents)
+            return;
         $dir = dirname($file);
         if (!is_dir($dir) && !mkdir($dir, 0775, true) && !is_dir($dir))
             throw new CompileException("Can not create directory '$dir'.");

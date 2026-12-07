@@ -99,7 +99,7 @@ final class CompilerConfiguration
         $data = $json === false ? null : json_decode($json, true);
         if (!is_array($data))
             throw new CompileException("Invalid or unreadable compiler configuration '$file'.");
-        return self::FromArray($data, dirname(realpath($file)));
+        return self::FromArray($data, dirname(realpath($file) ?: $file));   // realpath() is false inside a phar
     }
 
     /**

@@ -26,7 +26,8 @@ final class PluginDiscovery
             if (($package['type'] ?? '') !== 'phpxe-plugin')
                 continue;
 
-            $directory = realpath(dirname($installed) . '/' . ($package['install-path'] ?? '../' . $package['name']));
+            $path = dirname($installed) . '/' . ($package['install-path'] ?? '../' . $package['name']);
+            $directory = str_starts_with($path, 'phar://') ? self::PharPath($path) : realpath($path);
             if ($directory === false)
                 continue;
 
@@ -36,5 +37,18 @@ final class PluginDiscovery
 
         ksort($plugins);
         return $plugins;
+    }
+
+    /** realpath() for a path inside a phar (where realpath() is always false): . and .. worked out, false when missing. */
+    private static function PharPath(string $path): string|false
+    {
+        $parts = [];
+        foreach (explode('/', substr($path, 7)) as $i => $part)
+            if ($part === '..')
+                array_pop($parts);
+            elseif ($part !== '.' && ($part !== '' || $i === 0))
+                $parts[] = $part;
+        $clean = 'phar://' . implode('/', $parts);
+        return is_dir($clean) ? $clean : false;
     }
 }
