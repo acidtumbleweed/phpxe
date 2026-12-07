@@ -43,10 +43,19 @@ final class AssemblyLoader
         $this->loaded[$name] = $assembly;
     }
 
+    /**
+     * Loads an assembly by name: "index", "blog/post", "com/card". A name is one or more non-empty segments separated
+     * by "/"; no segment starts with "." and none holds "\\", ":" or a control character (so never "..", a hidden file,
+     * an absolute path or a drive letter). Anything else is refused before a file is touched, so a name taken from a
+     * request (Context($_GET['page'])) can't reach a file outside the build.
+     */
     public function Load(string $name): Assembly
     {
         if (isset($this->loaded[$name]))
             return $this->loaded[$name];
+
+        if (!self::IsValidName($name))
+            throw new AssemblyException("'$name' isn't an assembly name: it must be a relative path inside the build, without '..' or hidden segments.");
 
         $useApcu = $this->apcuPrefix !== null && function_exists('apcu_enabled') && apcu_enabled();
         // Every build rewrites files in the build folder, which changes its modification time, so entries from an
@@ -71,6 +80,14 @@ final class AssemblyLoader
             apcu_store($key, $assembly);
 
         return $this->loaded[$name] = $assembly;
+    }
+
+    /**
+     * Whether a name can be loaded from the build folder (see Load).
+     */
+    public static function IsValidName(string $name): bool
+    {
+        return preg_match('~^(?:[^/\\\\:.\x00-\x1f][^/\\\\:\x00-\x1f]*)(?:/[^/\\\\:.\x00-\x1f][^/\\\\:\x00-\x1f]*)*$~D', $name) === 1;
     }
 
     /**

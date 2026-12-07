@@ -171,4 +171,84 @@ final class RegressionTest extends TestCase
                 }
             }
     }
+
+    /**
+     * A URL attribute filled from a variable can't run script: javascript:, vbscript:, data:text/html and the like
+     * (however they're written) become about:invalid, while ordinary links are written exactly as before.
+     */
+    public function testUrlAttributesFromVariablesAreChecked(): void
+    {
+        $unsafe = \Acidtumbleweed\Phpxe\Assembly\Native\Runtime::UNSAFE_URL;
+        $good = [
+            '/about', 'page?a=1&b=2', '#top', '//example.com/x', 'https://example.com/a b', 'mailto:me@example.com',
+            'tel:+15551234', 'data:image/png;base64,iVBORw0', '', 'a/b:c', 'HTTPS://EXAMPLE.COM',
+        ];
+        foreach ($good as $url)
+            $this->assertSame('<a href="' . htmlspecialchars($url, ENT_QUOTES | ENT_HTML5) . '">t</a>',
+                $this->Render('<a href="{url}">t</a>', ['url' => $url]), $url);
+
+        $bad = [
+            'javascript:alert(1)', ' JavaScript:alert(1)', "java\tscript:alert(1)", "\x01javascript:alert(1)",
+            "java\nscript:x", 'vbscript:msgbox', 'data:text/html,<script>alert(1)</script>', 'data:image/svg+xml,<svg>',
+            'file:///etc/passwd',
+        ];
+        foreach ($bad as $url)
+        {
+            $this->assertSame("<a href=\"$unsafe\">t</a>", $this->Render('<a href="{url}">t</a>', ['url' => $url]), json_encode($url));
+            $this->assertSame("<img src=\"$unsafe\">", $this->Render('<img src="{url}">', ['url' => $url]), json_encode($url));
+            // A scheme put together from template text and a variable is checked as a whole.
+            $this->assertSame("<form action=\"$unsafe\"></form>", $this->Render('<form action="java{rest}"></form>', ['rest' => substr($url, 4)]));
+        }
+
+        // Character references a browser would decode, from trusted markup or the template itself.
+        $html = fn(string $s) => new \Acidtumbleweed\Phpxe\Assembly\Variable\Variables\HtmlVariable($s);
+        foreach (['javascript&colon;x', '&#106;avascript:x', '&#106avascript:x', '&#x6A;avascript:x', 'java&Tab;script:x'] as $raw)
+            $this->assertSame("<a href=\"$unsafe\">t</a>", $this->Render('<a href="{url}">t</a>', ['url' => $html($raw)]), $raw);
+        $this->assertSame("<a href=\"$unsafe\">t</a>", $this->Render('<a href="javascript&colon;{x}">t</a>', ['x' => 'go()']));
+
+        // Parts written in the template keep their markup; values are still escaped.
+        $this->assertSame('<a href="/s?q=a&amp;b&amp;page=2">t</a>', $this->Render('<a href="/s?q={q}&amp;page=2">t</a>', ['q' => 'a&b']));
+        $this->assertSame('<a href="/x/&quot;onmouseover=">t</a>', $this->Render('<a href="/x/{id}">t</a>', ['id' => '"onmouseover=']));
+        // Written entirely in the template: the developer's own value, not checked.
+        $this->assertSame('<a href="javascript:void(0)">t</a>', $this->Render('<a href="javascript:void(0)">t</a>'));
+        // Only <object> treats data= as a URL.
+        $this->assertSame("<object data=\"$unsafe\"></object>", $this->Render('<object data="{u}"></object>', ['u' => 'javascript:x']));
+        $this->assertSame('<my-chart data="javascript:x"></my-chart>', $this->Render('<my-chart data="{u}"></my-chart>', ['u' => 'javascript:x']));
+        // Spreads are checked too.
+        $this->assertSame("<a href=\"$unsafe\" title=\"javascript:x\">t</a>",
+            $this->Render('<a {...link}>t</a>', ['link' => ['href' => 'javascript:x', 'title' => 'javascript:x']]));
+        $this->assertSame('<a href="/ok">t</a>', $this->Render('<a {...link}>t</a>', ['link' => ['href' => '/ok']]));
+
+        // An app may allow its own scheme.
+        $schemes = \Acidtumbleweed\Phpxe\Assembly\Native\Runtime::$urlSchemes;
+        try
+        {
+            \Acidtumbleweed\Phpxe\Assembly\Native\Runtime::$urlSchemes[] = 'notes';
+            $this->assertSame('<a href="notes:1">t</a>', $this->Render('<a href="{u}">t</a>', ['u' => 'notes:1']));
+        }
+        finally
+        {
+            \Acidtumbleweed\Phpxe\Assembly\Native\Runtime::$urlSchemes = $schemes;
+        }
+    }
+
+    /** An assembly name taken from a request can't leave the build folder. */
+    public function testAssemblyNamesStayInsideTheBuild(): void
+    {
+        $loader = new \Acidtumbleweed\Phpxe\Assembly\AssemblyLoader(self::TempDir());
+        foreach (['../secret', 'a/../../b', '/etc/passwd', '.hidden', 'com/.x', 'a\\b', 'C:/x', "a\0b", '', 'a//b'] as $name)
+        {
+            try
+            {
+                $loader->Load($name);
+                $this->fail("Assembly name \"$name\" got through.");
+            }
+            catch (\Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException $e)
+            {
+                $this->assertStringContainsString("isn't an assembly name", $e->getMessage(), json_encode($name));
+            }
+        }
+        foreach (['index', 'blog/post', 'com/card', 'about us', 'v1.2/notes'] as $name)
+            $this->assertTrue(\Acidtumbleweed\Phpxe\Assembly\AssemblyLoader::IsValidName($name), $name);
+    }
 }

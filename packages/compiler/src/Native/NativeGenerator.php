@@ -6,6 +6,7 @@ use Acidtumbleweed\Phpxe\Assembly\Assembly;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\AttributeNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ClassListInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\UrlInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ConcatInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\SpreadInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\TagNameInput;
@@ -128,6 +129,9 @@ final class NativeGenerator
         if ($input instanceof SpreadInput)
             return $this->Spread($input);
 
+        if ($input instanceof UrlInput)
+            return $this->Url($input);
+
         if ($input instanceof ClassListInput)
             return "\\htmlspecialchars(" . $this->Value($input) . ", " . Runtime::ESCAPE_FLAGS . ", 'UTF-8')";
 
@@ -248,6 +252,7 @@ final class NativeGenerator
             $input instanceof ClassListInput => $this->ClassList($input),
             $input instanceof TagNameInput => self::R . '::Tag(' . $this->Value($input->Name(), $strict) . ')',
             $input instanceof AttributeNameInput => self::R . '::AttrName(' . $this->Value($input->Name(), $strict) . ')',
+            $input instanceof UrlInput => "new \\Acidtumbleweed\\Phpxe\\Assembly\\Variable\\Variables\\HtmlVariable(" . $this->Url($input) . ")",
             $input instanceof SpreadInput => "new \\Acidtumbleweed\\Phpxe\\Assembly\\Variable\\Variables\\HtmlVariable(" . $this->Spread($input) . ")",
             default => throw new CompileException('The native exporter does not support the input ' . get_class($input) . '; export with --format=php or --format=pxe instead.'),
         };
@@ -291,6 +296,13 @@ final class NativeGenerator
         foreach ($input->Toggles() as $name => $condition)
             $toggles[] = self::Literal((string)$name) . ' => ' . $this->Condition($condition);
         return self::R . '::Cls(' . $this->Value($input->Base()) . ', [' . implode(', ', $toggles) . '])';
+    }
+
+    /** A URL attribute's value, checked (see UrlInput). An escaped-markup expression. */
+    private function Url(UrlInput $input): string
+    {
+        $parts = array_map(fn($part) => is_string($part) ? self::Literal($part) : $this->Output($part), $input->Parts());
+        return self::R . '::Url(' . ($parts === [] ? "''" : implode(' . ', $parts)) . ')';
     }
 
     private function Spread(SpreadInput $input): string

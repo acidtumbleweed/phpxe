@@ -4,6 +4,8 @@ namespace Acidtumbleweed\Phpxe\Compiler;
 
 use Acidtumbleweed\Phpxe\Assembly\Assembly;
 use Acidtumbleweed\Phpxe\Assembly\AssemblyLoader;
+use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\PhpImporter;
+use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\SerializedImporter;
 use Acidtumbleweed\Phpxe\Compiler\Export\IAssemblyExporter;
 use Acidtumbleweed\Phpxe\Assembly\Component\IConsumesAttributes;
 use Acidtumbleweed\Phpxe\Compiler\Export\Files;
@@ -153,7 +155,35 @@ final class Compiler
         $this->PublishAssets();
 
         sort($built);
+        $this->RemoveStale($outDir, $built);
         return $built;
+    }
+
+    /** The file in a build folder that lists the assemblies the last Build() wrote there. */
+    public const BUILD_LIST = '.phpxe-build.json';
+
+    /**
+     * Removes the assemblies the previous build wrote to $outDir that this one didn't (a page or component that was
+     * deleted or renamed), so they can't be loaded any more, and records what this build wrote. Only names from our
+     * own list are touched: other files in the folder, and every file on the first build, are left alone.
+     *
+     * @param string[] $built
+     */
+    private function RemoveStale(string $outDir, array $built): void
+    {
+        $list = "$outDir/" . self::BUILD_LIST;
+        $previous = is_file($list) ? json_decode((string)file_get_contents($list), true) : null;
+        foreach (is_array($previous['assemblies'] ?? null) ? $previous['assemblies'] : [] as $name)
+        {
+            if (!is_string($name) || in_array($name, $built, true) || !AssemblyLoader::IsValidName($name))
+                continue;
+            foreach ([PhpImporter::EXTENSION, SerializedImporter::EXTENSION] as $extension)
+                if (is_file("$outDir/$name$extension"))
+                    unlink("$outDir/$name$extension");
+            // Folders the removed pages leave empty go too (rmdir refuses one that isn't empty).
+            for ($dir = dirname("$outDir/$name"); strlen($dir) > strlen($outDir) && @rmdir($dir); $dir = dirname($dir));
+        }
+        Files::Write($list, json_encode(['assemblies' => $built], JSON_PRETTY_PRINT | JSON_UNESCAPED_SLASHES) . "\n");
     }
 
     /**

@@ -4,6 +4,7 @@ namespace Acidtumbleweed\Phpxe\Assembly\Native;
 
 use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\AttributeNameInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\UrlInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\TagNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\VariableInput;
 use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
@@ -24,6 +25,17 @@ use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\ObjectVariable;
 final class Runtime
 {
     public const ESCAPE_FLAGS = ENT_QUOTES | ENT_SUBSTITUTE | ENT_HTML5;
+
+    /** What an unsafe URL attribute value is replaced with (see UrlInput): goes nowhere and says why when inspected. */
+    public const UNSAFE_URL = 'about:invalid#unsafe-url';
+
+    /**
+     * URL schemes a URL attribute filled from a variable may use (lower case). Relative URLs and data: URLs of images
+     * (not SVG), audio and video are always allowed. An app that links to its own scheme adds it here at start-up.
+     *
+     * @var string[]
+     */
+    public static array $urlSchemes = ['http', 'https', 'mailto', 'tel', 'sms', 'ftp'];
 
     /** The raw form of a variable for generated code. */
     public static function Raw(IVariable $variable): mixed
@@ -181,11 +193,49 @@ final class Runtime
                 $value = $value->GetValue();
             if ($value === false || $value === null)
                 continue;
+            if ($value !== true && in_array(strtolower($key), UrlInput::ATTRIBUTES, true) && !self::IsSafeUrl(self::E($value), true))
+                $value = self::UNSAFE_URL;
             $parts[] = $value === true
                 ? htmlspecialchars($key, ENT_QUOTES)
                 : htmlspecialchars($key, ENT_QUOTES) . '="' . self::E($value) . '"';
         }
         return $parts === [] ? '' : ' ' . implode(' ', $parts);
+    }
+
+    /**
+     * A URL attribute's value, like UrlInput: $html is the value as markup (template text and escaped values joined);
+     * returns it, or UNSAFE_URL when the URL a browser would read from it has a scheme that isn't allowed.
+     */
+    public static function Url(string $html): string
+    {
+        return self::IsSafeUrl($html, true) ? $html : self::UNSAFE_URL;
+    }
+
+    /**
+     * Whether a URL is relative or uses an allowed scheme ($urlSchemes; data: only for images, audio and video).
+     * With $html, the URL is an attribute value as written in markup, so character references are decoded first,
+     * the way the browser will ("javascript&colon;", "&#106;avascript:").
+     */
+    public static function IsSafeUrl(string $url, bool $html = false): bool
+    {
+        // Fast path for most links: a scheme needs a ":" (or a reference that decodes to one) after a leading letter.
+        $first = $url[0] ?? '';
+        if ($first === '/' || $first === '#' || $first === '?' || (!str_contains($url, ':') && !str_contains($url, '&')))
+            return true;
+
+        if ($html && str_contains($url, '&'))
+            // Browsers also read numeric references without the closing ";".
+            $url = html_entity_decode(preg_replace('/&#(?:(x[0-9a-f]+)(?![0-9a-f;])|([0-9]+)(?![0-9;]))/i', '&#$1$2;', $url), self::ESCAPE_FLAGS, 'UTF-8');
+
+        // As a URL parser does: spaces and control characters around it are dropped, tabs and newlines inside it too.
+        $url = str_replace(["\t", "\n", "\r"], '', trim($url, "\x00..\x20"));
+        if (!preg_match('/^([a-z][a-z0-9+.\-]*):/i', $url, $match))
+            return true;
+
+        $scheme = strtolower($match[1]);
+        if ($scheme === 'data')
+            return preg_match('~^data:(?:image/(?!svg)|audio/|video/)[a-z0-9.+\-]+[;,]~i', $url) === 1;
+        return in_array($scheme, self::$urlSchemes, true);
     }
 
     /** class="..." merged with class:name toggles, like ClassListInput. Returns the raw class list. */

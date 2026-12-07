@@ -7,6 +7,7 @@ use Acidtumbleweed\Phpxe\Assembly\Component\ComponentRegistry;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\AttributeNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ClassListInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\UrlInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ConcatInput;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\Condition;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\SpreadInput;
@@ -244,7 +245,16 @@ final class CompileContext
             {
                 $quote = $attribute->quote !== '' ? $attribute->quote : '"';
                 $this->Html("=$quote");
-                $this->Segments($attribute->value, InputPosition::AttributeValue, $element);
+                // A URL from a variable is checked when the page runs: never javascript: and the like (UrlInput).
+                if ($attribute->IsStaticName() && !$attribute->IsStaticValue() && UrlInput::Checks($element->Name(), $attribute->Name()))
+                    $this->Html(new UrlInput(array_map(
+                        fn(IValue $segment) => $segment instanceof InputValue
+                            ? $this->Input($segment, InputPosition::AttributeValue, $element)
+                            : $segment->Text(),
+                        $attribute->value
+                    )));
+                else
+                    $this->Segments($attribute->value, InputPosition::AttributeValue, $element);
                 $this->Html($quote);
             }
         }

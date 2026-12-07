@@ -5,10 +5,12 @@ namespace Acidtumbleweed\Phpxe\Assembly\Input\Inputs;
 use Acidtumbleweed\Phpxe\Assembly\Context;
 use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
 use Acidtumbleweed\Phpxe\Assembly\Input\IInput;
+use Acidtumbleweed\Phpxe\Assembly\Native\Runtime;
 use Acidtumbleweed\Phpxe\Assembly\RestoresState;
 use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\HtmlVariable;
+use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\StringVariable;
 
 /**
  * {...map} in an element's attribute list: writes each key/value of a map as an HTML attribute.
@@ -67,6 +69,8 @@ final class SpreadInput implements IInput
             $raw = $value->GetValue();
             if ($raw === false || $raw === null)
                 continue;
+            if ($raw !== true && in_array(strtolower($name), UrlInput::ATTRIBUTES, true) && !Runtime::IsSafeUrl(Variables::Escape($value), true))
+                $value = new StringVariable(Runtime::UNSAFE_URL);
 
             $parts[] = $raw === true
                 ? htmlspecialchars($name, ENT_QUOTES)

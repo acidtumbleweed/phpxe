@@ -55,6 +55,28 @@ final class PipelineTest extends TestCase
         $this->assertStringContainsString('<h2>x</h2>', (new AssemblyLoader($moved))->Context('index')->Render());
     }
 
+    /** A page deleted since the last build is removed from the build folder; files phpxe didn't write stay. */
+    public function testBuildRemovesDeletedPages(): void
+    {
+        $pages = self::TempDir();
+        $out = self::TempDir();
+        mkdir("$pages/old");
+        file_put_contents("$pages/index.html", '<p>i</p>');
+        file_put_contents("$pages/old/page.html", '<p>o</p>');
+        file_put_contents("$out/mine.php", '<?php // not ours');
+        $config = CompilerConfiguration::FromArray(['componentDirectory' => __DIR__ . '/Fixtures/components']);
+        (new Compiler($config))->Build($pages, $out);
+        $this->assertFileExists("$out/old/page.php");
+
+        unlink("$pages/old/page.html");
+        rmdir("$pages/old");
+        $this->assertSame(['index'], (new Compiler($config))->Build($pages, $out));
+        $this->assertFileDoesNotExist("$out/old/page.php");
+        $this->assertDirectoryDoesNotExist("$out/old");
+        $this->assertFileExists("$out/index.php");
+        $this->assertFileExists("$out/mine.php");
+    }
+
     public function testMissingAssembly(): void
     {
         $this->expectException(AssemblyException::class);
