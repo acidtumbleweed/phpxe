@@ -122,9 +122,13 @@ jobs:
         run: |
           set -euo pipefail
           if git ls-remote --exit-code --heads origin "$BRANCH" > /dev/null; then
-            echo "A branch for $LABEL already exists ($BRANCH): leaving its pull request as it is."
-            echo "- phpxe $LABEL was already proposed on \`$BRANCH\`." >> "$GITHUB_STEP_SUMMARY"
-            exit 0
+            if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
+              echo "A pull request for $LABEL is already open ($BRANCH): leaving it as it is."
+              echo "- phpxe $LABEL was already proposed on \`$BRANCH\`." >> "$GITHUB_STEP_SUMMARY"
+              exit 0
+            fi
+            # The branch is left over from a run that couldn't open its pull request: start it again.
+            git push -q origin --delete "$BRANCH"
           fi
 
           git config user.name 'github-actions[bot]'
