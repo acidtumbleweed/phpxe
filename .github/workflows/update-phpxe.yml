@@ -145,7 +145,7 @@ jobs:
         run: |
           set -euo pipefail
           if git ls-remote --exit-code --heads origin "$BRANCH" > /dev/null; then
-            open="$(gh pr list --head "$BRANCH" --state open --json number,title --jq '.[0] | "\(.number) \(.title)"')"
+            open="$(gh pr list --head "$BRANCH" --state open --json number,title --jq '.[:1][] | "\(.number) \(.title)"')"
             case "$open" in
               '')
                 # Left over from a run that couldn't open its pull request: start again.
