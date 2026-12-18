@@ -9,6 +9,7 @@ use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\AttributeNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ClassListInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\UrlInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ConcatInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\DynamicAttributeInput;
 use Acidtumbleweed\Phpxe\Assembly\Instruction\Condition;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\SpreadInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\StaticInput;
@@ -236,23 +237,38 @@ final class CompileContext
             }
 
             $this->Html(' ');
+            $quote = $attribute->quote !== '' ? $attribute->quote : '"';
+            $valueParts = fn() => array_map(
+                fn(IValue $segment) => $segment instanceof InputValue
+                    ? $this->Input($segment, InputPosition::AttributeValue, $element)
+                    : $segment->Text(),
+                $attribute->value
+            );
             if ($attribute->name instanceof InputValue)
+            {
                 // A name from a variable is checked when the page runs: it can never add other attributes or markup.
-                $this->Html(new AttributeNameInput($this->Input($attribute->name, InputPosition::AttributeName, $element)));
+                $name = $this->Input($attribute->name, InputPosition::AttributeName, $element);
+                if ($attribute->value !== null && !$attribute->IsStaticValue())
+                {
+                    // Name and value both from variables: only the page knows whether the name is a URL attribute,
+                    // so the pair is written and checked together (DynamicAttributeInput).
+                    $this->Html(new DynamicAttributeInput($name, $valueParts(), $quote, $element->HasStaticName() ? $element->Name() : ''));
+                    continue;
+                }
+                $this->Html(new AttributeNameInput($name));
+            }
             else
+            {
                 $this->Html($attribute->name->Raw());
+                if (strtolower($attribute->Name()) === 'srcdoc' && $attribute->value !== null && !$attribute->IsStaticValue())
+                    throw $this->Error('srcdoc="..." can not take a variable: its value is a whole HTML document, which escaping can not make safe. Give the frame a page of its own and point src="..." at it', $element);
+            }
             if ($attribute->value !== null)
             {
-                $quote = $attribute->quote !== '' ? $attribute->quote : '"';
                 $this->Html("=$quote");
                 // A URL from a variable is checked when the page runs: never javascript: and the like (UrlInput).
                 if ($attribute->IsStaticName() && !$attribute->IsStaticValue() && UrlInput::Checks($element->Name(), $attribute->Name()))
-                    $this->Html(new UrlInput(array_map(
-                        fn(IValue $segment) => $segment instanceof InputValue
-                            ? $this->Input($segment, InputPosition::AttributeValue, $element)
-                            : $segment->Text(),
-                        $attribute->value
-                    )));
+                    $this->Html(new UrlInput($valueParts()));
                 else
                     $this->Segments($attribute->value, InputPosition::AttributeValue, $element);
                 $this->Html($quote);

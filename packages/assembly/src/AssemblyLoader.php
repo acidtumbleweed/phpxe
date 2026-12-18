@@ -5,6 +5,7 @@ namespace Acidtumbleweed\Phpxe\Assembly;
 use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
 use Acidtumbleweed\Phpxe\Assembly\Pipeline\IAssemblyImporter;
 use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\PhpImporter;
+use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\SerializedImporter;
 
 /**
  * Loads assemblies by name from a build directory (e.g. "index" -> build/index.php, "com/card" -> build/com/card.php).
@@ -24,10 +25,21 @@ final class AssemblyLoader
         private readonly ?string $apcuPrefix = null
     )
     {
+        if ($root === '')
+            return;
         // The build bundles plugin runtime classes and services; load them so this folder is all a site needs.
         $runtime = rtrim($root, '/\\') . DIRECTORY_SEPARATOR . 'runtime.php';
         if (is_file($runtime))
             require_once $runtime;
+    }
+
+    /**
+     * A loader that holds only assemblies given to Register() and never touches the disk: for compiling in memory
+     * (Compiler::Loader()) and for tests. Loading a name that wasn't registered fails.
+     */
+    public static function InMemory(): self
+    {
+        return new self('');
     }
 
     public function Root(): string
@@ -56,11 +68,14 @@ final class AssemblyLoader
 
         if (!self::IsValidName($name))
             throw new AssemblyException("'$name' isn't an assembly name: it must be a relative path inside the build, without '..' or hidden segments.");
+        if ($this->root === '')
+            throw new AssemblyException("Assembly '$name' isn't registered with this in-memory loader (it has no build folder to load it from).");
 
+        $path = rtrim($this->root, '/\\') . DIRECTORY_SEPARATOR . $name;
         $useApcu = $this->apcuPrefix !== null && function_exists('apcu_enabled') && apcu_enabled();
-        // Every build rewrites files in the build folder, which changes its modification time, so entries from an
-        // older build are never served.
-        $key = $this->apcuPrefix . @filemtime($this->root) . ':' . $name;
+        // The entry is tied to the file's modification time (a build only rewrites files that changed, and a page
+        // in a sub-folder doesn't change the build folder's own time), so an older build is never served.
+        $key = $useApcu ? $this->apcuPrefix . $this->Stamp($path) . ':' . $name : '';
 
         if ($useApcu)
         {
@@ -69,7 +84,6 @@ final class AssemblyLoader
                 return $this->loaded[$name] = $cached;
         }
 
-        $path = rtrim($this->root, '/\\') . DIRECTORY_SEPARATOR . $name;
         $assembly = $this->importer->ImportAssembly($path);
         if ($assembly === false)
             throw new AssemblyException("Failed to load assembly '$name' from '$path'.");
@@ -80,6 +94,18 @@ final class AssemblyLoader
             apcu_store($key, $assembly);
 
         return $this->loaded[$name] = $assembly;
+    }
+
+    /** The modification time of the assembly's file (whichever format is there), for the APCu key. */
+    private function Stamp(string $path): string
+    {
+        foreach ([PhpImporter::EXTENSION, SerializedImporter::EXTENSION] as $extension)
+        {
+            $time = @filemtime($path . $extension);
+            if ($time !== false)
+                return (string)$time;
+        }
+        return (string)@filemtime($this->root);
     }
 
     /**

@@ -54,6 +54,9 @@ final class Compiler
      */
     public function Compile(string $source, string $sourceName = 'source', array $consumed = [], ?string $runtimeName = null): Assembly
     {
+        // A byte order mark (some Windows editors write one) is not part of the page: it would end up inside the output.
+        if (str_starts_with($source, "\xEF\xBB\xBF"))
+            $source = substr($source, 3);
         return (new CompileContext($this, $sourceName, $consumed, $runtimeName))->Compile($this->parser->Parse($source, $sourceName));
     }
 
@@ -102,7 +105,9 @@ final class Compiler
      */
     public function Loader(): AssemblyLoader
     {
-        $loader = new AssemblyLoader(sys_get_temp_dir() . '/phpxe-in-memory');
+        // Never a folder on disk: a loader with a folder includes its runtime.php, and the system's temporary folder
+        // is writable by everyone on a shared host.
+        $loader = AssemblyLoader::InMemory();
         foreach ($this->components as $name => $assembly)
             $loader->Register("com/$name", $assembly);
         return $loader;
@@ -125,21 +130,11 @@ final class Compiler
      */
     public function Build(string $pagesDir, string $outDir, IAssemblyExporter $exporter = new NativeExporter()): array
     {
-        $pagesDir = rtrim($pagesDir, '/\\');
         $outDir = rtrim($outDir, '/\\');
-        if (!is_dir($pagesDir))
-            throw new CompileException("Pages directory '$pagesDir' does not exist.");
-
         $built = [];
-        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($pagesDir, \FilesystemIterator::SKIP_DOTS));
-        foreach ($files as $file)
+        foreach ($this->CompileAll($pagesDir) as $name => $assembly)
         {
-            if ($file->getExtension() !== 'html')
-                continue;
-
-            $relative = substr($file->getPathname(), strlen($pagesDir) + 1);
-            $name = str_replace('\\', '/', substr($relative, 0, -strlen('.html')));
-            $exporter->ExportAssembly($this->CompileFile($file->getPathname(), str_replace('\\', '/', $relative)), $outDir . '/' . $name);
+            $exporter->ExportAssembly($assembly, $outDir . '/' . $name);
             $built[] = $name;
         }
 
@@ -157,6 +152,37 @@ final class Compiler
         sort($built);
         $this->RemoveStale($outDir, $built);
         return $built;
+    }
+
+    /**
+     * Compiles every *.html page under $pagesDir (and the components they use) without writing anything: what
+     * `phpxe check` does. Pages are named as Build() names them (pages/blog/post.html -> "blog/post"), in a stable
+     * order; the components are in CompiledComponents().
+     *
+     * @return array<string, Assembly> Name => assembly.
+     */
+    public function CompileAll(string $pagesDir): array
+    {
+        $pagesDir = rtrim($pagesDir, '/\\');
+        if (!is_dir($pagesDir))
+            throw new CompileException("Pages directory '$pagesDir' does not exist.");
+
+        $pages = [];
+        $files = new \RecursiveIteratorIterator(new \RecursiveDirectoryIterator($pagesDir, \FilesystemIterator::SKIP_DOTS));
+        foreach ($files as $file)
+        {
+            if ($file->getExtension() !== 'html')
+                continue;
+            $relative = str_replace('\\', '/', substr($file->getPathname(), strlen($pagesDir) + 1));
+            $pages[substr($relative, 0, -strlen('.html'))] = [$file->getPathname(), $relative];
+        }
+        // Directory iteration order differs between file systems; the same input should give the same build.
+        ksort($pages, SORT_STRING);
+
+        $compiled = [];
+        foreach ($pages as $name => [$path, $relative])
+            $compiled[$name] = $this->CompileFile($path, $relative);
+        return $compiled;
     }
 
     /** The file in a build folder that lists the assemblies the last Build() wrote there. */

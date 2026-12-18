@@ -8,6 +8,7 @@ use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\AttributeNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ClassListInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\UrlInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\ConcatInput;
+use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\DynamicAttributeInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\SpreadInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\TagNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\StaticInput;
@@ -132,6 +133,9 @@ final class NativeGenerator
         if ($input instanceof UrlInput)
             return $this->Url($input);
 
+        if ($input instanceof DynamicAttributeInput)
+            return $this->Attr($input);
+
         if ($input instanceof ClassListInput)
             return "\\htmlspecialchars(" . $this->Value($input) . ", " . Runtime::ESCAPE_FLAGS . ", 'UTF-8')";
 
@@ -254,6 +258,7 @@ final class NativeGenerator
             $input instanceof AttributeNameInput => self::R . '::AttrName(' . $this->Value($input->Name(), $strict) . ')',
             $input instanceof UrlInput => "new \\Acidtumbleweed\\Phpxe\\Assembly\\Variable\\Variables\\HtmlVariable(" . $this->Url($input) . ")",
             $input instanceof SpreadInput => "new \\Acidtumbleweed\\Phpxe\\Assembly\\Variable\\Variables\\HtmlVariable(" . $this->Spread($input) . ")",
+            $input instanceof DynamicAttributeInput => "new \\Acidtumbleweed\\Phpxe\\Assembly\\Variable\\Variables\\HtmlVariable(" . $this->Attr($input) . ")",
             default => throw new CompileException('The native exporter does not support the input ' . get_class($input) . '; export with --format=php or --format=pxe instead.'),
         };
     }
@@ -303,6 +308,14 @@ final class NativeGenerator
     {
         $parts = array_map(fn($part) => is_string($part) ? self::Literal($part) : $this->Output($part), $input->Parts());
         return self::R . '::Url(' . ($parts === [] ? "''" : implode(' . ', $parts)) . ')';
+    }
+
+    /** A name="value" pair whose name comes from a variable (see DynamicAttributeInput). An escaped-markup expression. */
+    private function Attr(DynamicAttributeInput $input): string
+    {
+        $parts = array_map(fn($part) => is_string($part) ? self::Literal($part) : $this->Output($part), $input->Parts());
+        return self::R . '::Attr(' . self::R . '::AttrName(' . $this->Value($input->Name()) . '), '
+            . ($parts === [] ? "''" : implode(' . ', $parts)) . ', ' . self::Literal($input->Quote()) . ', ' . self::Literal($input->Element()) . ')';
     }
 
     private function Spread(SpreadInput $input): string

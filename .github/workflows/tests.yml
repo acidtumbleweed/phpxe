@@ -6,10 +6,16 @@ on:
 
 jobs:
   test:
-    runs-on: ubuntu-latest
+    runs-on: ${{ matrix.os }}
     strategy:
+      fail-fast: false
       matrix:
+        os: [ubuntu-latest]
         php: ['8.2', '8.3', '8.4']
+        include:
+          # phpxe has no Windows port yet; this job keeps the foundation portable (paths, line endings, the CLI).
+          - os: windows-latest
+            php: '8.3'
     steps:
       - uses: actions/checkout@v4
       - uses: shivammathur/setup-php@v2
@@ -21,3 +27,7 @@ jobs:
       - run: composer test
         env:
           PHPXE_NATIVE: 1
+      - name: The command line tool
+        run: |
+          php packages/compiler/bin/phpxe --version
+          php packages/compiler/bin/phpxe check tests/Fixtures/components

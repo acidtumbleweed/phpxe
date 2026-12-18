@@ -67,4 +67,18 @@ final class ParserTest extends \PHPUnit\Framework\TestCase
         $this->expectException(ParseException::class);
         (new Parser())->Parse('<p><?php echo 1; ?></p>');
     }
+
+    /** Attribute values and text are split the same whatever surrounds the inputs (the parser skips plain text in one go). */
+    public function testValuesWithTextAroundInputs(): void
+    {
+        $parser = new Parser();
+        $this->assertEquals([new TextValue('plain text, no inputs {}')], $parser->ParseValue('plain text, no inputs {}'));
+        $this->assertEquals(
+            [new TextValue('a \\ b '), new InputValue('{}', 'x'), new TextValue(' c '), new \Acidtumbleweed\Phpxe\Parser\Value\EscapedValue('{y}'), new TextValue(' {not one} \\'), new \Acidtumbleweed\Phpxe\Parser\Value\EscapedValue('{z}')],
+            $parser->ParseValue('a \\ b {x} c \\{y} {not one} \\\\{z}')
+        );
+        $this->assertEquals([new InputValue('{}', 'a'), new InputValue('{}', 'b')], $parser->ParseValue('{a}{b}'));
+        $this->assertEquals([new TextValue('\\')], $parser->ParseValue('\\'));
+        $this->assertEquals([new TextValue('x\\')], $parser->ParseValue('x\\'));
+    }
 }

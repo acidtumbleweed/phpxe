@@ -251,4 +251,83 @@ final class RegressionTest extends TestCase
         foreach (['index', 'blog/post', 'com/card', 'about us', 'v1.2/notes'] as $name)
             $this->assertTrue(\Acidtumbleweed\Phpxe\Assembly\AssemblyLoader::IsValidName($name), $name);
     }
+
+    /**
+     * <a {attr}="{url}">: when the attribute's name comes from a variable too, the page can't know at compile time
+     * whether it is a URL, so the pair is checked when it runs: a name that turns out to be href/src/... gets the same
+     * URL check as <a href="{url}">, any other name is written as it is.
+     */
+    public function testDynamicallyNamedUrlAttributesAreChecked(): void
+    {
+        $unsafe = \Acidtumbleweed\Phpxe\Assembly\Native\Runtime::UNSAFE_URL;
+        $this->assertSame("<a href=\"$unsafe\">t</a>", $this->Render('<a {attr}="{url}">t</a>', ['attr' => 'href', 'url' => 'javascript:alert(1)']));
+        $this->assertSame("<a HREF=\"$unsafe\">t</a>", $this->Render('<a {attr}="{url}">t</a>', ['attr' => 'HREF', 'url' => 'javascript:alert(1)']));
+        // Template text and the value are checked as one URL, as for a static name.
+        $this->assertSame("<a href=\"$unsafe\">t</a>", $this->Render('<a {attr}="java{url}">t</a>', ['attr' => 'href', 'url' => 'script:1']));
+        $this->assertSame('<a href="/x/1">t</a>', $this->Render('<a {attr}="/x/{url}">t</a>', ['attr' => 'href', 'url' => '1']));
+        $this->assertSame('<a href="/ok">t</a>', $this->Render('<a {attr}="{url}">t</a>', ['attr' => 'href', 'url' => '/ok']));
+        $this->assertSame('<a title="javascript:alert(1)">t</a>', $this->Render('<a {attr}="{url}">t</a>', ['attr' => 'title', 'url' => 'javascript:alert(1)']));
+        $this->assertSame("<a href='$unsafe'>t</a>", $this->Render("<a {attr}='{url}'>t</a>", ['attr' => 'href', 'url' => 'javascript:1']));
+        $this->assertSame("<object data=\"$unsafe\"></object>", $this->Render('<object {attr}="{url}"></object>', ['attr' => 'data', 'url' => 'javascript:1']));
+        $this->assertSame('<p data="javascript:1"></p>', $this->Render('<p {attr}="{url}"></p>', ['attr' => 'data', 'url' => 'javascript:1']));
+        // The name is still checked, and a static value needs no URL check.
+        $this->assertSame('<a href="javascript:void(0)">t</a>', $this->Render('<a {attr}="javascript:void(0)">t</a>', ['attr' => 'href']));
+        $this->assertSame('<a data-x="&lt;b&gt;">t</a>', $this->Render('<a {attr}="{v}">t</a>', ['attr' => 'data-x', 'v' => '<b>']));
+        try
+        {
+            $this->Render('<a {attr}="{url}">t</a>', ['attr' => 'href onclick=x', 'url' => '/']);
+            $this->fail('A name with a space got through.');
+        }
+        catch (\Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException $e)
+        {
+            $this->assertStringContainsString('An attribute name can not contain', $e->getMessage());
+        }
+        try
+        {
+            $this->Render('<iframe {attr}="{v}"></iframe>', ['attr' => 'srcdoc', 'v' => '<script>']);
+            $this->fail('srcdoc from a variable got through.');
+        }
+        catch (\Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException $e)
+        {
+            $this->assertStringContainsString('srcdoc', $e->getMessage());
+        }
+    }
+
+    /** srcdoc holds a whole HTML document, which escaping can't make safe, so a variable there is a compile error. */
+    public function testSrcdocRefusesVariables(): void
+    {
+        $this->assertSame('<iframe srcdoc="<p>fixed</p>"></iframe>', $this->Render('<iframe srcdoc="<p>fixed</p>"></iframe>'));
+        $this->expectException(\Acidtumbleweed\Phpxe\Compiler\CompileException::class);
+        $this->expectExceptionMessage('srcdoc="..." can not take a variable');
+        $this->compiler->Compile('<iframe srcdoc="{html}"></iframe>');
+    }
+
+    /** Compiling in memory never reads a folder on disk (the system's temporary folder is shared on a server). */
+    public function testInMemoryLoaderNeverTouchesTheDisk(): void
+    {
+        $loader = $this->compiler->Loader();
+        $this->assertSame('', $loader->Root());
+        $this->compiler->Compile('<card title="x">y</card>');
+        $this->assertStringContainsString('<h2>x</h2>', $this->compiler->Compile('<card title="x">y</card>')->CreateContext($this->compiler->Loader())->Render());
+        try
+        {
+            $loader->Load('index');
+            $this->fail('An unregistered name loaded from somewhere.');
+        }
+        catch (\Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException $e)
+        {
+            $this->assertStringContainsString("isn't registered with this in-memory loader", $e->getMessage());
+        }
+    }
+
+    /** A UTF-8 byte order mark at the start of a template (some Windows editors add one) is not part of the page. */
+    public function testByteOrderMarkIsDropped(): void
+    {
+        $this->assertSame('<p>hi</p>', $this->Render("\xEF\xBB\xBF<p>hi</p>"));
+        $this->assertSame('<p>hi</p>', $this->Render("\xEF\xBB\xBF<p>{a}</p>", ['a' => 'hi']));
+        $dir = self::TempDir();
+        file_put_contents("$dir/bom-card.html", "\xEF\xBB\xBF<b>{title}</b>");
+        $this->compiler = new Compiler($this->Configuration()->DiscoverComponents($dir, true));
+        $this->assertSame('<b>T</b>', $this->Render('<bom-card title="T" />'));
+    }
 }

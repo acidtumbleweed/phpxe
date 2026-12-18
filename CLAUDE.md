@@ -26,20 +26,32 @@ components, compiler, assembly, plugins); this file is the map for changing phpx
   - URL attributes (`UrlInput::ATTRIBUTES`, `data` on `<object>`) whose value comes from a variable are wrapped in a
     `UrlInput` by `CompileContext::HtmlElement` and checked by `Runtime::Url`/`IsSafeUrl` (relative, a scheme in
     `Runtime::$urlSchemes`, or a data: image (not SVG)/audio/video; else `Runtime::UNSAFE_URL`). Spreads check the
-    same keys. The check decodes character references the way a browser does.
+    same keys. The check decodes character references the way a browser does. An attribute whose NAME is a variable
+    too (`<a {attr}="{url}">`) compiles to a `DynamicAttributeInput`, and `Runtime::Attr` applies the same URL check
+    once the name is known (and refuses `srcdoc`); a static `srcdoc="{x}"` is a compile error.
   - `AssemblyLoader::Load` refuses names that aren't a path inside the build (`IsValidName`) before touching disk.
+    `AssemblyLoader::InMemory()` (what `Compiler::Loader()` returns) has no folder at all: it never includes a
+    `runtime.php` or reads a file, so compiling in memory never touches the system temp dir.
   - Not covered by escaping (documented in README "Escaping"): `on*` attributes, `style`, `<script>`/`<style>` bodies.
   - A build folder is trusted like PHP code (`.php` assemblies are code; `.pxe` is `unserialize`d).
 - **Builds**: `Compiler::Build($pages, $out)` mirrors pages/ into build/, exports non-embedded components to
   `com/<name>`, bundles plugin runtime code (`runtime.php`), publishes assets, and records its assemblies in
   `Compiler::BUILD_LIST` (`.phpxe-build.json`); the next build removes listed names that are gone (`RemoveStale`),
-  never other files.
+  never other files. `Compiler::CompileAll($pages)` is the compile half on its own (sorted, writes nothing: used by
+  `Build`, `phpxe check` and tests). `bin/phpxe` has `build`, `check`, `--help`, `--version`; exit 1 = compile
+  error, 2 = usage. `CompilerConfiguration` collects unknown-key `Warnings()` (with a "did you mean"); the bin
+  prints them. `Compile()` drops a leading UTF-8 BOM. APCu keys include the assembly FILE's mtime (`Stamp`), not
+  the folder's.
 - **Errors** name the template and line (`CompileException`, `AssemblyException`, `VariableInput::Undefined`);
   keep messages plain and actionable ("isn't an assembly name: …", "requires a name=\"...\" attribute").
 - **Style**: PascalCase methods, `I`-prefixed interfaces, Allman braces, one class per file, a doc comment on every
   class saying what it is for and on anything not obvious. Tests in `tests/` (PHPUnit; `TestCase::Render()` compiles
   and renders in the current mode; `RegressionTest` for security and bug fixes). Benchmarks: `benchmarks/`,
   results in docs/BENCHMARKS.md (rerun after changing generated code or `Runtime`).
+- **Portable by design**: paths through `DIRECTORY_SEPARATOR`/`str_replace('\\', '/')` where they become names,
+  `ComponentDefinition::IsAbsolute` knows drive letters and UNC, `.gitattributes` forces LF, CI runs Ubuntu (8.2–8.4) and Windows
+  (8.3). Don't rely on case-insensitive file systems, `rename()` over an open file, or `mkdir` modes. The latest
+  audit (fixed + backlog) is docs/AUDIT-2026-12.md: add to its backlog rather than a new file.
 - Downstream: xepress, xe-developer and the phpxe-desktop examples use phpxe from `dev-main`; a change to template
   output can break their tests, so run them against a changed phpxe (copy `packages/` into their
   `vendor/acidtumbleweed/phpxe/packages`, rebuild, test, then restore).

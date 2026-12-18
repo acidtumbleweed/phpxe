@@ -74,6 +74,19 @@ final class CompilerConfiguration
     /** @var array<string, mixed> Variable name => the value used when a page doesn't set it ("defaults"). */
     private array $defaults = [];
 
+    /** @var string[] Things in the configuration that are probably mistakes (an unknown key); see Warnings(). */
+    private array $warnings = [];
+
+    /** The keys a phpxe.json may hold (an app's, and a plugin's). Any other key is reported by Warnings(). */
+    public const KEYS = [
+        'componentDirectory', 'embedComponents', 'components', 'patterns', 'inputs', 'plugins', 'pluginDirectories',
+        'vendorDirectory', 'publicDirectory', 'defaults', 'name', 'prefix', 'componentClass', 'runtime', 'services',
+        'assets', 'description',
+    ];
+
+    /** The keys one entry of "components" may hold. */
+    public const COMPONENT_KEYS = ['class', 'template', 'embed'];
+
     public function __construct()
     {
         $this->parser = new ParserOptions();
@@ -110,6 +123,7 @@ final class CompilerConfiguration
     {
         $baseDir ??= getcwd();
         $config = new self();
+        $config->Check($data, 'phpxe.json');
 
         $plugins = $data['plugins'] ?? 'auto';
         if ($plugins !== false && $plugins !== [])
@@ -202,8 +216,48 @@ final class CompilerConfiguration
         $name ??= $data['name'] ?? basename($directory);
         $prefix ??= $data['prefix'] ?? '';
         $this->plugins[$name] = ['directory' => $directory, 'prefix' => $prefix];
+        $this->Check($data, "$name's phpxe.json");
         $this->Apply($data, $directory, $prefix, $name);
         return $this;
+    }
+
+    /**
+     * What looks wrong in the configuration without stopping the build: a key that isn't one phpxe reads (a typo
+     * such as "componentDirectorie" would otherwise silently do nothing). `phpxe build` prints them.
+     *
+     * @return string[]
+     */
+    public function Warnings(): array
+    {
+        return $this->warnings;
+    }
+
+    /** Notes the unknown keys of one phpxe.json (keys starting with "$" or "_" are comments and are left alone). */
+    private function Check(array $data, string $file): void
+    {
+        foreach (array_keys($data) as $key)
+            if (is_string($key) && $key !== '' && $key[0] !== '$' && $key[0] !== '_' && !in_array($key, self::KEYS, true))
+                $this->warnings[] = "$file: unknown key \"$key\"" . self::Suggestion($key, self::KEYS);
+
+        foreach (is_array($data['components'] ?? null) ? $data['components'] : [] as $name => $entry)
+            if (is_array($entry))
+                foreach (array_keys($entry) as $key)
+                    if (is_string($key) && !in_array($key, self::COMPONENT_KEYS, true))
+                        $this->warnings[] = "$file: unknown key \"$key\" in component \"$name\"" . self::Suggestion($key, self::COMPONENT_KEYS);
+    }
+
+    /** " (did you mean \"componentDirectory\"?)" when a known key is close enough, else "". */
+    private static function Suggestion(string $key, array $known): string
+    {
+        $best = null;
+        $distance = 4;
+        foreach ($known as $candidate)
+        {
+            $d = levenshtein(strtolower($key), strtolower($candidate));
+            if ($d < $distance)
+                [$best, $distance] = [$candidate, $d];
+        }
+        return $best === null ? '' : " (did you mean \"$best\"?)";
     }
 
     /** Applies one package's settings (the app, or a plugin). */

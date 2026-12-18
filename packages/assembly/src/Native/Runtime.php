@@ -267,6 +267,21 @@ final class Runtime
         return AttributeNameInput::Check(self::S($value));
     }
 
+    /**
+     * A name="value" pair whose name came from a variable (see DynamicAttributeInput): $name is already checked, $html
+     * is the value as markup. The value is checked as a URL when the name turns out to be a URL attribute, and a
+     * srcdoc= is refused, as it is for a static name.
+     */
+    public static function Attr(string $name, string $html, string $quote = '"', string $element = ''): string
+    {
+        $lower = strtolower($name);
+        if ($lower === 'srcdoc')
+            throw new AssemblyException('srcdoc="..." can not take a value from a variable: it is a whole HTML document, which escaping can not make safe.');
+        if ($html !== '' && UrlInput::Checks($element, $lower))
+            $html = self::Url($html);
+        return $name . '=' . $quote . $html . $quote;
+    }
+
     public static function Fail(string $message): never
     {
         throw new AssemblyException($message);

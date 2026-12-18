@@ -92,9 +92,20 @@ final class Parser
         $segments = [];
         $text = '';
         $length = strlen($value);
+        // Only a backslash or an opening delimiter can start something other than text: skip everything else at once.
+        $interesting = '\\' . $this->OpeningCharacters($delimiters);
 
         for ($i = 0; $i < $length; ++$i)
         {
+            $run = strcspn($value, $interesting, $i);
+            if ($run > 0)
+            {
+                $text .= substr($value, $i, $run);
+                $i += $run;
+                if ($i >= $length)
+                    break;
+            }
+
             // \{name} prints {name}: a backslash only escapes what would otherwise be an input.
             if ($value[$i] === '\\' && $i + 1 < $length && $this->IsInputOpen($value[$i + 1], $delimiters)
                 && ($escaped = $this->MatchInput($value, $i + 1, $delimiters)) !== null)
@@ -125,6 +136,16 @@ final class Parser
             $segments[] = new TextValue($text);
 
         return $segments;
+    }
+
+    /** The first character of every input delimiter pair (or of $only), as one string for strcspn(). */
+    private function OpeningCharacters(?array $only): string
+    {
+        $characters = '';
+        foreach ($this->options->inputs as $delimiters => $_)
+            if ($only === null || in_array($delimiters, $only, true))
+                $characters .= $delimiters[0];
+        return $characters;
     }
 
     // region Elements

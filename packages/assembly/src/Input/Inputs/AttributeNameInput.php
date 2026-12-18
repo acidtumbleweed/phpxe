@@ -10,8 +10,7 @@ use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\StringVariable;
 
 /**
- * An attribute name (or part of one) taken from a variable, as in <div {name}="1"> or <div data-{key}="1">, and the
- * keys of a {...map} spread. Only characters an attribute name may hold are written: anything with a space, a quote,
+ * An attribute name taken from a variable, as in <div {name}="1">, and the keys of a {...map} spread. Only characters an attribute name may hold are written: anything with a space, a quote,
  * <, >, / or = stops the render, so a value can never add other attributes (onclick=...) or markup.
  */
 final class AttributeNameInput implements IInput
