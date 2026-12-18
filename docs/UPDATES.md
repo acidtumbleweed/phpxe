@@ -85,7 +85,9 @@ the newest phpxe the project's constraint allows.
    title and the failure in its text, and never merged automatically.
 3. The branch `phpxe-update/<version>` and the pull request. A version already proposed with passing tests is
    left alone. A proposal whose tests failed is replaced on the next run: fix the repository on its main branch,
-   run "phpxe update" again from its Actions tab, and the old pull request is closed for the new one.
+   run "phpxe update" again from its Actions tab, and the old pull request is closed for the new one. A new
+   proposal also closes the earlier ones still open (an older version's, or a dev-main one), so each repository
+   has at most one phpxe update waiting.
 
 The run's summary (the Actions page) lists the pull request, or why there was none.
 

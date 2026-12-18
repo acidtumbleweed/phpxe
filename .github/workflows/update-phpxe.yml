@@ -168,6 +168,14 @@ jobs:
           url="$(gh pr create --base "$BASE" --head "$BRANCH" --title "$title" --body "$body")"
           echo "- $title: $url" >> "$GITHUB_STEP_SUMMARY"
 
+          # Earlier proposals (older versions, or dev-main) are out of date now: close them for this one.
+          gh pr list --state open --json number,headRefName --jq '.[] | select(.headRefName | startswith("phpxe-update/")) | "\(.number) \(.headRefName)"' \
+            | while read -r number head; do
+                [ "$head" = "$BRANCH" ] && continue
+                gh pr close "$number" --delete-branch --comment "Superseded by $url (phpxe $LABEL)." || true
+                echo "  closed #$number ($head): superseded" >> "$GITHUB_STEP_SUMMARY"
+              done
+
           if [ "$MERGE" = true ] && [ "$TESTS" = success ]; then
             gh pr merge --squash --delete-branch "$url"
             echo "  merged" >> "$GITHUB_STEP_SUMMARY"
