@@ -48,7 +48,8 @@ components, compiler, assembly, plugins); this file is the map for changing phpx
   class saying what it is for and on anything not obvious. Tests in `tests/` (PHPUnit; `TestCase::Render()` compiles
   and renders in the current mode; `RegressionTest` for security and bug fixes). Benchmarks: `benchmarks/`,
   results in docs/BENCHMARKS.md (rerun after changing generated code or `Runtime`).
-- **Portable by design**: paths through `DIRECTORY_SEPARATOR`/`str_replace('\\', '/')` where they become names,
+- **Portable by design**: paths through `DIRECTORY_SEPARATOR`/`str_replace('\\', '/')` where they become names (join a
+  directory and a relative path with `ComponentDefinition::Join`/`AssemblyLoader::Join`: inside `phar://` it's always `/`),
   `ComponentDefinition::IsAbsolute` knows drive letters and UNC, `.gitattributes` forces LF, CI runs Ubuntu (8.2–8.4) and Windows
   (8.3). Don't rely on case-insensitive file systems, `rename()` over an open file, or `mkdir` modes. The latest
   audit (fixed + backlog) is docs/AUDIT-2026-12.md: add to its backlog rather than a new file.

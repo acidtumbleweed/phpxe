@@ -208,7 +208,7 @@ final class CompilerConfiguration
      */
     public function AddPlugin(string $directory, ?string $prefix = null, ?string $name = null): self
     {
-        $file = rtrim($directory, '/\\') . DIRECTORY_SEPARATOR . 'phpxe.json';
+        $file = ComponentDefinition::Join($directory, 'phpxe.json');
         $data = is_file($file) ? json_decode((string)file_get_contents($file), true) : null;
         if (!is_array($data))
             throw new CompileException("Plugin at '$directory' has no valid phpxe.json.");
@@ -365,7 +365,7 @@ final class CompilerConfiguration
 
     private static function Resolve(string $baseDir, string $path): string
     {
-        return ComponentDefinition::IsAbsolute($path) ? $path : $baseDir . DIRECTORY_SEPARATOR . $path;
+        return ComponentDefinition::IsAbsolute($path) ? $path : ComponentDefinition::Join($baseDir, $path);
     }
 
     // endregion

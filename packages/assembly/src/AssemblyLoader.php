@@ -28,7 +28,7 @@ final class AssemblyLoader
         if ($root === '')
             return;
         // The build bundles plugin runtime classes and services; load them so this folder is all a site needs.
-        $runtime = rtrim($root, '/\\') . DIRECTORY_SEPARATOR . 'runtime.php';
+        $runtime = self::Join($root, 'runtime.php');
         if (is_file($runtime))
             require_once $runtime;
     }
@@ -71,7 +71,7 @@ final class AssemblyLoader
         if ($this->root === '')
             throw new AssemblyException("Assembly '$name' isn't registered with this in-memory loader (it has no build folder to load it from).");
 
-        $path = rtrim($this->root, '/\\') . DIRECTORY_SEPARATOR . $name;
+        $path = self::Join($this->root, $name);
         $useApcu = $this->apcuPrefix !== null && function_exists('apcu_enabled') && apcu_enabled();
         // The entry is tied to the file's modification time (a build only rewrites files that changed, and a page
         // in a sub-folder doesn't change the build folder's own time), so an older build is never served.
@@ -111,6 +111,12 @@ final class AssemblyLoader
     /**
      * Whether a name can be loaded from the build folder (see Load).
      */
+    /** $root/$name: the system's separator, except inside a stream address (phar://…), which takes '/' everywhere. */
+    private static function Join(string $root, string $name): string
+    {
+        return rtrim($root, '/\\') . (str_contains($root, '://') ? '/' : DIRECTORY_SEPARATOR) . $name;
+    }
+
     public static function IsValidName(string $name): bool
     {
         return preg_match('~^(?:[^/\\\\:.\x00-\x1f][^/\\\\:\x00-\x1f]*)(?:/[^/\\\\:.\x00-\x1f][^/\\\\:\x00-\x1f]*)*$~D', $name) === 1;

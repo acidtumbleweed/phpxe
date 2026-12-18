@@ -85,7 +85,7 @@ final class ComponentDefinition
             foreach ($class->getAttributes(Template::class) as $attribute)
             {
                 $path = $attribute->newInstance()->path;
-                return self::IsAbsolute($path) ? $path : dirname($class->getFileName()) . DIRECTORY_SEPARATOR . $path;
+                return self::IsAbsolute($path) ? $path : self::Join(dirname($class->getFileName()), $path);
             }
         }
         return null;
@@ -102,5 +102,14 @@ final class ComponentDefinition
     public static function IsAbsolute(string $path): bool
     {
         return str_starts_with($path, '/') || str_starts_with($path, '\\') || preg_match('/^[A-Za-z]:[\/\\\\]/', $path) === 1;
+    }
+
+    /**
+     * $directory/$path with the system's separator, except inside a stream address (phar://…, which takes '/' on
+     * every system: a '\' there is part of a name).
+     */
+    public static function Join(string $directory, string $path): string
+    {
+        return rtrim($directory, '/\\') . (str_contains($directory, '://') ? '/' : DIRECTORY_SEPARATOR) . $path;
     }
 }
