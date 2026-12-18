@@ -35,10 +35,16 @@ final class PharTest extends TestCase
             file_put_contents("$this->folder/src/$name", $contents);
         }
         $this->phar = "$this->folder/app.phar";
-        $code = sprintf('$p = new Phar(%s); $p->buildFromDirectory(%s); $p->setStub("<?php __HALT_COMPILER();");',
-            var_export($this->phar, true), var_export("$this->folder/src", true));
-        exec(escapeshellarg(PHP_BINARY) . ' -d phar.readonly=0 -r ' . escapeshellarg($code) . ' 2>&1', $out, $status);
-        $this->assertSame(0, $status, implode("\n", $out));
+        // A script file started without a shell: `php -r "<code>"` is quoted differently by cmd.exe and sh.
+        $script = "$this->folder/make.php";
+        file_put_contents($script, sprintf('<?php $p = new Phar(%s); $p->buildFromDirectory(%s); $p->setStub("<?php __HALT_COMPILER();");',
+            var_export($this->phar, true), var_export("$this->folder/src", true)));
+        $proc = proc_open([PHP_BINARY, '-d', 'phar.readonly=0', $script], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $this->assertIsResource($proc);
+        $out = stream_get_contents($pipes[1]) . stream_get_contents($pipes[2]);
+        fclose($pipes[1]);
+        fclose($pipes[2]);
+        $this->assertSame(0, proc_close($proc), $out);
     }
 
     protected function tearDown(): void
