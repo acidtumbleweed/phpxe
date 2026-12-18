@@ -122,13 +122,19 @@ jobs:
         run: |
           set -euo pipefail
           if git ls-remote --exit-code --heads origin "$BRANCH" > /dev/null; then
-            if [ -n "$(gh pr list --head "$BRANCH" --state open --json number --jq '.[].number')" ]; then
-              echo "A pull request for $LABEL is already open ($BRANCH): leaving it as it is."
-              echo "- phpxe $LABEL was already proposed on \`$BRANCH\`." >> "$GITHUB_STEP_SUMMARY"
-              exit 0
-            fi
-            # The branch is left over from a run that couldn't open its pull request: start it again.
-            git push -q origin --delete "$BRANCH"
+            open="$(gh pr list --head "$BRANCH" --state open --json number,title --jq '.[0] | "\(.number) \(.title)"')"
+            case "$open" in
+              '')
+                # Left over from a run that couldn't open its pull request: start again.
+                git push -q origin --delete "$BRANCH" ;;
+              *'(tests failed)')
+                # A failed proposal is replaced by this run's result (the repository was probably fixed since).
+                gh pr close "${open%% *}" --delete-branch --comment "Replaced by a new run of the phpxe update workflow." ;;
+              *)
+                echo "A pull request for $LABEL is already open ($BRANCH): leaving it as it is."
+                echo "- phpxe $LABEL was already proposed on \`$BRANCH\`." >> "$GITHUB_STEP_SUMMARY"
+                exit 0 ;;
+            esac
           fi
 
           git config user.name 'github-actions[bot]'

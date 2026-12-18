@@ -83,8 +83,9 @@ the newest phpxe the project's constraint allows.
 1. `composer update <packages>`: if `composer.lock` doesn't change, the run ends ("already up to date").
 2. `setup`, then `test`. A failing test doesn't stop the pull request: it's opened with "(tests failed)" in the
    title and the failure in its text, and never merged automatically.
-3. The branch `phpxe-update/<version>` and the pull request. A version already proposed (its branch exists) is
-   left alone: you can keep an older proposal open while a new one arrives.
+3. The branch `phpxe-update/<version>` and the pull request. A version already proposed with passing tests is
+   left alone. A proposal whose tests failed is replaced on the next run: fix the repository on its main branch,
+   run "phpxe update" again from its Actions tab, and the old pull request is closed for the new one.
 
 The run's summary (the Actions page) lists the pull request, or why there was none.
 
