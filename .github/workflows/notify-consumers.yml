@@ -1,0 +1,81 @@
+# When a version tag is pushed (xe-deploy pushes one for every release), tell every repository built with phpxe
+# about it. Each of them runs its own "phpxe update" workflow (docs/UPDATES.md), which updates composer.lock, runs
+# the repository's tests and opens a pull request.
+#
+# Who gets told: the repositories listed in .github/phpxe-consumers.txt, plus every repository of the token's owner
+# carrying the topic "built-with-phpxe". The repository secret PHPXE_UPDATES_TOKEN is a fine-grained personal access
+# token with Contents: read and write on those repositories (that's what a repository_dispatch needs).
+name: Notify consumers
+
+on:
+  push:
+    tags: ['v*']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: 'Version to announce, like 0.1.3 (default: the latest tag)'
+        required: false
+        default: ''
+      repos:
+        description: 'Only these repositories, owner/name separated by spaces (default: all)'
+        required: false
+        default: ''
+
+permissions: {}
+
+jobs:
+  notify:
+    runs-on: ubuntu-latest
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          fetch-depth: 0
+
+      - name: Tell every consumer
+        env:
+          GH_TOKEN: ${{ secrets.PHPXE_UPDATES_TOKEN }}
+          ASKED_VERSION: ${{ inputs.version }}
+          ONLY: ${{ inputs.repos }}
+        run: |
+          set -euo pipefail
+          if [ -z "$GH_TOKEN" ]; then
+            echo "::error::Add the repository secret PHPXE_UPDATES_TOKEN first (docs/UPDATES.md)."
+            exit 1
+          fi
+
+          version="$ASKED_VERSION"
+          if [ -z "$version" ]; then
+            if [ "$GITHUB_REF_TYPE" = tag ]; then
+              version="${GITHUB_REF_NAME#v}"
+            else
+              version="$(git describe --tags --abbrev=0 | sed 's/^v//')"
+            fi
+          fi
+          echo "Announcing phpxe v$version"
+
+          if [ -n "$ONLY" ]; then
+            repos="$ONLY"
+          else
+            listed="$(grep -v '^\s*#' .github/phpxe-consumers.txt | grep -v '^\s*$' || true)"
+            tagged="$(gh api --paginate 'user/repos?affiliation=owner&per_page=100' \
+              --jq '.[] | select(.archived | not) | select(.topics | index("built-with-phpxe")) | .full_name' || true)"
+            repos="$(printf '%s\n%s\n' "$listed" "$tagged" | grep -v '^$' | sort -u | tr '\n' ' ')"
+          fi
+
+          failed=0
+          {
+            echo "## phpxe v$version announced to"
+            echo
+          } >> "$GITHUB_STEP_SUMMARY"
+          for repo in $repos; do
+            payload="$(printf '{"event_type":"phpxe-release","client_payload":{"version":"%s"}}' "$version")"
+            if printf '%s' "$payload" | gh api "repos/$repo/dispatches" --input - > /dev/null 2>&1; then
+              echo "  $repo"
+              echo "- $repo" >> "$GITHUB_STEP_SUMMARY"
+            else
+              echo "::warning::$repo: could not be told (does the token reach it, and does it have the workflow?)"
+              echo "- $repo: **not reached**" >> "$GITHUB_STEP_SUMMARY"
+              failed=1
+            fi
+          done
+          exit $failed

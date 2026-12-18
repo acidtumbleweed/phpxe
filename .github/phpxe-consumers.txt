@@ -1,0 +1,17 @@
+# Repositories told about every phpxe release (.github/workflows/notify-consumers.yml), one owner/name per line.
+# A repository with the GitHub topic "built-with-phpxe" is told as well without being listed here.
+acidtumbleweed/phpxe-bulma
+acidtumbleweed/phpxe-schema
+acidtumbleweed/xepress
+acidtumbleweed/tcg-merchants
+acidtumbleweed/xe-agent
+acidtumbleweed/xe-cell
+acidtumbleweed/xe-control
+acidtumbleweed/xe-cron
+acidtumbleweed/xe-deploy
+acidtumbleweed/xe-developer
+acidtumbleweed/xe-market
+acidtumbleweed/xe-photo
+acidtumbleweed/xe-shader
+acidtumbleweed/xe-tube
+acidtumbleweed/xe-widget

@@ -52,6 +52,10 @@ components, compiler, assembly, plugins); this file is the map for changing phpx
   `ComponentDefinition::IsAbsolute` knows drive letters and UNC, `.gitattributes` forces LF, CI runs Ubuntu (8.2–8.4) and Windows
   (8.3). Don't rely on case-insensitive file systems, `rename()` over an open file, or `mkdir` modes. The latest
   audit (fixed + backlog) is docs/AUDIT-2026-12.md: add to its backlog rather than a new file.
+- **Releases fan out**: a `v*` tag runs `.github/workflows/notify-consumers.yml` (secret `PHPXE_UPDATES_TOKEN`), a
+  `repository_dispatch` to `.github/phpxe-consumers.txt` + repos with topic `built-with-phpxe`; each calls the
+  reusable `update-phpxe.yml` (composer update → tests → PR `phpxe-update/<version>`; `merge: true` squash-merges).
+  docs/UPDATES.md. Keep `update-phpxe.yml`'s inputs backwards compatible: consumers call it `@main`.
 - Downstream: xepress, xe-developer and the phpxe-desktop examples use phpxe from `dev-main`; a change to template
   output can break their tests, so run them against a changed phpxe (copy `packages/` into their
   `vendor/acidtumbleweed/phpxe/packages`, rebuild, test, then restore).

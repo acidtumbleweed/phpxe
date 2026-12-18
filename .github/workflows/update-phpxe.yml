@@ -1,0 +1,168 @@
+# The shared "update phpxe" workflow that repositories built with phpxe call (docs/UPDATES.md):
+#
+#   jobs:
+#     update:
+#       uses: acidtumbleweed/phpxe/.github/workflows/update-phpxe.yml@main
+#       with: { test: composer test }
+#
+# It updates phpxe in composer.lock, runs the repository's tests and opens a pull request with the result: one branch
+# per phpxe version, so a release that was already proposed isn't proposed twice. With merge: true a pull request
+# whose tests passed is squash-merged at once; one whose tests failed is only ever opened, with the failure in it.
+name: Update phpxe
+
+on:
+  workflow_call:
+    inputs:
+      version:
+        description: 'The phpxe version being announced (from the dispatch); names the branch and the pull request'
+        type: string
+        default: ''
+      packages:
+        description: 'Composer packages to update'
+        type: string
+        default: 'acidtumbleweed/phpxe'
+      php:
+        description: 'PHP version to test with'
+        type: string
+        default: '8.3'
+      extensions:
+        description: 'PHP extensions the tests need'
+        type: string
+        default: 'pdo_sqlite, mbstring, gd, zip, sodium, fileinfo'
+      setup:
+        description: 'Shell commands to run after the update and before the tests (a build, for example)'
+        type: string
+        default: ''
+      test:
+        description: 'The command that runs the tests'
+        type: string
+        default: 'composer test'
+      directory:
+        description: 'The folder with composer.json, relative to the repository'
+        type: string
+        default: '.'
+      merge:
+        description: 'Squash-merge the pull request when the tests pass'
+        type: boolean
+        default: false
+    secrets:
+      token:
+        description: 'A token to push and open the pull request with (default: the workflow token; a personal token makes the pull request run the repository''s own checks)'
+        required: false
+
+permissions:
+  contents: write
+  pull-requests: write
+
+jobs:
+  update:
+    runs-on: ubuntu-latest
+    env:
+      GH_TOKEN: ${{ secrets.token || github.token }}
+    defaults:
+      run:
+        working-directory: ${{ inputs.directory }}
+    steps:
+      - uses: actions/checkout@v4
+        with:
+          token: ${{ secrets.token || github.token }}
+
+      - uses: shivammathur/setup-php@v2
+        with:
+          php-version: ${{ inputs.php }}
+          extensions: ${{ inputs.extensions }}
+          tools: composer
+
+      - name: Update
+        id: update
+        env:
+          PACKAGES: ${{ inputs.packages }}
+          ASKED: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          composer config -g github-oauth.github.com "$GH_TOKEN"
+          # shellcheck disable=SC2086
+          composer update $PACKAGES --no-interaction --no-progress --with-all-dependencies
+          if git diff --quiet -- composer.lock; then
+            echo "composer.lock is already up to date: nothing to propose."
+            echo "changed=false" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          resolved="$(composer show acidtumbleweed/phpxe --format=json | jq -r '.versions[0] + " (" + (.source.reference // "" | .[0:7]) + ")"')"
+          label="${ASKED:+v$ASKED}"
+          label="${label:-$(composer show acidtumbleweed/phpxe --format=json | jq -r '.versions[0]')}"
+          {
+            echo "changed=true"
+            echo "resolved=$resolved"
+            echo "label=$label"
+            echo "branch=phpxe-update/$(printf '%s' "$label" | tr -c 'A-Za-z0-9._-' '-')"
+          } >> "$GITHUB_OUTPUT"
+          echo "phpxe → $resolved"
+
+      - name: Set up
+        if: steps.update.outputs.changed == 'true' && inputs.setup != ''
+        run: ${{ inputs.setup }}
+
+      - name: Tests
+        id: test
+        if: steps.update.outputs.changed == 'true'
+        continue-on-error: true
+        run: ${{ inputs.test }} 2>&1 | tee "$RUNNER_TEMP/test.log"; exit "${PIPESTATUS[0]}"
+
+      - name: Pull request
+        if: steps.update.outputs.changed == 'true'
+        env:
+          BRANCH: ${{ steps.update.outputs.branch }}
+          LABEL: ${{ steps.update.outputs.label }}
+          RESOLVED: ${{ steps.update.outputs.resolved }}
+          TESTS: ${{ steps.test.outcome }}
+          MERGE: ${{ inputs.merge }}
+          BASE: ${{ github.event.repository.default_branch }}
+          VERSION: ${{ inputs.version }}
+        run: |
+          set -euo pipefail
+          if git ls-remote --exit-code --heads origin "$BRANCH" > /dev/null; then
+            echo "A branch for $LABEL already exists ($BRANCH): leaving its pull request as it is."
+            echo "- phpxe $LABEL was already proposed on \`$BRANCH\`." >> "$GITHUB_STEP_SUMMARY"
+            exit 0
+          fi
+
+          git config user.name 'github-actions[bot]'
+          git config user.email '41898282+github-actions[bot]@users.noreply.github.com'
+          git checkout -b "$BRANCH"
+          git add composer.lock
+          git commit -q -m "Update phpxe to $LABEL" -m "Resolved to $RESOLVED by the phpxe update workflow."
+          git push -q origin "$BRANCH"
+
+          if [ "$TESTS" = success ]; then
+            title="Update phpxe to $LABEL"
+            state="The tests passed."
+          else
+            title="Update phpxe to $LABEL (tests failed)"
+            state="**The tests failed.** The last lines:
+          \`\`\`
+          $(tail -n 40 "$RUNNER_TEMP/test.log" 2>/dev/null || echo '(no output)')
+          \`\`\`"
+          fi
+          notes=""
+          if [ -n "$VERSION" ]; then
+            notes="Release notes: https://github.com/acidtumbleweed/phpxe/releases/tag/v$VERSION"
+          fi
+          body="phpxe resolved to $RESOLVED.
+
+          $state
+
+          $notes
+
+          Opened by the phpxe update workflow (phpxe's docs/UPDATES.md). Merging it updates \`composer.lock\`; a site deploys the change the way it always does."
+          url="$(gh pr create --base "$BASE" --head "$BRANCH" --title "$title" --body "$body")"
+          echo "- $title: $url" >> "$GITHUB_STEP_SUMMARY"
+
+          if [ "$MERGE" = true ] && [ "$TESTS" = success ]; then
+            gh pr merge --squash --delete-branch "$url"
+            echo "  merged" >> "$GITHUB_STEP_SUMMARY"
+          fi
+          if [ "$TESTS" != success ]; then
+            echo "::error::The tests failed with the new phpxe: see $url"
+            exit 1
+          fi

@@ -935,7 +935,9 @@ php -d apc.enable_cli=1 vendor/bin/phpunit   # also runs the APCu tests
 packages/compiler/bin/phpxe check tests/Fixtures/components   # compile the fixtures, write nothing
 ```
 
-CI runs the suite on PHP 8.2, 8.3 and 8.4 on Ubuntu and on PHP 8.3 on Windows. `.gitattributes` keeps every text
+CI runs the suite on PHP 8.2, 8.3 and 8.4 on Ubuntu and on PHP 8.3 on Windows. A pushed version tag tells every
+repository built with phpxe about the release, and each opens a pull request that updates and tests itself
+([docs/UPDATES.md](docs/UPDATES.md)). `.gitattributes` keeps every text
 file in the repository on LF line endings, so templates and generated code compare the same everywhere.
 [docs/AUDIT-2026-12.md](docs/AUDIT-2026-12.md) is the latest audit of the code base (security, performance, ease
 of use, portability): what was fixed and what's on the backlog.
