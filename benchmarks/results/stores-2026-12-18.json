@@ -1,0 +1,42 @@
+{
+    "opcache": true,
+    "sizes": {
+        "php": 18898,
+        "pxe": 2737,
+        "serialized": 25501
+    },
+    "results": {
+        "native (opcache)": {
+            "load": 4.8068735,
+            "request": 84.642139
+        },
+        "opcache (.php)": {
+            "load": 19.371626,
+            "request": 279.2790745
+        },
+        "disk (.pxe)": {
+            "load": 98.71181299999999,
+            "request": 398.456801
+        },
+        "apcu": {
+            "load": 36.518397,
+            "request": 309.434404
+        },
+        "memcached": {
+            "load": 165.69215599999998,
+            "request": 490.2561515
+        },
+        "memcached+igbinary": {
+            "load": 152.46204,
+            "request": 462.4256195
+        },
+        "redis": {
+            "load": 204.555551,
+            "request": 537.6265255
+        },
+        "redis+igbinary": {
+            "load": 194.45208449999998,
+            "request": 502.492862
+        }
+    }
+}

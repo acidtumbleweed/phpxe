@@ -80,7 +80,9 @@ the newest phpxe the project's constraint allows.
 
 ### What happens on a release
 
-1. `composer update <packages>`: if `composer.lock` doesn't change, the run ends ("already up to date").
+1. `composer update <packages>`: if `composer.lock` doesn't change, the run ends ("already up to date"). A library
+   that doesn't commit `composer.lock` (phpxe-bulma, for instance) has nothing to pin: the run installs fresh,
+   which resolves to the newest phpxe the library allows, runs its tests against that and reports; no pull request.
 2. `setup`, then `test`. A failing test doesn't stop the pull request: it's opened with "(tests failed)" in the
    title and the failure in its text, and never merged automatically.
 3. The branch `phpxe-update/<version>` and the pull request. A version already proposed with passing tests is

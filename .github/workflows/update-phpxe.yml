@@ -81,12 +81,20 @@ jobs:
         run: |
           set -euo pipefail
           composer config -g github-oauth.github.com "$GH_TOKEN"
-          # shellcheck disable=SC2086
-          composer update $PACKAGES --no-interaction --no-progress --with-all-dependencies
-          if git diff --quiet -- composer.lock; then
-            echo "composer.lock is already up to date: nothing to propose."
-            echo "changed=false" >> "$GITHUB_OUTPUT"
-            exit 0
+          if ! git ls-files --error-unmatch composer.lock >/dev/null 2>&1; then
+            # A library doesn't commit composer.lock: there is nothing to pin, so this run only tests it against the
+            # newest phpxe it allows (a fresh install resolves to that), and reports.
+            composer update --no-interaction --no-progress
+            echo "tracked=false" >> "$GITHUB_OUTPUT"
+          else
+            # shellcheck disable=SC2086
+            composer update $PACKAGES --no-interaction --no-progress --with-all-dependencies
+            echo "tracked=true" >> "$GITHUB_OUTPUT"
+            if git diff --quiet -- composer.lock; then
+              echo "composer.lock is already up to date: nothing to propose."
+              echo "changed=false" >> "$GITHUB_OUTPUT"
+              exit 0
+            fi
           fi
           resolved="$(composer show acidtumbleweed/phpxe --format=json | jq -r '.versions[0] + " (" + (.source.reference // "" | .[0:7]) + ")"')"
           label="${ASKED:+v$ASKED}"
@@ -109,8 +117,23 @@ jobs:
         continue-on-error: true
         run: ${{ inputs.test }} 2>&1 | tee "$RUNNER_TEMP/test.log"; exit "${PIPESTATUS[0]}"
 
+      # A library (no composer.lock in git) has nothing to propose: the tests above are the whole result.
+      - name: Library result
+        if: steps.update.outputs.changed == 'true' && steps.update.outputs.tracked == 'false'
+        env:
+          RESOLVED: ${{ steps.update.outputs.resolved }}
+          TESTS: ${{ steps.test.outcome }}
+        run: |
+          if [ "$TESTS" = success ]; then
+            echo "Tests passed against phpxe $RESOLVED (no composer.lock to update: nothing to propose)." | tee -a "$GITHUB_STEP_SUMMARY"
+          else
+            echo "::error::The tests failed against phpxe $RESOLVED (no composer.lock to update: fix the library)"
+            echo "Tests failed against phpxe $RESOLVED." >> "$GITHUB_STEP_SUMMARY"
+            exit 1
+          fi
+
       - name: Pull request
-        if: steps.update.outputs.changed == 'true'
+        if: steps.update.outputs.changed == 'true' && steps.update.outputs.tracked == 'true'
         env:
           BRANCH: ${{ steps.update.outputs.branch }}
           LABEL: ${{ steps.update.outputs.label }}

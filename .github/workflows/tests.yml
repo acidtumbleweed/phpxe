@@ -31,3 +31,18 @@ jobs:
         run: |
           php packages/compiler/bin/phpxe --version
           php packages/compiler/bin/phpxe check tests/Fixtures/components
+      # End to end, on every platform: build the example site with the tool and render it through PHP's built-in
+      # server, the way a deployed site runs (on Windows this is the closest thing to a Windows port's smoke test).
+      - name: Build and serve the example site
+        shell: bash
+        run: |
+          cd examples/site
+          composer install --no-interaction --no-progress
+          composer build
+          php -S 127.0.0.1:8080 -t public > server.log 2>&1 &
+          server=$!
+          sleep 3
+          curl -fsS http://127.0.0.1:8080/ | grep -q 'Compiling HTML'
+          curl -fsS 'http://127.0.0.1:8080/blog/post?id=1' | grep -q 'Hello &lt;world&gt;'
+          curl -s -o /dev/null -w '%{http_code}\n' 'http://127.0.0.1:8080/blog/post?id=9' | grep -q '^404$'
+          kill "$server"

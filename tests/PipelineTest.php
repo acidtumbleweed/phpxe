@@ -156,7 +156,7 @@ final class PipelineTest extends TestCase
         [$status, $text] = $run('check ' . escapeshellarg($pages) . ' --config=' . escapeshellarg("$pages/phpxe.json"));
         $this->assertSame(0, $status, $text);
         $this->assertStringContainsString('warning: phpxe.json: unknown key "componentDirectorie"', $text);
-        $this->assertStringContainsString('Checked 1 page and 0 components', $text);
+        $this->assertStringContainsString('Checked 1 page and 0 components (native code generated)', $text);
         $this->assertSame(['index.html', 'phpxe.json'], array_values(array_diff(scandir($pages), ['.', '..'])));
 
         [$status, $text] = $run('build ' . escapeshellarg($pages) . ' ' . escapeshellarg($out));
@@ -164,12 +164,78 @@ final class PipelineTest extends TestCase
         $this->assertFileExists("$out/index.php");
         $this->assertStringContainsString('<p>hi</p>', (new AssemblyLoader($out))->Context('index')->Set('a', 'hi')->Render());
 
+        [$status, $text] = $run('check ' . escapeshellarg($pages) . ' --json');
+        $this->assertSame(0, $status, $text);
+        $this->assertSame(['ok' => true, 'command' => 'check', 'pages' => ['index'], 'components' => [], 'format' => 'native', 'warnings' => []], array_diff_key(json_decode($text, true), ['ms' => 0]));
+        [$status, $text] = $run('build ' . escapeshellarg($pages) . ' ' . escapeshellarg($out) . ' --json');
+        $this->assertSame(0, $status, $text);
+        $this->assertSame(['ok' => true, 'command' => 'build', 'built' => ['index'], 'out' => $out, 'format' => 'native', 'warnings' => []], array_diff_key(json_decode($text, true), ['ms' => 0]));
+
         file_put_contents("$pages/index.html", '<p>{a}');
         file_put_contents("$pages/bad.html", '</if>');
         [$status, $text] = $run('check ' . escapeshellarg($pages));
         $this->assertSame(1, $status);
         $this->assertStringContainsString('phpxe: </if> has no matching <if> (', $text);
         $this->assertStringContainsString('bad.html:1:1)', $text);
+        [$status, $text] = $run('check ' . escapeshellarg($pages) . ' --json');
+        $this->assertSame(1, $status);
+        $error = json_decode($text, true);
+        $this->assertSame(['ok' => false, 'command' => 'check', 'line' => 1, 'column' => 1, 'warnings' => []], array_diff_key($error, ['error' => 0, 'file' => 0]));
+        $this->assertSame('bad.html', basename($error['file']));   // the full path, for an editor to open
+        $this->assertStringStartsWith('</if> has no matching <if> (', $error['error']);
+    }
+
+    /** `--watch` builds again when a page changes, keeps watching after a compile error, and builds again once it's fixed. */
+    public function testCommandLineWatchBuildsAgainOnChanges(): void
+    {
+        $pages = self::TempDir();
+        $out = self::TempDir();
+        file_put_contents("$pages/index.html", '<p>one</p>');
+        $proc = proc_open([PHP_BINARY, __DIR__ . '/../packages/compiler/bin/phpxe', 'build', $pages, $out, '--watch', '--json'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        $this->assertIsResource($proc);
+        stream_set_blocking($pipes[1], false);
+        stream_set_blocking($pipes[2], false);
+        $output = '';
+        // Waits until the tool has printed $count runs, and returns the last one.
+        $runs = function (int $count) use (&$output, &$pipes, $proc): array {
+            $until = microtime(true) + 20;
+            while (microtime(true) < $until)
+            {
+                $output .= (string)stream_get_contents($pipes[1]);
+                $lines = array_values(array_filter(explode("\n", $output), 'strlen'));
+                if (count($lines) >= $count)
+                    return json_decode($lines[$count - 1], true);
+                if (!proc_get_status($proc)['running'])
+                    break;
+                usleep(100_000);
+            }
+            $this->fail("The watcher didn't print run $count in time. Output:\n$output\n" . stream_get_contents($pipes[2]));
+        };
+
+        try
+        {
+            $this->assertTrue($runs(1)['ok']);
+            $this->assertSame('<p>one</p>', (new AssemblyLoader($out))->Context('index')->Render());
+
+            file_put_contents("$pages/index.html", '<p>two!</p>');
+            $this->assertTrue($runs(2)['ok']);
+            $this->assertSame('<p>two!</p>', (new AssemblyLoader($out))->Context('index')->Render());
+
+            file_put_contents("$pages/index.html", '</if>');
+            $error = $runs(3);
+            $this->assertFalse($error['ok']);
+            $this->assertSame('index.html', basename($error['file']));
+
+            file_put_contents("$pages/index.html", '<p>three</p>');
+            $this->assertTrue($runs(4)['ok']);
+            $this->assertSame('<p>three</p>', (new AssemblyLoader($out))->Context('index')->Render());
+            $this->assertTrue(proc_get_status($proc)['running']);
+        }
+        finally
+        {
+            proc_terminate($proc);
+            proc_close($proc);
+        }
     }
 
     /**

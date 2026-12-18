@@ -211,6 +211,19 @@ final class RuntimeTest extends TestCase
         $this->assertSame('x=1 y=2 ', $this->Render('<foreach collection="{g}" as="v" key="k"><{k}>=<{v}> </foreach>', ['g' => $generator]));
     }
 
+    /** A generator may yield the same key twice (or an object as a key): every item still loops, and the count is right. */
+    public function testForEachKeepsEveryItemOfAGeneratorWithRepeatedKeys(): void
+    {
+        $generator = (function () { yield 'a' => 1; yield 'a' => 2; yield 'b' => 3; })();
+        $source = '<foreach collection="{g}" as="v" key="k"><{k}>=<{v}><is_last not>,</is_last></foreach>';
+        $this->assertSame('a=1,a=2,b=3', $this->Render($source, ['g' => $generator]));
+
+        $key = new \stdClass();
+        $key->name = 'obj';
+        $generator = (function () use ($key) { yield $key => 'first'; yield 2 => 'second'; })();
+        $this->assertSame('first,second', $this->Render('<foreach collection="{g}" as="v"><{v}><is_last not>,</is_last></foreach>', ['g' => $generator]));
+    }
+
     public function testNestedLoopsAndIndexedCollections(): void
     {
         $user = ['groups' => [['name' => 'A', 'members' => ['x', 'y']], ['name' => 'B', 'members' => ['z']]]];

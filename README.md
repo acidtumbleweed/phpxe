@@ -255,6 +255,7 @@ receives.
 ### Loops: `<foreach>`
 
 Loop over any array or `Traversable` (query results, generators...); `null` counts as an empty list. `as` names the current item.
+A generator may yield the same key more than once, or objects as keys: every item still loops.
 
 ```html
 <ul>
@@ -656,6 +657,12 @@ pre-commit hook. Both commands exit with 1 on a compile error (named with file, 
 command line is wrong; `phpxe --help` and `phpxe --version` do what you'd expect. A `phpxe.json` key the compiler
 doesn't know (a typo like `"embedd"`) is reported as a warning with a suggestion, and the build still runs.
 
+While you work, `phpxe build pages build --watch` keeps running and builds again whenever a page, a component, a
+plugin or `phpxe.json` changes (a compile error is printed and it keeps watching; Ctrl+C stops). For editors and
+other tools, `--json` prints one JSON object per run instead of text: `{"ok": true, "command": "build", "built":
+[...], "out": "build", "format": "native", "warnings": [], "ms": 3}`, or on an error `{"ok": false, "error": "...",
+"file": "pages/bad.html", "line": 1, "column": 1, ...}` with the same exit codes.
+
 Or from PHP:
 
 ```php
@@ -671,7 +678,7 @@ those: other files in the folder are left alone).
 |---|---|---|
 | `native` (default) | Generated PHP code: each template becomes a PHP function. | Almost always. About 2× faster than Twig/Latte ([benchmarks](docs/BENCHMARKS.md)); opcache keeps it in memory. |
 | `php` | The instruction graph as a PHP file (`var_export`), interpreted at runtime. | Debugging the interpreter. |
-| `pxe` | The instruction graph, serialized and gzipped. | If you need assemblies as data (e.g. in APCu). |
+| `pxe` | The instruction graph, serialized and gzipped. | If you need assemblies as data (e.g. in APCu). Loading one only ever creates phpxe's own assembly classes (`SerializedImporter::IsAllowed`): a file naming any other class is refused. |
 
 ### Configuration (`phpxe.json`)
 
@@ -935,7 +942,8 @@ php -d apc.enable_cli=1 vendor/bin/phpunit   # also runs the APCu tests
 packages/compiler/bin/phpxe check tests/Fixtures/components   # compile the fixtures, write nothing
 ```
 
-CI runs the suite on PHP 8.2, 8.3 and 8.4 on Ubuntu and on PHP 8.3 on Windows. A pushed version tag tells every
+CI runs the suite on PHP 8.2, 8.3 and 8.4 on Ubuntu and on PHP 8.3 on Windows, then builds [examples/site](examples/site)
+with the command line tool and fetches its pages through PHP's built-in server on each of them. A pushed version tag tells every
 repository built with phpxe about the release, and each opens a pull request that updates and tests itself
 ([docs/UPDATES.md](docs/UPDATES.md)). `.gitattributes` keeps every text
 file in the repository on LF line endings, so templates and generated code compare the same everywhere.

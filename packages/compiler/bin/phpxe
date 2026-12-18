@@ -4,12 +4,14 @@
 /*
  * phpxe build tool.
  *
- *   phpxe build <pages-dir> <out-dir> [--config=phpxe.json] [--format=native|php|pxe] [--bootstrap=file.php]
- *   phpxe check <pages-dir> [--config=phpxe.json] [--bootstrap=file.php]
+ *   phpxe build <pages-dir> <out-dir> [--config=phpxe.json] [--format=native|php|pxe] [--bootstrap=file.php] [--watch] [--json]
+ *   phpxe check <pages-dir> [--config=phpxe.json] [--format=native|php|pxe] [--bootstrap=file.php] [--watch] [--json]
  *
  * Compiles every *.html page under <pages-dir> into <out-dir>. Deploy <out-dir> together with the
  * acidtumbleweed/phpxe-assembly package (and your runtime component classes); the compiler stays on your machine.
- * `check` compiles the same pages and reports errors without writing anything.
+ * `check` compiles the same pages (and, for the native format, generates their code) and reports errors without
+ * writing anything. `--watch` runs the command again whenever a page, component, plugin or the configuration
+ * changes; `--json` prints one JSON object per run for editors and other tools.
  */
 
 use Acidtumbleweed\Phpxe\Compiler\Compiler;
@@ -44,11 +46,23 @@ const USAGE = <<<TXT
     Options:
       --config=<file>      the configuration to use (default: phpxe.json in the current folder, if there is one)
       --format=<format>    what build writes: native (default: generated PHP code), php (the instruction graph as
-                           PHP) or pxe (serialized and gzipped)
+                           PHP) or pxe (serialized and gzipped); check generates the native code too unless told php/pxe
       --bootstrap=<file>   a PHP file to include first (an autoloader, Runtime::\$urlSchemes, …)
+      --watch              keep running: build (or check) again whenever a page, component, plugin or the
+                           configuration changes; Ctrl+C stops
+      --json               print one JSON object per run instead of text (for editors and other tools)
 
     Exit codes: 0 built or nothing to report, 1 a compile error (printed), 2 wrong arguments.
     TXT;
+
+/** Options that take a value. */
+const VALUE_OPTIONS = ['config', 'format', 'bootstrap'];
+
+/** Options that are on or off. */
+const FLAGS = ['watch', 'json'];
+
+/** How often --watch looks for changes, in microseconds. */
+const WATCH_INTERVAL = 500_000;
 
 /** "1 page", "2 pages". */
 function plural(int $count, string $one, ?string $many = null): string
@@ -71,6 +85,76 @@ function version(): string
     return 'unknown';
 }
 
+/** Where a compile error is, read from its message's "(file:line:column)" tail: file, line and column, or nothing. */
+function locate(string $message): array
+{
+    if (preg_match('/\(([^()]+):(\d+):(\d+)\)$/', $message, $m))
+        return ['file' => $m[1], 'line' => (int)$m[2], 'column' => (int)$m[3]];
+    return [];
+}
+
+/** One line of JSON. */
+function emit(array $data): void
+{
+    echo json_encode($data, JSON_UNESCAPED_SLASHES | JSON_UNESCAPED_UNICODE), "\n";
+}
+
+/**
+ * What a build depends on, for --watch: the pages, the configuration file, every component's template folder and
+ * every plugin's folder.
+ *
+ * @return string[]
+ */
+function watched(string $pagesDir, ?string $configFile, ?CompilerConfiguration $config): array
+{
+    $paths = [$pagesDir];
+    if ($configFile !== null)
+        $paths[] = $configFile;
+    if ($config !== null)
+    {
+        foreach ($config->Components() as $component)
+        {
+            // A template file, or a class (its #[Template] file lives next to it).
+            if (is_file($component->origin))
+                $paths[] = dirname($component->origin);
+            elseif (class_exists($component->origin) && ($file = (new \ReflectionClass($component->origin))->getFileName()) !== false)
+                $paths[] = dirname($file);
+        }
+        foreach ($config->Plugins() as $plugin)
+            $paths[] = $plugin['directory'];
+    }
+    return array_values(array_unique($paths));
+}
+
+/**
+ * Every file under the watched paths with its modification time and size, so a change within the same second is
+ * still seen. Folders of dependencies and version control are skipped.
+ *
+ * @param string[] $paths
+ * @return array<string, string>
+ */
+function snapshot(array $paths): array
+{
+    clearstatcache();
+    $files = [];
+    foreach ($paths as $path)
+    {
+        if (is_file($path))
+        {
+            $files[$path] = @filemtime($path) . ':' . @filesize($path);
+            continue;
+        }
+        if (!is_dir($path))
+            continue;
+        $directory = new \RecursiveDirectoryIterator($path, \FilesystemIterator::SKIP_DOTS);
+        $filter = new \RecursiveCallbackFilterIterator($directory, static fn(\SplFileInfo $file) => !$file->isDir() || !in_array($file->getFilename(), ['vendor', 'node_modules', '.git'], true));
+        foreach (new \RecursiveIteratorIterator($filter) as $file)
+            $files[$file->getPathname()] = $file->getMTime() . ':' . $file->getSize();
+    }
+    ksort($files);
+    return $files;
+}
+
 $args = array_slice($argv, 1);
 $options = [];
 $positional = [];
@@ -88,6 +172,8 @@ foreach ($args as $arg)
     }
     if (preg_match('/^--([a-z]+)=(.*)$/', $arg, $m))
         $options[$m[1]] = $m[2];
+    elseif (preg_match('/^--([a-z]+)$/', $arg, $m) && in_array($m[1], FLAGS, true))
+        $options[$m[1]] = true;
     elseif (str_starts_with($arg, '-'))
     {
         fwrite(STDERR, "phpxe: unknown option '$arg' (options take a value: --format=native)\n\n" . USAGE . "\n");
@@ -104,42 +190,116 @@ if ($wanted === 0 || count($positional) !== $wanted)
     fwrite(STDERR, USAGE . "\n");
     exit(2);
 }
-foreach (array_diff_key($options, array_flip(['config', 'format', 'bootstrap'])) as $name => $_)
+foreach (array_diff_key($options, array_flip([...VALUE_OPTIONS, ...FLAGS])) as $name => $_)
 {
     fwrite(STDERR, "phpxe: unknown option '--$name'\n\n" . USAGE . "\n");
     exit(2);
 }
+$format = $options['format'] ?? 'native';
+if (!in_array($format, ['native', 'php', 'pxe'], true))
+{
+    fwrite(STDERR, "phpxe: --format must be native, php or pxe\n");
+    exit(2);
+}
+
+$json = isset($options['json']);
+$pagesDir = $positional[1];
+$outDir = $positional[2] ?? null;
+$configFile = $options['config'] ?? (is_file('phpxe.json') ? 'phpxe.json' : null);
+
+/**
+ * One build or check. Returns the exit code and the configuration it used (null when reading it failed), which
+ * --watch uses to know what to look at.
+ *
+ * @return array{0: int, 1: ?CompilerConfiguration}
+ */
+$run = static function () use ($command, $pagesDir, $outDir, $configFile, $format, $json): array
+{
+    $config = null;
+    $warnings = [];
+    try
+    {
+        $start = microtime(true);
+        $config = $configFile !== null ? CompilerConfiguration::FromFile($configFile) : new CompilerConfiguration();
+        $warnings = $config->Warnings();
+        if (!$json)
+            foreach ($warnings as $warning)
+                fwrite(STDERR, "phpxe: warning: $warning\n");
+
+        if ($command === 'check')
+        {
+            $compiler = new Compiler($config);
+            $pages = $compiler->CompileAll($pagesDir);
+            $components = array_keys($compiler->CompiledComponents());
+            sort($components);
+            // What a build would write is checked too: with the native format (the default) every assembly goes
+            // through the code generator and PHP's parser, so an error only the generator would find shows up here.
+            if ($format === 'native')
+                foreach ([...$pages, ...$compiler->CompiledComponents()] as $assembly)
+                    NativeExporter::Load($assembly);
+            $ms = (int)round((microtime(true) - $start) * 1000);
+            if ($json)
+                emit(['ok' => true, 'command' => 'check', 'pages' => array_keys($pages), 'components' => $components, 'format' => $format, 'warnings' => $warnings, 'ms' => $ms]);
+            else
+                echo 'Checked ' . plural(count($pages), 'page') . ' and ' . plural(count($components), 'component') . ($format === 'native' ? ' (native code generated)' : '') . " in {$ms}ms: no errors\n";
+            return [0, $config];
+        }
+
+        $exporter = match ($format) { 'native' => new NativeExporter(), 'php' => new PhpExporter(), 'pxe' => new SerializedExporter() };
+        $built = (new Compiler($config))->Build($pagesDir, $outDir, $exporter);
+        $ms = (int)round((microtime(true) - $start) * 1000);
+        if ($json)
+            emit(['ok' => true, 'command' => 'build', 'built' => $built, 'out' => $outDir, 'format' => $format, 'warnings' => $warnings, 'ms' => $ms]);
+        else
+        {
+            foreach ($built as $name)
+                echo "  $name\n";
+            echo 'Built ' . plural(count($built), 'assembly', 'assemblies') . " in {$ms}ms -> $outDir\n";
+        }
+        return [0, $config];
+    }
+    catch (Throwable $e)
+    {
+        if ($json)
+            emit(['ok' => false, 'command' => $command, 'error' => $e->getMessage()] + locate($e->getMessage()) + ['warnings' => $warnings]);
+        else
+            fwrite(STDERR, 'phpxe: ' . $e->getMessage() . "\n");
+        return [1, $config];
+    }
+};
 
 try
 {
     if (isset($options['bootstrap']))
         require $options['bootstrap'];
-
-    $configFile = $options['config'] ?? (is_file('phpxe.json') ? 'phpxe.json' : null);
-    $config = $configFile !== null ? CompilerConfiguration::FromFile($configFile) : new CompilerConfiguration();
-    foreach ($config->Warnings() as $warning)
-        fwrite(STDERR, "phpxe: warning: $warning\n");
-
-    $start = microtime(true);
-    if ($command === 'check')
-    {
-        $compiler = new Compiler($config);
-        $pages = $compiler->CompileAll($positional[1]);
-        $ms = round((microtime(true) - $start) * 1000);
-        echo 'Checked ' . plural(count($pages), 'page') . ' and ' . plural(count($compiler->CompiledComponents()), 'component') . " in {$ms}ms: no errors\n";
-        exit(0);
-    }
-
-    $exporter = match ($options['format'] ?? 'native') { 'native' => new NativeExporter(), 'php' => new PhpExporter(), 'pxe' => new SerializedExporter(), default => throw new InvalidArgumentException('--format must be native, php or pxe') };
-    $built = (new Compiler($config))->Build($positional[1], $positional[2], $exporter);
-    $ms = round((microtime(true) - $start) * 1000);
-
-    foreach ($built as $name)
-        echo "  $name\n";
-    echo 'Built ' . plural(count($built), 'assembly', 'assemblies') . " in {$ms}ms -> {$positional[2]}\n";
 }
 catch (Throwable $e)
 {
     fwrite(STDERR, 'phpxe: ' . $e->getMessage() . "\n");
     exit(1);
+}
+
+[$status, $config] = $run();
+if (!isset($options['watch']))
+    exit($status);
+
+// --watch: look for changes twice a second and run again on any. The configuration is read again each time, so
+// a changed phpxe.json (or a new component file) counts too.
+$paths = watched($pagesDir, $configFile, $config);
+$seen = snapshot($paths);
+if (!$json)
+    fwrite(STDERR, "Watching " . plural(count($paths), 'folder') . " for changes (Ctrl+C stops)\n");
+while (true)
+{
+    usleep(WATCH_INTERVAL);
+    $now = snapshot($paths);
+    if ($now === $seen)
+        continue;
+    $seen = $now;
+    [, $latest] = $run();
+    if ($latest !== null)
+    {
+        $paths = watched($pagesDir, $configFile, $latest);
+        $seen = snapshot($paths);
+    }
 }

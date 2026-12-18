@@ -3,6 +3,7 @@
 namespace Acidtumbleweed\Phpxe\Assembly\Variable;
 
 use Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException;
+use Acidtumbleweed\Phpxe\Assembly\Scope\LoopItems;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\ArrayVariable;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\BoolVariable;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\FloatVariable;
@@ -48,15 +49,16 @@ final class Variables
     }
 
     /**
-     * The items a <foreach> iterates: an array, any Traversable, or nothing (null) for anything else.
+     * The items a <foreach> iterates: an array, any Traversable (as an array, or {@see LoopItems} when its keys don't
+     * fit one), or nothing (null) for anything else.
      */
-    public static function Iterable(IVariable $variable): ?array
+    public static function Iterable(IVariable $variable): array|LoopItems|null
     {
         $value = $variable->GetValue();
         if (is_array($value))
             return $value;
         if ($value instanceof \Traversable)
-            return iterator_to_array($value, true);
+            return LoopItems::From($value);
         return null;
     }
 

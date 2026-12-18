@@ -1,0 +1,8 @@
+store/native (opcache)	10839.81	702.00us	1.42ms
+store/opcache (.php)	6251.92	1.23ms	2.13ms
+store/disk (.pxe)	4833.35	1.61ms	2.61ms
+store/apcu	5783.61	1.34ms	2.19ms
+store/memcached	4179.65	1.86ms	3.01ms
+store/memcached+igbinary	4166.67	1.86ms	3.00ms
+store/redis	4273.70	1.81ms	2.94ms
+store/redis+igbinary	4243.86	1.79ms	3.36ms

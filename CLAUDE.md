@@ -33,13 +33,23 @@ components, compiler, assembly, plugins); this file is the map for changing phpx
     `AssemblyLoader::InMemory()` (what `Compiler::Loader()` returns) has no folder at all: it never includes a
     `runtime.php` or reads a file, so compiling in memory never touches the system temp dir.
   - Not covered by escaping (documented in README "Escaping"): `on*` attributes, `style`, `<script>`/`<style>` bodies.
-  - A build folder is trusted like PHP code (`.php` assemblies are code; `.pxe` is `unserialize`d).
+  - A build folder is trusted like PHP code (`.php` assemblies are code). `.pxe` is `unserialize`d with
+    `allowed_classes` = the class names found in the file, each checked by `SerializedImporter::IsAllowed`
+    (`CLASSES`, or an existing IInstruction/IInput/IVariable): anything else refuses the whole file.
+  - `<foreach>` over a Traversable goes through `LoopItems::From` in both modes (an array when the keys fit one, else
+    a Countable iterator of pairs), so generated code's `count()` + `foreach` never loses an item.
+  - `Context::RawGlobals()` (what natively compiled components receive as globals) follows
+    `VariableGroup::Version()`, so a global a component class sets mid-render reaches the components after it in both
+    modes; a page's own generated code still holds the array it started with.
 - **Builds**: `Compiler::Build($pages, $out)` mirrors pages/ into build/, exports non-embedded components to
   `com/<name>`, bundles plugin runtime code (`runtime.php`), publishes assets, and records its assemblies in
   `Compiler::BUILD_LIST` (`.phpxe-build.json`); the next build removes listed names that are gone (`RemoveStale`),
   never other files. `Compiler::CompileAll($pages)` is the compile half on its own (sorted, writes nothing: used by
-  `Build`, `phpxe check` and tests). `bin/phpxe` has `build`, `check`, `--help`, `--version`; exit 1 = compile
-  error, 2 = usage. `CompilerConfiguration` collects unknown-key `Warnings()` (with a "did you mean"); the bin
+  `Build`, `phpxe check` and tests). `bin/phpxe` has `build`, `check`, `--help`, `--version`, `--watch` (polls
+  the pages, every component's folder, plugin folders and phpxe.json twice a second, mtime + size) and `--json` (one
+  object per run: ok/command/built|pages/components/warnings/ms, or ok false + error/file/line/column parsed from the
+  message's "(file:line:column)" tail); `check` also runs the native generator unless `--format` is php/pxe; exit 1
+  = compile error, 2 = usage. `CompilerConfiguration` collects unknown-key `Warnings()` (with a "did you mean"); the bin
   prints them. `Compile()` drops a leading UTF-8 BOM. APCu keys include the assembly FILE's mtime (`Stamp`), not
   the folder's.
 - **Errors** name the template and line (`CompileException`, `AssemblyException`, `VariableInput::Undefined`);
@@ -51,11 +61,12 @@ components, compiler, assembly, plugins); this file is the map for changing phpx
 - **Portable by design**: paths through `DIRECTORY_SEPARATOR`/`str_replace('\\', '/')` where they become names (join a
   directory and a relative path with `ComponentDefinition::Join`/`AssemblyLoader::Join`: inside `phar://` it's always `/`),
   `ComponentDefinition::IsAbsolute` knows drive letters and UNC, `.gitattributes` forces LF, CI runs Ubuntu (8.2–8.4) and Windows
-  (8.3). Don't rely on case-insensitive file systems, `rename()` over an open file, or `mkdir` modes. The latest
+  (8.3), then builds examples/site with the CLI and fetches it through `php -S` on every runner. Don't rely on case-insensitive file systems, `rename()` over an open file, or `mkdir` modes. The latest
   audit (fixed + backlog) is docs/AUDIT-2026-12.md: add to its backlog rather than a new file.
 - **Releases fan out**: a `v*` tag runs `.github/workflows/notify-consumers.yml` (secret `PHPXE_UPDATES_TOKEN`), a
   `repository_dispatch` to `.github/phpxe-consumers.txt` + repos with topic `built-with-phpxe`; each calls the
-  reusable `update-phpxe.yml` (composer update → tests → PR `phpxe-update/<version>`; `merge: true` squash-merges).
+  reusable `update-phpxe.yml` (composer update → tests → PR `phpxe-update/<version>`, closing older open ones;
+  `merge: true` squash-merges; a repo without a tracked composer.lock = a library: fresh install, tests, no PR).
   docs/UPDATES.md. Keep `update-phpxe.yml`'s inputs backwards compatible: consumers call it `@main`.
 - Downstream: xepress, xe-developer and the phpxe-desktop examples use phpxe from `dev-main`; a change to template
   output can break their tests, so run them against a changed phpxe (copy `packages/` into their

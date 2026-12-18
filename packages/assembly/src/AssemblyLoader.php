@@ -86,7 +86,7 @@ final class AssemblyLoader
 
         $assembly = $this->importer->ImportAssembly($path);
         if ($assembly === false)
-            throw new AssemblyException("Failed to load assembly '$name' from '$path'.");
+            throw new AssemblyException("Failed to load assembly '$name': the build folder has no file for it. Has the site been built?");
 
         // A natively compiled assembly holds a closure, which can't be stored in APCu; opcache already keeps it
         // in shared memory.

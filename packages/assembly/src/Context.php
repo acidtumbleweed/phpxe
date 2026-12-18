@@ -41,6 +41,9 @@ final class Context
 
     private ?array $rawGlobals = null;
 
+    /** The globals' VariableGroup::Version() that $rawGlobals was built from. */
+    private int $rawGlobalsVersion = -1;
+
     public function __construct(
         private readonly Assembly $assembly,
         private readonly ?AssemblyLoader $loader = null
@@ -253,10 +256,19 @@ final class Context
         }
     }
 
-    /** The globals as raw values, for natively compiled templates. Computed once per Execute(). */
+    /**
+     * The globals as raw values, for natively compiled templates. Computed once per Execute() and again after a
+     * global changes mid-render (a component class calling $ctx->Globals()->Set()), so both modes see the same values.
+     */
     public function RawGlobals(): array
     {
-        return $this->rawGlobals ??= Runtime::RawAll($this->Globals()->All());
+        $globals = $this->Globals();
+        if ($this->rawGlobals === null || $this->rawGlobalsVersion !== $globals->Version())
+        {
+            $this->rawGlobals = Runtime::RawAll($globals->All());
+            $this->rawGlobalsVersion = $globals->Version();
+        }
+        return $this->rawGlobals;
     }
 
     private function ComponentInstance(string $class): IComponent

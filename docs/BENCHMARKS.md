@@ -6,20 +6,23 @@ stored? Everything here is reproducible with the suite in [`benchmarks/`](../ben
 
 **Summary**
 
-- With the native format (now the default), phpxe is the fastest template engine tested: **about 2× faster per
-  request than Twig, Latte, Blade and Smarty** on a realistic page, and within reach of hand-written PHP.
-- Over HTTP (nginx + PHP-FPM) that becomes **~60% more requests per second than Twig or Latte** on a page with a
-  layout, a loop and 20 component instances.
+- With the native format (now the default), phpxe is the fastest template engine tested: **1.7–2.3× faster per
+  request than Twig, Latte, Blade and Smarty** on a realistic page (2–7× on a big table), and within reach of
+  hand-written PHP.
+- Over HTTP (nginx + PHP-FPM) that becomes **~25–30% more requests per second than Twig or Latte** on a page with a
+  layout, a loop and 20 component instances, and 55–60% more than Blade or Smarty.
 - **Keep assemblies on disk and let opcache cache them.** Memcached and Redis are the *slowest* places to keep them:
-  every load is a network round trip plus an unserialize, 30× slower than opcache. A shared cache only makes sense for
-  data that changes at runtime, not for compiled code.
+  every load is a network round trip plus an unserialize, 30–40× slower than opcache. A shared cache only makes sense
+  for data that changes at runtime, not for compiled code.
+
+Last run: 2026-12-18 (first run 2026-12-02; the numbers moved within the machine's normal spread, the ratios held).
 
 ## Setup
 
 | | |
 |---|---|
 | Machine | Cloud VM, 4 vCPU (Intel Xeon @ 2.30 GHz), 15 GB RAM. Shared hardware: repeated runs vary by roughly ±20–30%, so compare ratios, not absolute numbers. |
-| PHP | 8.3.6, opcache on, JIT off |
+| PHP | 8.3.6, opcache on, JIT off (run on 2026-12-18) |
 | Engines | Twig 3.31.1, Blade (illuminate/view 11.51.0), Latte 3.1.10, Smarty 5.9.1, plain PHP templates |
 | phpxe | `phpxe-native`: the new generated-code format. `phpxe`: the previous interpreted format (`--format=php`). |
 
@@ -47,13 +50,13 @@ renders. Median of 7 batches of 1,000 requests (50 for the table).
 
 | | **phpxe native** | phpxe interpreted | plain PHP | Twig | Blade | Latte | Smarty |
 |---|---|---|---|---|---|---|---|
-| hello | **6.7** | 21.2 | 2.2 | 18.3 | 16.8 | 41.0 | 23.4 |
-| blog | **83** | 273 | 52 | 168 | 220 | 192 | 190 |
-| table | **1,385** | 7,691 | 1,472 | 3,408 | 6,752 | 2,420 | 3,953 |
+| hello | **8.8** | 25.6 | 2.2 | 17.7 | 16.7 | 39.6 | 20.6 |
+| blog | **87** | 274 | 41 | 148 | 203 | 166 | 157 |
+| table | **867** | 6,248 | 1,183 | 2,413 | 5,854 | 1,530 | 2,621 |
 
-"Warm" renders (one engine instance, template already loaded) tell the same story: native phpxe is 5.2 / 83 / 937 µs
-against Twig's 7.4 / 133 / 2,899 µs. Compiling the whole blog page from scratch is also the fastest (1.9 ms; Twig 4.8,
-Latte 3.3, Smarty 7.7, Blade 10 ms).
+"Warm" renders (one engine instance, template already loaded) tell the same story: native phpxe is 6.3 / 78 / 858 µs
+against Twig's 7.4 / 123 / 2,361 µs. Compiling the whole blog page from scratch is also the fastest (1.8 ms; Latte 2.9,
+Twig 3.7, Smarty 6.9, Blade 8.8 ms).
 
 ### Over HTTP (requests per second, higher is better)
 
@@ -62,11 +65,11 @@ real request costs: FastCGI, Composer's autoloader, and building the page data.
 
 | | **phpxe native** | phpxe interpreted | plain PHP | Twig | Blade | Latte | Smarty |
 |---|---|---|---|---|---|---|---|
-| hello | **18,571** | 15,587 | 25,867 | 15,609 | 14,735 | 16,107 | 15,871 |
-| blog | **11,028** | 5,900 | 14,134 | 6,873 | 5,931 | 6,964 | 6,721 |
-| table | **1,378** | 419 | 1,267 | 872 | 466 | 1,196 | 800 |
+| hello | **22,911** | 18,435 | 29,621 | 20,557 | 18,630 | 18,092 | 18,242 |
+| blog | **11,125** | 6,345 | 16,840 | 8,799 | 7,169 | 8,558 | 8,664 |
+| table | **1,581** | 494 | 1,468 | 981 | 537 | 1,298 | 958 |
 
-Median latency on the blog page: phpxe native 0.69 ms, Twig 1.08 ms, Latte 1.10 ms.
+Median latency on the blog page: phpxe native 0.69 ms, Twig 0.87 ms, Latte 0.90 ms.
 
 ## Where to store assemblies (the memcache question)
 
@@ -75,14 +78,17 @@ components; the HTTP column is full requests per second.
 
 | Store | Load (µs) | HTTP req/s |
 |---|---|---|
-| **Native files + opcache** (default) | **5.8** | **7,588–10,372** |
-| `.php` export + opcache (interpreted) | 18 | 5,877 |
-| APCu (interpreted, serialized in shared memory) | 25 | 4,906 |
-| Disk, `.pxe` (gzip + unserialize) | 75 | 4,649 |
-| Memcached | 178 | 3,967 |
-| Memcached + igbinary | 165 | 4,403 |
-| Redis | 212 | 3,276 |
-| Redis + igbinary | 187 | 3,950 |
+| **Native files + opcache** (default) | **4.8** | **10,840** |
+| `.php` export + opcache (interpreted) | 19 | 6,252 |
+| APCu (interpreted, serialized in shared memory) | 37 | 5,784 |
+| Disk, `.pxe` (gzip + unserialize) | 99 | 4,833 |
+| Memcached | 166 | 4,180 |
+| Memcached + igbinary | 152 | 4,167 |
+| Redis | 205 | 4,274 |
+| Redis + igbinary | 194 | 4,244 |
+
+The `.pxe` load includes the class check that `unserialize` now runs under (only assembly classes may appear in the
+file): about a fifth of its load time, and nothing to the default native format, which never unserializes.
 
 Memcached and Redis lose for structural reasons, not because they're slow servers. Every request pays a network round
 trip per assembly (the page plus each component), then rebuilds the whole object graph with `unserialize()`. Opcache

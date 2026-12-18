@@ -7,6 +7,7 @@ use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\AttributeNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\UrlInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\TagNameInput;
 use Acidtumbleweed\Phpxe\Assembly\Input\Inputs\VariableInput;
+use Acidtumbleweed\Phpxe\Assembly\Scope\LoopItems;
 use Acidtumbleweed\Phpxe\Assembly\Variable\IVariable;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables;
 use Acidtumbleweed\Phpxe\Assembly\Variable\Variables\ArrayVariable;
@@ -148,15 +149,18 @@ final class Runtime
         };
     }
 
-    /** The items of a <foreach>. */
-    public static function Iter(mixed $value): array
+    /**
+     * The items of a <foreach>: an array, or a {@see LoopItems} when a Traversable's keys don't fit one (a generator
+     * yielding the same key twice loses nothing). Generated code only counts and iterates it.
+     */
+    public static function Iter(mixed $value): array|LoopItems
     {
         if (is_array($value))
             return $value;
         if ($value === null)
             return [];
         if ($value instanceof \Traversable)
-            return iterator_to_array($value, true);
+            return LoopItems::From($value);
         if ($value instanceof ArrayVariable || $value instanceof ObjectVariable)
             return self::Iter($value->GetValue());
         throw new AssemblyException('<foreach> can only loop over an array or Traversable, got ' . get_debug_type($value) . '.');

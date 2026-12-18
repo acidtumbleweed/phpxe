@@ -5,9 +5,11 @@ namespace Acidtumbleweed\Phpxe\Tests;
 use Acidtumbleweed\Phpxe\Assembly\Assembly;
 use Acidtumbleweed\Phpxe\Assembly\AssemblyLoader;
 use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\PhpImporter;
+use Acidtumbleweed\Phpxe\Assembly\Pipeline\Import\SerializedImporter;
 use Acidtumbleweed\Phpxe\Compiler\Compiler;
 use Acidtumbleweed\Phpxe\Compiler\CompilerConfiguration;
 use Acidtumbleweed\Phpxe\Compiler\Export\PhpExporter;
+use Acidtumbleweed\Phpxe\Compiler\Export\SerializedExporter;
 
 /**
  * One test per 🔴 item in docs/ANALYSIS.md §3, so none of Jetson's feature-breaking bugs can come back.
@@ -318,6 +320,66 @@ final class RegressionTest extends TestCase
         {
             $this->assertStringContainsString("isn't registered with this in-memory loader", $e->getMessage());
         }
+    }
+
+    /**
+     * A serialized (.pxe) assembly may only create the classes an assembly is made of. A file naming any other
+     * class is refused before unserialize() creates anything, so a tampered build file can't instantiate arbitrary
+     * classes. A missing assembly's message names the assembly, not the server's folder.
+     */
+    public function testSerializedAssembliesOnlyCreateAssemblyClasses(): void
+    {
+        $out = self::TempDir();
+        $pages = self::TempDir();
+        file_put_contents("$pages/index.html", '<p><{a}></p><card title="t">x</card>');
+        $config = CompilerConfiguration::FromArray(['componentDirectory' => __DIR__ . '/Fixtures/components', 'embedComponents' => false]);
+        (new Compiler($config))->Build($pages, $out, new SerializedExporter());
+        $loader = new AssemblyLoader($out, new SerializedImporter());
+        $this->assertStringContainsString('<p>hi</p><section class="card ">', $loader->Context('index')->Set('a', 'hi')->Render());
+
+        $this->assertTrue(SerializedImporter::IsAllowed(\Acidtumbleweed\Phpxe\Assembly\Instruction\Instructions\HtmlInstruction::class));
+        $this->assertTrue(SerializedImporter::IsAllowed(\Acidtumbleweed\Phpxe\Assembly\Variable\Variables\StringVariable::class));
+        $this->assertFalse(SerializedImporter::IsAllowed(\stdClass::class));
+        $this->assertFalse(SerializedImporter::IsAllowed(\DateTime::class));
+        $this->assertFalse(SerializedImporter::IsAllowed(Compiler::class));
+
+        $evil = (object)['x' => 1];
+        file_put_contents("$out/evil.pxe", gzencode(serialize([new Assembly([]), $evil])));
+        try
+        {
+            $loader->Load('evil');
+            $this->fail('A foreign class was unserialized.');
+        }
+        catch (\Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException $e)
+        {
+            $this->assertStringContainsString("evil.pxe isn't an assembly: it contains the class 'stdClass'", $e->getMessage());
+        }
+
+        try
+        {
+            $loader->Load('missing');
+            $this->fail('A missing assembly loaded.');
+        }
+        catch (\Acidtumbleweed\Phpxe\Assembly\Exception\AssemblyException $e)
+        {
+            $this->assertSame("Failed to load assembly 'missing': the build folder has no file for it. Has the site been built?", $e->getMessage());
+            $this->assertStringNotContainsString($out, $e->getMessage());
+        }
+    }
+
+    /** A global a component class sets while rendering is seen by what renders after it, in both execution modes. */
+    public function testGlobalsSetMidRenderAreSeenByLaterComponents(): void
+    {
+        $dir = self::TempDir();
+        file_put_contents("$dir/notice.html", '<p>{notice}</p>');
+        $config = CompilerConfiguration::FromArray([
+            'componentDirectory' => $dir,
+            'embedComponents' => true,
+            'components' => ['announcer' => \Acidtumbleweed\Phpxe\Tests\Fixtures\Announcer::class],
+        ]);
+        $this->compiler = new Compiler($config);
+        $this->assertSame('<p>before</p><i>said</i><p>hello</p>', $this->Render('<notice /><announcer text="hello" /><notice />', ['notice' => 'before']));
+        $this->assertSame('<i>said</i><p>late</p>', $this->Render('<announcer text="late" /><notice />'));
     }
 
     /** A UTF-8 byte order mark at the start of a template (some Windows editors add one) is not part of the page. */

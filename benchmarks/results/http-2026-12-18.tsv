@@ -1,0 +1,29 @@
+hello/phpxe-native	22910.90	333.00us	666.00us
+hello/phpxe	18435.44	414.00us	803.00us
+hello/php	29620.77	258.00us	511.00us
+hello/twig	20556.83	368.00us	747.00us
+hello/blade	18629.92	408.00us	824.00us
+hello/latte	18092.24	416.00us	0.90ms
+hello/smarty	18241.83	415.00us	0.89ms
+blog/phpxe-native	11125.45	688.00us	1.31ms
+blog/phpxe	6344.97	1.22ms	2.06ms
+blog/php	16839.73	456.00us	839.00us
+blog/twig	8799.22	0.87ms	1.56ms
+blog/blade	7169.32	1.08ms	1.89ms
+blog/latte	8557.81	0.90ms	1.60ms
+blog/smarty	8664.27	0.89ms	1.59ms
+table/phpxe-native	1581.24	4.85ms	8.09ms
+table/phpxe	494.04	16.02ms	21.20ms
+table/php	1468.25	5.28ms	8.47ms
+table/twig	981.25	7.98ms	12.24ms
+table/blade	536.62	14.68ms	19.90ms
+table/latte	1297.95	6.01ms	9.64ms
+table/smarty	957.92	8.20ms	12.27ms
+store/native (opcache)	11782.28	651.00us	1.23ms
+store/opcache (.php)	6331.20	1.22ms	2.09ms
+store/disk (.pxe)	4754.14	1.63ms	2.69ms
+store/apcu	5764.87	1.35ms	2.20ms
+store/memcached	4374.10	1.77ms	2.94ms
+store/memcached+igbinary	4406.28	1.75ms	2.95ms
+store/redis	4286.10	1.81ms	2.91ms
+store/redis+igbinary	3851.64	2.01ms	3.11ms
