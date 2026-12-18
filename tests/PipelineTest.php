@@ -156,7 +156,7 @@ final class PipelineTest extends TestCase
         [$status, $text] = $run('check ' . escapeshellarg($pages) . ' --config=' . escapeshellarg("$pages/phpxe.json"));
         $this->assertSame(0, $status, $text);
         $this->assertStringContainsString('warning: phpxe.json: unknown key "componentDirectorie"', $text);
-        $this->assertStringContainsString('Checked 1 pages and 0 components', $text);
+        $this->assertStringContainsString('Checked 1 page and 0 components', $text);
         $this->assertSame(['index.html', 'phpxe.json'], array_values(array_diff(scandir($pages), ['.', '..'])));
 
         [$status, $text] = $run('build ' . escapeshellarg($pages) . ' ' . escapeshellarg($out));

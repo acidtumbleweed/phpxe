@@ -50,6 +50,12 @@ const USAGE = <<<TXT
     Exit codes: 0 built or nothing to report, 1 a compile error (printed), 2 wrong arguments.
     TXT;
 
+/** "1 page", "2 pages". */
+function plural(int $count, string $one, ?string $many = null): string
+{
+    return $count . ' ' . ($count === 1 ? $one : ($many ?? $one . 's'));
+}
+
 function version(): string
 {
     if (class_exists(\Composer\InstalledVersions::class))
@@ -120,7 +126,7 @@ try
         $compiler = new Compiler($config);
         $pages = $compiler->CompileAll($positional[1]);
         $ms = round((microtime(true) - $start) * 1000);
-        echo 'Checked ' . count($pages) . ' pages and ' . count($compiler->CompiledComponents()) . " components in {$ms}ms: no errors\n";
+        echo 'Checked ' . plural(count($pages), 'page') . ' and ' . plural(count($compiler->CompiledComponents()), 'component') . " in {$ms}ms: no errors\n";
         exit(0);
     }
 
@@ -130,7 +136,7 @@ try
 
     foreach ($built as $name)
         echo "  $name\n";
-    echo 'Built ' . count($built) . " assemblies in {$ms}ms -> {$positional[2]}\n";
+    echo 'Built ' . plural(count($built), 'assembly', 'assemblies') . " in {$ms}ms -> {$positional[2]}\n";
 }
 catch (Throwable $e)
 {
