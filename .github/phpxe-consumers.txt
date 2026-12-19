@@ -5,6 +5,7 @@ acidtumbleweed/phpxe-schema
 acidtumbleweed/xepress
 acidtumbleweed/tcg-merchants
 acidtumbleweed/xe-agent
+acidtumbleweed/xe-cell
 acidtumbleweed/xe-control
 acidtumbleweed/xe-cron
 acidtumbleweed/xe-deploy
