@@ -190,26 +190,30 @@ final class PipelineTest extends TestCase
     {
         $pages = self::TempDir();
         $out = self::TempDir();
+        $logs = self::TempDir();
         file_put_contents("$pages/index.html", '<p>one</p>');
-        $proc = proc_open([PHP_BINARY, __DIR__ . '/../packages/compiler/bin/phpxe', 'build', $pages, $out, '--watch', '--json'], [1 => ['pipe', 'w'], 2 => ['pipe', 'w']], $pipes);
+        // The tool writes to files, not pipes: a pipe from proc_open can't be made non-blocking on Windows, so reading
+        // one waits for an end that a watcher never gives (the job hung until GitHub's six-hour limit).
+        $proc = proc_open([PHP_BINARY, __DIR__ . '/../packages/compiler/bin/phpxe', 'build', $pages, $out, '--watch', '--json'], [1 => ['file', "$logs/out", 'w'], 2 => ['file', "$logs/err", 'w']], $pipes);
         $this->assertIsResource($proc);
-        stream_set_blocking($pipes[1], false);
-        stream_set_blocking($pipes[2], false);
-        $output = '';
-        // Waits until the tool has printed $count runs, and returns the last one.
-        $runs = function (int $count) use (&$output, &$pipes, $proc): array {
+        // Waits until the tool has printed $count whole lines (runs), and returns the last one.
+        $runs = function (int $count) use ($logs, $proc): array {
             $until = microtime(true) + 20;
+            $output = '';
             while (microtime(true) < $until)
             {
-                $output .= (string)stream_get_contents($pipes[1]);
-                $lines = array_values(array_filter(explode("\n", $output), 'strlen'));
+                clearstatcache();
+                $output = (string)@file_get_contents("$logs/out");
+                $lines = explode("\n", $output);
+                array_pop($lines);   // what follows the last newline: nothing, or a line still being written
+                $lines = array_values(array_filter($lines, 'strlen'));
                 if (count($lines) >= $count)
                     return json_decode($lines[$count - 1], true);
                 if (!proc_get_status($proc)['running'])
                     break;
                 usleep(100_000);
             }
-            $this->fail("The watcher didn't print run $count in time. Output:\n$output\n" . stream_get_contents($pipes[2]));
+            $this->fail("The watcher didn't print run $count in time. Output:\n$output\n" . @file_get_contents("$logs/err"));
         };
 
         try
