@@ -34,7 +34,8 @@ phpxe is public, so reading it needs no token anywhere.
 
 ## Enrolling a repository
 
-Add `.github/workflows/phpxe-update.yml`:
+Add `.github/workflows/phpxe-update.yml` (xe-developer writes this file into every desktop app it makes, and adds it
+to older ones with **Add release files**):
 
 ```yaml
 # Opens a pull request that updates phpxe when a new version is released (phpxe's docs/UPDATES.md).
@@ -43,6 +44,8 @@ name: phpxe update
 on:
   repository_dispatch:
     types: [phpxe-release]
+  schedule:
+    - cron: '17 6 * * 1'      # once a week: for a repository phpxe's own notice can't reach (below)
   workflow_dispatch:
 
 jobs:
@@ -59,8 +62,15 @@ jobs:
 ```
 
 Then make phpxe tell it about releases: either add the repository to `.github/phpxe-consumers.txt` here, or give
-it the GitHub topic `built-with-phpxe` (the repository's page → the gear next to *About* → Topics). Topics need no
-change in phpxe, so a new project enrols itself.
+it the GitHub topic `built-with-phpxe` (the repository's page → the gear next to *About* → Topics; xe-developer's
+*Put it on GitHub* sets it). Topics need no change in phpxe, so a new project of ours enrols itself.
+
+**Repositories of other people and organisations** aren't reached that way: the notice is a `repository_dispatch`,
+which needs write access to the repository it wakes, and the workflow lists only the repositories of the account
+whose token runs it. That's what the `schedule` above is for: the workflow runs once a week on its own, and a run
+that finds `composer.lock` already up to date ends without doing anything. Nothing in phpxe has to know the
+repository exists. (GitHub pauses scheduled workflows in a repository with no activity for 60 days; a push, or a run
+by hand, starts them again.)
 
 `workflow_dispatch` means you can also run it by hand from the repository's Actions tab, any time: it updates to
 the newest phpxe the project's constraint allows.
@@ -95,7 +105,8 @@ The run's summary (the Actions page) lists the pull request, or why there was no
 
 ## Which repositories, and which merge setting
 
-`.github/phpxe-consumers.txt` lists the current consumers. The recommendation: `merge: false` everywhere that
+`.github/phpxe-consumers.txt` lists the current consumers (ours; anyone else's repository updates itself on its
+schedule, as above). The recommendation: `merge: false` everywhere that
 serves real people (xepress, tcg-merchants), `merge: true` for tools whose test suites you trust to catch a bad
 update (the xe-* apps), once the first few pull requests have shown the workflow does what you expect.
 

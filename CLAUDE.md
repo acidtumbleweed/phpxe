@@ -64,8 +64,9 @@ components, compiler, assembly, plugins); this file is the map for changing phpx
   (8.3), then builds examples/site with the CLI and fetches it through `php -S` on every runner. Don't rely on case-insensitive file systems, `rename()` over an open file, or `mkdir` modes. The latest
   audit (fixed + backlog) is docs/AUDIT-2026-12.md: add to its backlog rather than a new file.
 - **Releases fan out**: a `v*` tag runs `.github/workflows/notify-consumers.yml` (secret `PHPXE_UPDATES_TOKEN`), a
-  `repository_dispatch` to `.github/phpxe-consumers.txt` + repos with topic `built-with-phpxe`; each calls the
-  reusable `update-phpxe.yml` (composer update → tests → PR `phpxe-update/<version>`, closing older open ones;
+  `repository_dispatch` to `.github/phpxe-consumers.txt` + the token owner's repos with topic `built-with-phpxe`
+  (nobody else's: a dispatch needs write access, so other people's repositories run the same workflow on a weekly
+  `schedule` instead; xe-developer writes it that way); each calls the reusable `update-phpxe.yml` (composer update → tests → PR `phpxe-update/<version>`, closing older open ones;
   `merge: true` squash-merges; a repo without a tracked composer.lock = a library: fresh install, tests, no PR).
   docs/UPDATES.md. Keep `update-phpxe.yml`'s inputs backwards compatible: consumers call it `@main`.
 - Downstream: xepress, xe-developer and the phpxe-desktop examples use phpxe from `dev-main`; a change to template
